@@ -21,12 +21,20 @@ const init = (extra = {}) => ({ households: [{ id: "hh-1", name: "Test household
 
 /** A stand-in for the browser's push service connection (the real one needs Google's servers). */
 const fakePushManager = () => {
-  let sub = null;
+  let sub = null, sequence = 0;
   const make = opts => ({
-    endpoint: "https://fcm.googleapis.com/fcm/send/test-device-" + Math.random().toString(36).slice(2, 8),
+    endpoint: "https://fcm.googleapis.com/fcm/send/test-device-" + ++sequence,
     options: { applicationServerKey: opts.applicationServerKey.buffer || opts.applicationServerKey },
     toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }; },
-    async unsubscribe() { sub = null; window.__pushUnsubscribed = (window.__pushUnsubscribed || 0) + 1; return true; },
+    async unsubscribe() {
+      window.__pushAttempted = (window.__pushAttempted || 0) + 1;
+      if (window.__pushMode === "throw") throw new Error("Browser could not unsubscribe");
+      if (window.__pushMode === "false") return false;
+      if (window.__pushMode === "pending") await new Promise(resolve => { window.__finishPush = resolve; });
+      if (window.__pushMode !== "still-installed") sub = null;
+      window.__pushUnsubscribed = (window.__pushUnsubscribed || 0) + 1;
+      return true;
+    },
   });
   PushManager.prototype.subscribe = async function (opts) { sub = make(opts); return sub; };
   PushManager.prototype.getSubscription = async function () { return sub; };
@@ -171,4 +179,134 @@ test("the key-making page: opens even with the app installed, and makes a workin
   await page.screenshot({ path: join(SHOTS, "make-push-keys.png"), fullPage: true });
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("an account conflict disconnects the browser subscription and uses a fresh one on the next tap", { skip }, async () => {
+  const { page, errors, ctx } = await openWithPush();
+  try {
+    const oldEndpoint = await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ applicationServerKey: new Uint8Array(65) });
+      // Match the fake browser subscription to the current VAPID key, as on a shared device.
+      const key = window.__fake.pushKey.replace(/-/g, "+").replace(/_/g, "/");
+      sub.options.applicationServerKey = Uint8Array.from(atob(key + "="), c => c.charCodeAt(0)).buffer;
+      window.__fake.devices.push({ id: 9, user_id: "previous-user", endpoint: sub.endpoint, label: "Previous account" });
+      return sub.endpoint;
+    });
+    await openSettings(page);
+    await page.click('#sheet [data-push="on"]');
+    await page.waitForFunction(() => document.querySelector(".push-set .msg")?.textContent.includes("old subscription was disconnected"));
+    assert.equal(await page.evaluate(() => window.__pushUnsubscribed), 1);
+    assert.equal(await page.evaluate(() => window.__fake.devices.length), 1);
+    await page.click('#sheet [data-push="on"]');
+    await page.waitForSelector("#sheet .push-on .chip.ok");
+    const devices = await page.evaluate(() => window.__fake.devices.map(({ user_id, endpoint }) => ({ user_id, endpoint })));
+    assert.deepEqual(devices.map(d => d.user_id), ["previous-user", "u-me"]);
+    assert.equal(devices[0].endpoint, oldEndpoint);
+    assert.notEqual(devices[1].endpoint, oldEndpoint);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("failed, uncertain and interrupted browser detachment preserves the binding", { skip }, async () => {
+  const { page, ctx, errors } = await openWithPush();
+  try {
+    await openSettings(page);
+    await page.click('[data-push="on"]');
+    await page.waitForSelector('.push-on .chip.ok');
+    for (const mode of ["false", "throw", "still-installed"]) {
+      await page.evaluate(value => { window.__pushMode = value; }, mode);
+      await page.click('[data-push="off"]');
+      await page.waitForFunction(() => document.querySelector(".push-set .msg.err")?.textContent.includes("registration was kept"));
+      assert.equal(await fake(page, () => window.__fake.devices.length), 1);
+      assert.equal(await fake(page, () => window.__fake.rpcCalls.some(c => c.name === "forget_push_subscription")), false);
+    }
+
+    await page.evaluate(() => { window.__pushMode = "pending"; });
+    await page.click('[data-push="off"]');
+    await page.waitForFunction(() => typeof window.__finishPush === "function");
+    await page.evaluate(() => {
+      window.__fake.authAs(null);
+      window.__finishPush();
+    });
+    await page.waitForSelector("#fSignin");
+    assert.equal(await fake(page, () => window.__fake.devices.length), 1);
+    assert.equal(await fake(page, () => window.__fake.rpcCalls.some(c => c.name === "forget_push_subscription")), false);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("sign-out reports failed detachment and the next account must register a fresh endpoint", { skip }, async () => {
+  const { page, ctx, errors } = await openWithPush();
+  try {
+    await openSettings(page);
+    await page.click('[data-push="on"]');
+    await page.waitForSelector('.push-on .chip.ok');
+    const original = await fake(page, () => window.__fake.devices[0].endpoint);
+    await page.evaluate(() => { window.__pushMode = "false"; });
+    await page.click('[data-sheet="close"]');
+    await page.click("#menuBtn"); await page.click('[data-act="signout"]');
+    await page.waitForSelector("#fSignin");
+    await page.waitForFunction(() => document.body.textContent.includes("registration was kept"));
+    assert.equal(await fake(page, () => window.__fake.devices[0].endpoint), original);
+
+    await page.evaluate(() => {
+      window.__pushMode = null;
+      window.__fake.hh("hh-1").members.push({ user_id: "u-next", role: "viewer", display_name: "Next", email: "next@example.test" });
+      window.__fake.authAs("u-next", "another-session");
+    });
+    await page.waitForSelector("#app .viewas");
+    await openSettings(page);
+    await page.click('[data-push="on"]');
+    await page.waitForFunction(() => document.querySelector(".push-set .msg.err")?.textContent.includes("old subscription was disconnected"));
+    await page.click('[data-push="on"]');
+    await page.waitForSelector(".push-on .chip.ok");
+    const rows = await fake(page, () => window.__fake.devices);
+    assert.deepEqual(rows.map(row => row.user_id), ["u-me", "u-next"]);
+    assert.equal(rows[0].endpoint, original);
+    assert.notEqual(rows[1].endpoint, original);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("a failed server cleanup can be retried by the original owner from the device list", { skip }, async () => {
+  const { page, ctx, errors } = await openWithPush();
+  try {
+    await openSettings(page);
+    await page.click('[data-push="on"]');
+    await page.waitForSelector('.push-on .chip.ok');
+    await page.evaluate(() => { window.__fake.failForget = true; });
+    await page.click('[data-push="off"]');
+    await page.waitForFunction(() => document.querySelector(".push-set .msg.err")?.textContent.includes("couldn’t remove"));
+    assert.equal(await fake(page, () => window.__fake.devices.length), 1);
+    await page.click('[data-push="remove"]');
+    await page.waitForSelector(".push-devices", { state: "detached" });
+    assert.equal(await fake(page, () => window.__fake.devices.length), 0);
+    await page.click('[data-push="on"]');
+    await page.waitForSelector('.push-on .chip.ok');
+    assert.equal(await fake(page, () => window.__fake.devices.length), 1);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("offline detachment keeps server ownership and shows how to clean up on reconnect", { skip }, async () => {
+  const { page, ctx, errors } = await openWithPush();
+  try {
+    await openSettings(page);
+    await page.click('[data-push="on"]');
+    await page.waitForSelector('.push-on .chip.ok');
+    await page.evaluate(() => Object.defineProperty(navigator, "onLine", { configurable: true, value: false }));
+    await page.click('[data-push="off"]');
+    await page.waitForFunction(() => document.querySelector(".push-set .msg.err")?.textContent.includes("When online"));
+    assert.equal(await fake(page, () => window.__pushUnsubscribed), 1);
+    assert.equal(await fake(page, () => window.__fake.devices.length), 1);
+    assert.equal(await fake(page, () => window.__fake.rpcCalls.some(c => c.name === "forget_push_subscription")), false);
+    await page.evaluate(() => delete navigator.onLine);
+    await page.click('[data-sheet="close"]');
+    await openSettings(page);
+    await page.click('[data-push="remove"]');
+    await page.waitForSelector(".push-devices", { state: "detached" });
+    assert.equal(await fake(page, () => window.__fake.devices.length), 0);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
 });
