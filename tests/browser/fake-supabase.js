@@ -264,6 +264,7 @@
         fake.devices.push(row); return { data: row.id, error: null };
       }
       case "forget_push_subscription":
+        if (fake.failForget) { fake.failForget = false; return NET; }
         fake.devices = fake.devices.filter(d => (d.user_id || ME) !== caller || d.endpoint !== a.p_endpoint);
         return { data: null, error: null };
       case "ensure_monthly_snapshot": {

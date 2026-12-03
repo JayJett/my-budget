@@ -33,6 +33,40 @@ $$;
 create index if not exists push_subscriptions_canonical_idx
   on public.push_subscriptions (push_private.endpoint_key(endpoint));
 
+-- Revocation removes a deliverable registration without freeing its canonical identity
+-- for another account. Only a digest is retained, and it cascades on account deletion.
+create table if not exists push_private.endpoint_owners (
+  endpoint_digest bytea primary key,
+  user_id uuid not null references auth.users(id) on delete cascade
+);
+alter table push_private.endpoint_owners enable row level security;
+revoke all on push_private.endpoint_owners from public, anon, authenticated;
+insert into push_private.endpoint_owners (endpoint_digest, user_id)
+  select sha256(convert_to(ownership.endpoint_key, 'UTF8')), min(ownership.user_id::text)::uuid
+  from (
+    select push_private.endpoint_key(endpoint) as endpoint_key, user_id from public.push_subscriptions
+  ) ownership
+  where ownership.endpoint_key is not null
+  group by ownership.endpoint_key having count(distinct ownership.user_id) = 1
+on conflict do nothing;
+
+alter table public.push_subscriptions
+  add column if not exists registration_revision uuid not null default gen_random_uuid();
+
+create or replace function push_private.revise_registration()
+returns trigger language plpgsql set search_path = pg_catalog as $$
+begin
+  if (new.endpoint, new.p256dh, new.auth, new.label, new.user_id)
+     is distinct from (old.endpoint, old.p256dh, old.auth, old.label, old.user_id) then
+    new.registration_revision := gen_random_uuid();
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists push_registration_revision on public.push_subscriptions;
+create trigger push_registration_revision before update of endpoint, p256dh, auth, label, user_id
+  on public.push_subscriptions for each row execute function push_private.revise_registration();
+
 create or replace function push_private.valid_keys(p_point text, p_auth text)
 returns boolean language plpgsql immutable strict set search_path = pg_catalog as $$
 declare
@@ -102,6 +136,7 @@ declare
   actor uuid := auth.uid();
   destination text;
   canonical_key text;
+  claim_owner uuid;
   existing public.push_subscriptions;
   saved_id bigint;
 begin
@@ -117,7 +152,9 @@ begin
 
   canonical_key := push_private.endpoint_key(destination);
   perform pg_advisory_xact_lock(72402, hashtext(canonical_key));
-  if exists (
+  select user_id into claim_owner from push_private.endpoint_owners
+    where endpoint_digest = sha256(convert_to(canonical_key, 'UTF8'));
+  if (claim_owner is not null and claim_owner <> actor) or exists (
     select 1 from public.push_subscriptions
       where push_private.endpoint_key(endpoint) = canonical_key and user_id <> actor
   ) then
@@ -125,13 +162,20 @@ begin
   end if;
   select * into existing from public.push_subscriptions
     where push_private.endpoint_key(endpoint) = canonical_key and user_id = actor
-    order by (endpoint = destination) desc, id limit 1 for update;
+    order by (push_private.endpoint(endpoint) like 'https://fcm.googleapis.com/wp/%') desc,
+             (endpoint = destination) desc, id limit 1 for update;
   if existing.id is not null then
-    if (existing.p256dh, existing.auth, existing.label) is not distinct from (p_p256dh, p_auth, coalesce(p_label, '')) then
+    -- Cached clients can use the old FCM alias without downgrading the wire URL.
+    if push_private.endpoint(existing.endpoint) like 'https://fcm.googleapis.com/wp/%'
+       and destination like 'https://fcm.googleapis.com/fcm/send/%' then
+      destination := existing.endpoint;
+    end if;
+    if (existing.endpoint, existing.p256dh, existing.auth, existing.label)
+       is not distinct from (destination, p_p256dh, p_auth, coalesce(p_label, '')) then
       return existing.id;
     end if;
     perform push_private.consume(actor, false);
-    update public.push_subscriptions set p256dh = p_p256dh, auth = p_auth, label = coalesce(p_label, '')
+    update public.push_subscriptions set endpoint = destination, p256dh = p_p256dh, auth = p_auth, label = coalesce(p_label, '')
       where id = existing.id and user_id = actor returning id into saved_id;
     return saved_id;
   end if;
@@ -139,6 +183,8 @@ begin
     raise sqlstate 'PT422' using message = 'You have 10 registered devices. Remove one before adding another.';
   end if;
   perform push_private.consume(actor, false);
+  insert into push_private.endpoint_owners (endpoint_digest, user_id)
+    values (sha256(convert_to(canonical_key, 'UTF8')), actor) on conflict do nothing;
   insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, label)
   values (actor, destination, p_p256dh, p_auth, coalesce(p_label, ''))
   on conflict (endpoint) do nothing returning id into saved_id;
@@ -181,3 +227,62 @@ revoke execute on function public.save_push_subscription(text, text, text, text)
   public.push_test_targets() from public, anon;
 grant execute on function public.save_push_subscription(text, text, text, text), public.forget_push_subscription(text),
   public.push_test_targets() to authenticated;
+
+-- Preserve the existing runner boundary and inbox generation. Include the delivery revision.
+create or replace function public.reminder_run_save(p_token uuid, p_items jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare it jsonb; n int := 0; fresh int; rid bigint; new_ids bigint[] := '{}';
+begin
+  perform public._reminder_run(p_token);
+  if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'Reminders must be a list'; end if;
+  if jsonb_array_length(p_items) > 10000 then raise exception 'Too many reminders at once'; end if;
+  for it in select value from jsonb_array_elements(p_items) loop
+    if not exists (select 1 from public.reminder_prefs rp join public.household_members m using (household_id, user_id)
+                    where rp.user_id = (it->>'user_id')::uuid and rp.household_id = (it->>'household_id')::uuid) then continue; end if;
+    insert into public.reminder_log (user_id, household_id, key)
+    values ((it->>'user_id')::uuid, (it->>'household_id')::uuid, left(it->>'key', 200))
+    on conflict do nothing;
+    get diagnostics fresh = row_count;
+    if fresh > 0 then
+      insert into public.reminders (user_id, household_id, kind, key, title, body, tab)
+      values ((it->>'user_id')::uuid, (it->>'household_id')::uuid, left(coalesce(it->>'kind', ''), 40), left(it->>'key', 200),
+              left(coalesce(it->>'title', ''), 200), left(coalesce(it->>'body', ''), 1000), left(it->>'tab', 20))
+      returning id into rid;
+      new_ids := new_ids || rid; n := n + 1;
+    end if;
+  end loop;
+  return jsonb_build_object(
+    'created', n,
+    'pushes', coalesce((select jsonb_agg(jsonb_build_object('user_id', r.user_id, 'title', r.title, 'body', r.body, 'tab', r.tab) order by r.id)
+                          from public.reminders r where r.id = any(new_ids)), '[]'::jsonb),
+    'devices', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'user_id', s.user_id, 'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'registration_revision', s.registration_revision))
+                           from public.push_subscriptions s
+                          where s.user_id in (select r.user_id from public.reminders r where r.id = any(new_ids))), '[]'::jsonb));
+end $$;
+
+-- Keep the old argument names for in-flight callers. ID-only expiry is retired.
+drop function if exists public.reminder_run_finish(uuid, bigint[], bigint[]);
+create or replace function public.reminder_run_finish(
+  p_token uuid, p_gone bigint[] default '{}', p_sent bigint[] default '{}', p_expired jsonb default '[]'
+) returns void
+language plpgsql security definer set search_path = pg_catalog as $$
+declare r public.reminder_runs;
+begin
+  r := public._reminder_run(p_token);
+  delete from public.push_subscriptions s
+    using jsonb_to_recordset(coalesce(p_expired, '[]')) as expired(id bigint, revision uuid)
+    where s.id = expired.id and s.registration_revision = expired.revision;
+  update public.push_subscriptions set last_sent_at = now() where id = any(coalesce(p_sent, '{}'));
+  update public.reminder_runs set finished_at = now(),
+    created = (select count(*) from public.reminders where created_at >= r.started_at) where id = r.id;
+end $$;
+
+revoke execute on function public.reminder_run_finish(uuid, bigint[], bigint[], jsonb) from public, authenticated;
+grant execute on function public.reminder_run_finish(uuid, bigint[], bigint[], jsonb) to anon;
+do $grant$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.reminder_run_finish(uuid, bigint[], bigint[], jsonb) to service_role;
+  end if;
+end $grant$;
+notify pgrst, 'reload schema';

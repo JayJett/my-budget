@@ -69,7 +69,15 @@ export async function runReminders(sb, token, opts = {}) {
   if (e2) throw new Error(e2.message);
   // Phone and computer notifications for the brand-new reminders (if set up)
   const push = opts.jwk ? await deliver(saved.pushes, saved.devices, opts) : { sent: [], gone: [], failed: 0, notSetUp: true };
-  const { error: e3 } = await sb.rpc("reminder_run_finish", { p_token: token, p_gone: push.gone, p_sent: push.sent });
+  const completion = { p_token: token, p_gone: [], p_sent: push.sent };
+  const expired = push.expired || [];
+  let { error: e3 } = await sb.rpc("reminder_run_finish", expired.length
+    ? { ...completion, p_expired: expired } : completion);
+  // During a PostgREST schema-cache transition, finish once using the
+  // compatible argument set. No old ID-only cleanup is permitted.
+  if (e3?.code === "PGRST202" && expired.length) {
+    ({ error: e3 } = await sb.rpc("reminder_run_finish", completion));
+  }
   if (e3) throw new Error(e3.message);
   return { households: (data.households || []).length, worked_out: items.length, created: saved.created, problems,
     push: push.notSetUp ? "not set up" : { sent: push.sent.length, gone: push.gone.length, failed: push.failed, ...(push.suppressed ? { suppressed: push.suppressed } : {}) } };

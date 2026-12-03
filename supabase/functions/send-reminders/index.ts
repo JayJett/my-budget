@@ -9,7 +9,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { runReminders } from "./run.js";
 import { publicKeyFromJwk, b64u } from "./webpush.js";
-import { sendBatch } from "./delivery.js";
+import { removeExpiredTestDevices, sendBatch } from "./delivery.js";
 
 const SUBJECT = "https://jayjett.github.io/my-budget/"; // who's sending, for Apple and Google
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -51,9 +51,9 @@ Deno.serve(async (req) => {
       return json({ error: "Could not send a test. Check that you’re signed in." }, 400);
     }
     const message = { title: "🔔 Test from Moni Money", body: "Notifications are working on this device. Reminders arrive around 8:30am.", url: "./#budget", tag: "mb-test" };
-    const { sent, failed, gone, suppressed } = await sendBatch(devices, () => message, { jwk, subject: SUBJECT });
-    if (gone.length) await sb.from("push_subscriptions").delete().in("id", gone);
-    return json({ sent: sent.length, failed, gone: gone.length, suppressed });
+    const { sent, failed, gone, expired, suppressed } = await sendBatch(devices, () => message, { jwk, subject: SUBJECT });
+    const removed = await removeExpiredTestDevices(sb, expired);
+    return json({ sent: sent.length, failed, gone: removed, unreachable: gone.length, suppressed });
   }
 
   const token = String(body.token || "");

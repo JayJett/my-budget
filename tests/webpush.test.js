@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ENDPOINT_SYNTAX, PROVIDER_SYNTAX, pushEndpoint } from "../supabase/functions/send-reminders/push-policy.js";
-import { sendBatch } from "../supabase/functions/send-reminders/delivery.js";
+import { removeExpiredTestDevices, sendBatch } from "../supabase/functions/send-reminders/delivery.js";
 import { encrypt, vapidHeader, sendPush, publicKeyFromJwk, b64u } from "../supabase/functions/send-reminders/webpush.js";
 import { notificationFor, deliver } from "../supabase/functions/send-reminders/run.js";
 
@@ -69,7 +69,7 @@ test("delivery: each person's devices get their own notification; gone devices a
   const send = async (d, msg) => { calls.push([d.id, msg.title]); return d.id === 2 ? { ok: false, gone: true } : { ok: true }; };
   const r = await deliver(pushes, devices, { send });
   assert.deepEqual(calls, [[1, "2 new reminders"], [2, "2 new reminders"], [3, "B1"]], "Cat has no new reminders: nothing sent");
-  assert.deepEqual(r, { sent: [1, 3], gone: [2], failed: 0, suppressed: 0 });
+  assert.deepEqual(r, { sent: [1, 3], gone: [2], expired: [], failed: 0, suppressed: 0 });
 });
 
 const point = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
@@ -173,5 +173,34 @@ test("batch concurrency is bounded and aliases do not create extra sends", async
   await filled;
   assert.deepEqual(calls, [0, 1, 2, 3]);
   for (const resolve of gates) resolve({ ok: true });
-  assert.deepEqual(await pending, { sent: [0,1,2,3,4,5], gone: [], failed: 0, suppressed: 2 });
+  assert.deepEqual(await pending, { sent: [0,1,2,3,4,5], gone: [], expired: [], failed: 0, suppressed: 2 });
+});
+
+test("404 and 410 observations carry the dispatched revision, and legacy rows are retained", async () => {
+  const jwk = await newKey();
+  for (const status of [404, 410]) {
+    const live = { ...synthetic(APPROVED[0]), id: 7, user_id: "owner", registration_revision: "old-fixture" };
+    let release, started;
+    const pending = new Promise(resolve => { release = resolve; });
+    const requested = new Promise(resolve => { started = resolve; });
+    const batch = sendBatch([live, { ...synthetic(APPROVED[1]), id: 8, user_id: "owner" }], () => ({}), {
+      jwk, subject: "https://example.test/",
+      send: (device, message, opts) => sendPush(device, message, {
+        ...opts, fetchFn: async () => { started(); await pending; return { status }; },
+      }),
+    });
+    await requested;
+    live.registration_revision = "refreshed-fixture";
+    release();
+    const result = await batch;
+    assert.deepEqual(result.gone, [7, 8]);
+    assert.deepEqual(result.expired, [{ id: 7, revision: "old-fixture" }]);
+    const conditions = [];
+    const request = {
+      eq: (key, value) => { conditions.push([key, value]); return request; },
+      select: async () => ({ data: [], error: null }),
+    };
+    assert.equal(await removeExpiredTestDevices({ from: () => ({ delete: () => request }) }, result.expired), 0);
+    assert.deepEqual(conditions, [["id", 7], ["registration_revision", "old-fixture"]]);
+  }
 });

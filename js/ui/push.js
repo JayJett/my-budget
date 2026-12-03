@@ -47,21 +47,27 @@ const b64ToBytes = s => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); con
 
 // Push is per account, even when the household changes. Pin follow-up RPCs to
 // the authenticated session that opened the permission/subscription workflow.
-function pushContext() {
+function pushContext(store = null) {
   const { sb, session } = app;
   const user = session?.user.id, id = sessionIdentity(session);
   const current = () => !!user && app.sb === sb && app.session?.user.id === user &&
-    sessionIdentity(app.session) === id;
+    sessionIdentity(app.session) === id && (!store || store.isActive());
   const check = () => { if (!current()) throw new Error("Your sign-in changed. Open Reminder settings and try again."); };
-  async function rpc(name, params) {
+  async function token() {
     check();
     const { data, error } = await sb.auth.getSession();
     check();
-    if (error || data.session?.user.id !== user || !data.session.access_token ||
+    if (error) throw new Error("Couldn’t verify this sign-in. Check your connection and try again.");
+    if (data.session?.user.id !== user || !data.session.access_token ||
         sessionIdentity(data.session) !== id) throw new Error("Your sign-in changed. Open Reminder settings and try again.");
-    return sb.rpc(name, params).setHeader("Authorization", "Bearer " + data.session.access_token);
+    return data.session.access_token;
   }
-  return { sb, current, check, rpc };
+  async function rpc(name, params) {
+    const bearer = await token();
+    check();
+    return sb.rpc(name, params).setHeader("Authorization", "Bearer " + bearer);
+  }
+  return { sb, current, check, token, rpc };
 }
 
 export function sameDeviceEndpoint(a, b) {
@@ -77,10 +83,41 @@ export function sameDeviceEndpoint(a, b) {
   return !!a && !!b && displayKey(a) === displayKey(b);
 }
 
+const detachError = "The browser didn’t confirm notifications were disconnected. The existing registration was kept. Try again from the original account.";
+const cleanupError = "This browser disconnected, but we couldn’t remove the old device registration. When online, remove it in Reminder settings for the original account.";
+
+async function withPushTimeout(operation, message) {
+  let timer;
+  try {
+    return await Promise.race([operation, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), 8000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+async function disconnect(manager, sub, context) {
+  context.check();
+  try {
+    const detached = await withPushTimeout(sub.unsubscribe(), detachError);
+    if (!detached || await withPushTimeout(manager.getSubscription(), detachError)) throw new Error(detachError);
+  } catch (_) { throw new Error(detachError); }
+  context.check();
+}
+
+async function forgetDetached(context, endpoint) {
+  context.check();
+  if (navigator.onLine === false || app.session.offline) throw new Error(cleanupError);
+  try {
+    const { error } = await withPushTimeout(context.rpc("forget_push_subscription", { p_endpoint: endpoint }), cleanupError);
+    if (error) throw new Error(cleanupError);
+  } catch (_) { throw new Error(cleanupError); }
+  context.check();
+}
+
 /** Turn notifications on for this device. Throws a friendly message if it can't. */
 export async function enablePush() {
   const s = pushSupport(); if (!s.ok) throw new Error(s.why === "denied" ? "Notifications are blocked for this app in your settings." : "This device can’t get notifications here.");
-  const context = pushContext();
+  const context = pushContext(app.store);
   const { data, error } = await context.sb.functions.invoke(FN, { body: { publicKey: true } });
   context.check();
   if (error || !data || !data.publicKey) throw new Error(error ? await fnError(error) : "Phone notifications aren’t set up yet.");
@@ -89,8 +126,16 @@ export async function enablePush() {
   const reg = await ready();
   let sub = await reg.pushManager.getSubscription();
   context.check();
-  if (sub && !sameKey(sub, data.publicKey)) { await sub.unsubscribe(); context.check(); sub = null; } // made with an old key
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(data.publicKey) });
+  if (sub && !sameKey(sub, data.publicKey)) {
+    await context.token();
+    await disconnect(reg.pushManager, sub, context);
+    await forgetDetached(context, sub.endpoint);
+    sub = null;
+  }
+  if (!sub) {
+    await context.token();
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(data.publicKey) });
+  }
   context.check();
   const j = sub.toJSON();
   const { error: savedError } = await context.rpc("save_push_subscription", {
@@ -99,12 +144,9 @@ export async function enablePush() {
   context.check();
   if (!savedError) return;
   if (savedError.code === "PT409") {
-    let released = false;
-    try { released = await sub.unsubscribe(); } catch (_) {}
-    context.check();
-    throw new Error(released
-      ? "This browser’s old subscription was disconnected. Tap “Turn on for this device” again to register it for this account."
-      : "This browser couldn’t disconnect its old subscription. Turn it off from the previous account, then try again.");
+    await context.token();
+    await disconnect(reg.pushManager, sub, context);
+    throw new Error("This browser’s old subscription was disconnected. Tap “Turn on for this device” again to register it for this account.");
   }
   if (savedError.code === "PT429") throw new Error("Device registration limit reached. Try again later.");
   if (savedError.code === "PT422") throw new Error(
@@ -124,12 +166,19 @@ function sameKey(sub, publicKey) {
 
 /** Turn notifications off for this device (also used when signing out, so the next person doesn't get yours). */
 export async function disablePush() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
   const context = pushContext();
-  const sub = await currentSubscription();
-  if (!sub || !context.current()) return;
-  try { if (!app.session.offline) await context.rpc("forget_push_subscription", { p_endpoint: sub.endpoint }); } catch (_) {}
   if (!context.current()) return;
-  try { await sub.unsubscribe(); } catch (_) {}
+  let manager, sub;
+  try {
+    manager = (await ready()).pushManager;
+    sub = await withPushTimeout(manager.getSubscription(), detachError);
+  } catch (_) { throw new Error(detachError); }
+  context.check();
+  if (!sub) return;
+  if (navigator.onLine !== false && !app.session.offline) await withPushTimeout(context.token(), detachError);
+  await disconnect(manager, sub, context);
+  await forgetDetached(context, sub.endpoint);
 }
 
 /** Your devices with notifications on: [{ id, label, created_at, endpoint }]. */
@@ -148,6 +197,6 @@ export async function sendTest() {
   const { data, error } = await app.sb.functions.invoke(FN, { body: { test: true } });
   if (error) throw new Error(await fnError(error));
   if (!data.sent && data.suppressed) return "This device registration can’t receive notifications. Turn notifications off and on again. Your reminders still appear under the bell.";
-  if (!data.sent) return data.gone ? "That device is no longer reachable, so it was removed. Turn notifications on again." : "The test didn’t go through. Try again in a minute.";
+  if (!data.sent) return (data.unreachable || data.gone) ? "That device is no longer reachable. Turn notifications off and on again." : "The test didn’t go through. Try again in a minute.";
   return `Test sent to ${data.sent === 1 ? "your device" : `${data.sent} devices`}. It should arrive in a few seconds.`;
 }

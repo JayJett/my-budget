@@ -533,11 +533,14 @@ export async function signOut() {
   clearHouseholdView();
   showAuth("loading");
   try {
-    await disablePush();
+    let pushWarning;
+    try { await disablePush(); }
+    catch (error) { pushWarning = error.message; }
     if (epoch !== authEpoch) return;
     const { error } = await app.sb.auth.signOut();
     if (error) throw error;
     clearSignedOutDevice();
+    if (pushWarning) toast(pushWarning);
   } catch (e) {
     if (userId === app.meId) {
       try { await reloadHouseholds(id); }

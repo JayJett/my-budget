@@ -69,6 +69,7 @@ test("owner-only updates keep the row ID and another account must register a fre
   assert.equal(as(BEN, "delete from push_subscriptions where id = " + old + " returning 1"), "");
   assert.equal(as(ANA, "select count(*) from push_subscriptions"), "2");
   as(ANA, "select public.forget_push_subscription('https://fcm.googleapis.com/fcm/send/ana-laptop')");
+  assert.throws(() => save(EVE, "ana-laptop"), /enable them again/, "the revoked endpoint retains its ownership claim");
   const next = save(EVE, "new-browser-subscription");
   assert.notEqual(next, old);
   assert.equal(as(ANA, "select count(*) from push_subscriptions"), "1");
@@ -197,4 +198,64 @@ test("concurrent registrations and test requests share the server's ownership an
   const tests = await Promise.allSettled([concurrent(BEN, send), concurrent(BEN, send)]);
   assert.equal(tests.filter(r => r.status === "fulfilled").length, 1);
   assert.match(String(tests.find(r => r.status === "rejected").reason.stderr), /Test limit reached/);
+});
+
+test("the same FCM registration upgrades its URL and rotates its delivery revision without duplication", { skip }, () => {
+  const path = "alias-refresh-fixture";
+  const legacy = "https://fcm.googleapis.com/fcm/send/" + path;
+  const current = "https://fcm.googleapis.com/wp/" + path;
+  const saveUrl = endpoint => as(ANA, "select public.save_push_subscription('" + endpoint + "', '" + P256 + "', '" + AUTH + "')");
+  const id = saveUrl(legacy);
+  const original = one("select registration_revision from push_subscriptions where id = " + id);
+  assert.equal(saveUrl(current), id);
+  const refreshed = one("select registration_revision from push_subscriptions where id = " + id);
+  assert.notEqual(refreshed, original);
+  assert.equal(saveUrl(legacy), id);
+  assert.equal(saveUrl(current), id);
+  assert.equal(one("select registration_revision from push_subscriptions where id = " + id), refreshed);
+  assert.equal(one("select endpoint from push_subscriptions where id = " + id), current);
+  assert.equal(one("select count(*) from push_subscriptions where endpoint like '%alias-refresh-fixture'"), "1");
+  as(ANA, "select public.forget_push_subscription('" + current + "')");
+  assert.throws(() => as(BEN, "select public.save_push_subscription('" + legacy + "', '" + P256 + "', '" + AUTH + "')"), /enable them again/);
+  assert.throws(() => as(ANA, "select count(*) from push_private.endpoint_owners"), /permission denied/);
+});
+
+test("a scheduled provider reply after a concurrent refresh keeps the new registration", { skip }, async () => {
+  const name = "scheduled-refresh-fixture";
+  const id = save(BEN, name);
+  const before = one("select registration_revision from push_subscriptions where id = " + id);
+  psql("delete from reminder_log where key like 'alloc:%'");
+  const token = one("select public.start_reminder_run(true)");
+  let entered = false;
+  const response = await runReminders(anonClient, token, { jwk: { d: "x" }, send: async device => {
+    if (String(device.id) !== id) return { ok: true };
+    assert.equal(device.registration_revision, before);
+    assert.equal(save(BEN, name, "Refreshed during provider response"), id);
+    entered = true;
+    return { gone: true, status: 410 };
+  } });
+  assert.equal(entered, true);
+  assert.equal(response.push.gone, 1);
+  const after = one("select registration_revision from push_subscriptions where id = " + id);
+  assert.notEqual(after, before);
+  assert.equal(one("select label from push_subscriptions where id = " + id), "Refreshed during provider response");
+
+  const finish = one("select public.start_reminder_run(true)");
+  as(null, "select public.reminder_run_finish('" + finish + "', '{" + id + "}', '{}')");
+  assert.equal(one("select registration_revision from push_subscriptions where id = " + id), after, "legacy ID-only expiry is ignored");
+});
+
+test("manual expiry is owner- and revision-scoped across concurrent refresh", { skip }, async () => {
+  const name = "test-refresh-fixture", id = save(ANA, name);
+  const before = one("select registration_revision from push_subscriptions where id = " + id);
+  const refresh = "select public.save_push_subscription('https://fcm.googleapis.com/wp/" + name + "', '" + P256 + "','" + AUTH + "','New label')";
+  const expiry = revision => "delete from public.push_subscriptions where id = " + id + " and registration_revision = '" + revision + "' returning id";
+  // The simulated provider responds after a separate owner connection commits the refresh.
+  await concurrent(ANA, refresh);
+  const stale = await concurrent(ANA, expiry(before));
+  assert.equal(stale.stdout.trim(), "");
+  const after = one("select registration_revision from push_subscriptions where id = " + id);
+  assert.notEqual(after, before);
+  assert.equal(as(BEN, expiry(after)), "");
+  assert.equal(as(ANA, expiry(after)), id);
 });
