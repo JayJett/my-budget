@@ -6,18 +6,20 @@
    - version 3 and older (Jarden + Madi)  → converted, keeping every number
    - version 4 as stored in the database  → unpacked
    - version 4 from a downloaded backup   → tidied up
+   - a NEWER format (Phase 13C.2)         → throws NewerFormatError; nothing is changed
 
    Version 3 stored Jarden's numbers under "j" and Madi's under "m". They become
    people with the ids "j" and "m", so converting twice (say, on two phones at once)
    gives exactly the same result. */
 
-import { VERSION, fromStored, toStored, normalise, personalGoalsName } from "./schema.js";
+import { VERSION, fromStored, toStored, normalise, personalGoalsName, assertReadable } from "./schema.js";
 import { clone } from "./util.js";
 
 export const isEmpty = d => !d || typeof d !== "object" || Object.keys(d).length === 0;
 
 export function migrate(input) {
   if (isEmpty(input)) return null;
+  assertReadable(input); // (Phase 13C.2) a newer format is never converted backwards: throws NewerFormatError
   const d = clone(input);
   if (d.people && !Array.isArray(d.people)) return fromStored(d);        // v4, database shape
   if (Array.isArray(d.people)) return fromStored(toStored(d));           // v4, in-memory shape (e.g. a backup file)

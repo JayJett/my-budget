@@ -6,7 +6,7 @@
    where data is in the stored (keyed) shape. Totals are worked out here with the same rules as
    the Net worth tab, so "then" and "now" always compare like with like. */
 
-import { fromStored } from "./schema.js";
+import { fromStored, isNewerFormat } from "./schema.js";
 import { n, blank, parseDate } from "./util.js";
 import { money, m0, monthYear, possessive } from "./format.js";
 
@@ -41,7 +41,8 @@ const monthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 /** One point per month (the latest snapshot that month), oldest first, then "Now" from today's budget. */
 export function trendPoints(snapshots, state, today = new Date()) {
   const byMonth = new Map();
-  [...snapshots].sort((a, b) => when(a) - when(b)).forEach(s => byMonth.set(s.month ? s.month.slice(0, 7) : monthKey(when(s)), s));
+  // (Phase 13C.2) a snapshot saved in a newer format is left out rather than misread
+  [...snapshots].filter(s => !isNewerFormat(s.data)).sort((a, b) => when(a) - when(b)).forEach(s => byMonth.set(s.month ? s.month.slice(0, 7) : monthKey(when(s)), s));
   // The month a snapshot belongs to is the one the database recorded (NZ time), not the device's clock.
   const pts = [...byMonth.values()].map(s => { const m = monthOf(s); return { label: shortMonth(m), date: m, snap: s, ...summarizeSnapshot(s) }; });
   if (state) pts.push({ label: "Now", date: today, now: true, ...summarize(state) });

@@ -1,13 +1,21 @@
 /* A store owns one user's working copy of one household. UI edits are handed to
    it synchronously. Network continuations never read the active screen. */
 import { diff, applyOps, same } from "./ops.js";
-import { toStored, fromStored, VERSION } from "../model/schema.js";
+import { toStored, fromStored, VERSION, isNewerFormat, isNewerFormatError, NewerFormatError } from "../model/schema.js";
 import { migrate } from "../model/migrate.js";
 
 export const CACHE_PREFIX = "mb-cache-v2-";
 const LEGACY_PREFIX = "mb-cache-v1-";
 const DRAFT_PREFIX = "mb-draft-v2-";
 const closingWrites = new Map();
+/* Phase 13C.2: saves tell the database which budget format this app writes (p_format), so the
+   database can refuse a save from an app older than the budget. Until that database change is
+   applied, the database doesn't know p_format yet: the first save finds out, and from then on this
+   page saves the way it always has (the checks in this file still apply). */
+const noFormatParam = new WeakSet(); // database clients found not to know p_format yet
+const unknownFormatParam = e => e?.code === "PGRST202" || /could not find the function/i.test(e?.message || "");
+/** A pending edit kept on the device records the format it was made in (missing = 4, the format before 13C.2). */
+const draftFormat = d => Number.isInteger(d?.format) ? d.format : 4;
 const copy = value => JSON.parse(JSON.stringify(value));
 const read = (storage, key) => {
   try { return JSON.parse(storage.getItem(key) || "null"); } catch (_) { return null; }
@@ -35,7 +43,7 @@ export function sessionIdentity(session) {
   } catch (_) { return null; }
 }
 
-export function createStore({ sb, userId, householdId, sessionId = null, canWrite, isCurrent, setState, onStatus, onRemote, onSaved = () => {}, onDenied = () => {} }) {
+export function createStore({ sb, userId, householdId, sessionId = null, canWrite, isCurrent, setState, onStatus, onRemote, onSaved = () => {}, onDenied = () => {}, onOutdated = () => {} }) {
   if (!userId || !householdId) throw new Error("A budget store needs a user and household");
   const device = localStorage, tab = sessionStorage;
   const identity = encodeURIComponent(userId) + ":" + encodeURIComponent(householdId);
@@ -49,10 +57,17 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
   let timer = null, flight = null, writing = false, retryTimer = null, chain = 0;
   let replaceReason = null, stopped = false, blocked = false;
   let queuedRemote = null, channel = null, persistedDraft = null;
+  // Phase 13C.2: set once this budget turns out to be in a newer format than this app understands.
+  // From then on nothing is sent, converted or shown; unsaved edits stay on this device as they are.
+  let outdated = null;
+  // Phase 13C.2: true when this copy may have missed someone else's save (it was offline, a save
+  // failed for lack of a connection, or live updates dropped). The next save reads the budget first,
+  // so a queued or offline edit is never sent without seeing whether the budget changed format.
+  let stale = false;
 
   const active = () => !stopped && isCurrent();
   const dirty = () => canWrite && (replaceReason !== null || !same(base, local));
-  const draft = () => ({ base, seq, local, replaceReason });
+  const draft = () => ({ base, seq, local, replaceReason, format: VERSION });
 
   function saveDraft(detached = false) {
     try {
@@ -77,6 +92,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
   }
 
   function cacheBase() {
+    if (isNewerFormat(base)) return; // never keep a newer budget where an older copy of the app could read it offline
     try {
       const cached = read(device, cacheKey);
       if (cached && Number(cached.seq) > seq) return;
@@ -114,7 +130,25 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
 
   const readBudget = () => request(() => sb.from("budgets").select("state, seq, updated_by, updated_at")
     .eq("household_id", householdId).maybeSingle());
-  const writeBudget = ops => request(() => sb.rpc("apply_budget_ops", { p_household: householdId, p_ops: ops }));
+  async function writeBudget(ops) {
+    if (!noFormatParam.has(sb)) {
+      const res = await request(() => sb.rpc("apply_budget_ops", { p_household: householdId, p_ops: ops, p_format: VERSION }));
+      if (!res.error || !unknownFormatParam(res.error)) return res;
+      noFormatParam.add(sb); // the database hasn't been updated yet: the save didn't run, so send it the old way
+    }
+    return request(() => sb.rpc("apply_budget_ops", { p_household: householdId, p_ops: ops }));
+  }
+
+  /** Stop everything for a budget in a newer format. Keeps unsaved edits on the device untouched. */
+  function markOutdated(found) {
+    if (outdated) return;
+    outdated = { found: found ?? null };
+    clearTimeout(timer); timer = null;
+    clearTimeout(retryTimer);
+    queuedRemote = null;
+    if (canWrite) saveDraft(); // any unsaved edits stay on this device, exactly as they are
+    if (active()) { onStatus("outdated", outdated); onOutdated(outdated); }
+  }
 
   function publish(merged, meta) {
     const changed = !same(merged, local);
@@ -131,6 +165,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
   function adopt(data, pending, meta) {
     const next = Number(data.seq);
     if (next < seq) return;
+    if (isNewerFormat(data.state)) { markOutdated(data.state.version); return; }
     base = data.state;
     seq = next;
     publish(applyOps(base, pending), meta);
@@ -151,16 +186,34 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
     if (error && (!offline || (!cached && !pending))) throw error;
     const source = offline ? cached || pending : data;
     const raw = (offline ? source.base : source.state) || {};
+    // Phase 13C.2: a newer budget is left exactly as it is: no conversion, no cache, no draft changes.
+    // Pending edits stay on the device under their own key, for the updated app to deal with.
+    if (isNewerFormat(raw)) { outdated = { found: raw.version }; throw new NewerFormatError(raw.version); }
     base = local = raw;
     seq = Number(source.seq ?? 0);
     const verified = migrate(raw);
     let state = verified;
     let resumed = false;
-    const hasPending = hasChanges(pending);
+    let hasPending = hasChanges(pending), held = false, pendingOps = null;
+    if (hasPending && (draftFormat(pending) !== VERSION || isNewerFormat(pending.local) || isNewerFormat(pending.base))) {
+      // Edits made in an older format (before this app was updated) are never sent as they are:
+      // a whole-budget save would overwrite the budget, and raw field changes could land in the wrong
+      // place. Both sides are brought up to this format first, and only what you changed is replayed.
+      // Anything that can't be converted that way (a whole-budget save, or a newer format) stays on
+      // this device, untouched.
+      pendingOps = null;
+      if (draftFormat(pending) < VERSION && !pending.replaceReason && !isNewerFormat(pending.local) && !isNewerFormat(pending.base)) {
+        try {
+          const before = migrate(pending.base || {}), after = migrate(pending.local || {});
+          if (before && after) pendingOps = diff(toStored(before), toStored(after));
+        } catch (_) { pendingOps = null; }
+      }
+      if (!pendingOps) { hasPending = false; held = true; previousDraft = null; }
+    }
     if (hasPending) {
       const merged = pending.replaceReason
         ? pending.local
-        : applyOps(raw, diff(pending.base || {}, pending.local));
+        : applyOps(raw, pendingOps || diff(pending.base || {}, pending.local));
       if (!same(merged, raw)) {
         state = migrate(merged);
         if (!state) throw new Error("Pending changes could not be opened");
@@ -175,18 +228,19 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
       replaceReason = { reason: `Upgrade from version ${raw.version ?? "?"} to version ${VERSION}` };
     }
     if (!offline) cacheBase();
+    stale = offline;
     if (canWrite && (resumed || previousDraft)) saveDraft();
-    return { state, upgraded, offline, resumed, meta: data };
+    return { state, upgraded, offline, resumed, held, meta: data };
   }
 
   function schedule(state) {
-    if (!active() || !canWrite) return;
+    if (!active() || !canWrite || outdated) return; // (13C.2) a newer budget: change nothing, not even what's kept on this device
     if (state) local = toStored(state);
     chain = 0;
     clearTimeout(timer);
     clearTimeout(retryTimer);
     saveDraft();
-    if (blocked) return;
+    if (blocked || outdated) return;
     onStatus(navigator.onLine === false ? "offline" : "saving");
     timer = setTimeout(() => { timer = null; flush(); }, 800);
   }
@@ -207,6 +261,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
       onDenied(error);
       return { status: "error", error };
     }
+    if (isNetworkError(error)) stale = true;
     if (isNetworkError(error) && navigator.onLine === false) {
       onStatus("offline");
       return { status: "offline", error };
@@ -219,13 +274,33 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
     return { status: "error", error };
   }
 
+  /** Read the budget before saving if this copy may be out of date. Returns false if saving must stop. */
+  async function freshen() {
+    if (!stale) return true;
+    const { data, error } = await readBudget();
+    if (!active() || outdated) return false;
+    if (error) return error;
+    if (!data) return { message: "You no longer have access to this household" };
+    if (isNewerFormat(data.state)) { markOutdated(data.state.version); return false; }
+    stale = false;
+    if (Number(data.seq) > seq) adopt(data, replaceReason ? diff(data.state, local) : diff(base, local), { by: data.updated_by, at: data.updated_at });
+    return outdated ? false : true;
+  }
+
   async function save(retried) {
-    while (dirty() && active() && !blocked) {
+    while (dirty() && active() && !blocked && !outdated) {
+      writing = true;
+      const fresh = await freshen();
+      writing = false;
+      if (fresh === false) return { status: outdated ? "outdated" : "cancelled" };
+      if (fresh !== true) return fail(fresh, retried);
+      if (!dirty()) break;
       const target = local, replacement = replaceReason;
       const ops = replacement ? [{ op: "replace", value: target, reason: replacement.reason }] : diff(base, target);
       writing = true;
       const { data, error } = await writeBudget(ops);
       writing = false;
+      if (error && isNewerFormatError(error)) { markOutdated(); return { status: "outdated", error }; }
       if (error) {
         if (active() && !retried && !denied(error) && navigator.onLine !== false) {
           retried = true;
@@ -239,6 +314,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
       const pending = replaceReason ? diff(data.state, local) : diff(target, local);
       adopt(data, pending, { by: data.updated_by, at: data.updated_at, self: true });
       if (!active()) return { status: "cancelled", acknowledged: true };
+      if (outdated) return { status: "outdated" };
       onSaved(data);
       processQueued();
       if (dirty() && ++chain >= 4) break;
@@ -248,6 +324,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
       }
     }
     if (!active()) return { status: "cancelled" };
+    if (outdated) return { status: "outdated" };
     if (dirty()) return fail({ message: "Changes are still waiting to save" }, retried);
     onStatus("saved");
     processQueued();
@@ -256,6 +333,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
 
   function flush(retried = false) {
     if (!active()) return Promise.resolve({ status: "cancelled" });
+    if (outdated) return Promise.resolve({ status: "outdated" });
     if (!canWrite || blocked) return Promise.resolve({ status: "error" });
     if (flight) return flight;
     clearTimeout(retryTimer);
@@ -270,7 +348,10 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
   function receive(row) {
     if (!active() || blocked || (row.household_id && row.household_id !== householdId)) return;
     const next = Number(row.seq ?? 0);
-    if (next <= seq) return;
+    if (next <= seq || outdated) return;
+    // Phase 13C.2: someone saved the budget in a newer format. Stop at once, even mid-save:
+    // don't queue it, convert it or save over it.
+    if (isNewerFormat(row.state)) { markOutdated(row.state.version); return; }
     if (writing || timer) {
       if (!queuedRemote || next > Number(queuedRemote.seq)) queuedRemote = row;
       return;
@@ -297,10 +378,13 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
     if (channel) sb.removeChannel(channel);
     channel = sb.channel("budget-" + householdId)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "budgets", filter: "household_id=eq." + householdId }, payload => { if (payload.new) receive(payload.new); })
-      .subscribe(status => { if (active()) onConn(status); });
+      .subscribe(status => {
+        if (status !== "SUBSCRIBED") stale = true; // live updates dropped: someone's save may have been missed
+        if (active()) onConn(status);
+      });
   }
 
-  const goOnline = () => { if (active() && dirty() && !blocked) flush(); };
+  const goOnline = () => { stale = true; if (active() && dirty() && !blocked && !outdated) flush(); };
   window.addEventListener("online", goOnline);
 
   function stop() {
@@ -318,6 +402,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
 
   async function commit(ops, stillValid) {
     if (!active()) throw cancelled();
+    if (outdated) throw new NewerFormatError(outdated.found);
     if (!canWrite || blocked) throw new Error("You can’t change this budget");
     if (timer) { clearTimeout(timer); timer = null; }
     if (flight || dirty()) await flush();
@@ -327,6 +412,8 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
     if (!active()) throw cancelled();
     if (error) throw error;
     if (!row) throw new Error("This household has no budget yet");
+    if (isNewerFormat(row.state)) { markOutdated(row.state.version); throw new NewerFormatError(row.state.version); }
+    if (outdated) throw new NewerFormatError(outdated.found);
     if (flight || dirty()) throw new Error("Your other changes haven’t saved yet");
     const fresh = migrate(row.state || {});
     if (!fresh || !stillValid(fresh)) { receive(row); return { stale: true }; }
@@ -335,10 +422,12 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
     const task = writeBudget(ops).then(({ data, error: writeError }) => {
       writing = false;
       if (writeError) {
+        if (isNewerFormatError(writeError)) { markOutdated(); throw new NewerFormatError(null); }
         if (denied(writeError)) fail(writeError, false, false);
         throw writeError;
       }
       adopt(data, diff(target, local), { by: data.updated_by, at: data.updated_at, self: true });
+      if (outdated) throw new NewerFormatError(outdated.found);
       if (active()) {
         onSaved(data);
         processQueued();
@@ -347,7 +436,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
       return { ok: true, data };
     }).finally(() => {
       if (flight === task) flight = null;
-      if (active()) {
+      if (active() && !outdated) {
         if (dirty() && !timer && !blocked) schedule();
         else if (!timer) processQueued();
       }
@@ -364,6 +453,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
   return Object.freeze({
     userId, householdId, load, schedule, subscribe, stop, receive, commit, catchUp,
     isActive: active,
+    isOutdated: () => !!outdated,
     scopedRequest: request, withSession,
     householdRpc: (name, params) => request(() => sb.rpc(name, { ...params, p_household: householdId })),
     flushNow: async () => {
