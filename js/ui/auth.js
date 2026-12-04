@@ -537,6 +537,7 @@ export async function signOut() {
   signingOut = true;
   stopStore();
   clearHouseholdView();
+  purgeDrafts(); // Phase 13C.1: an unfinished setup goes the moment you choose to sign out (shared phones)
   showAuth("loading");
   try {
     await disablePush();

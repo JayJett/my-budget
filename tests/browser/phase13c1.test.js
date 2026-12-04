@@ -468,7 +468,8 @@ test("drafts are this person's only: another person's is never shown, and signin
   // signing out (offered on step 1)
   await page.click(".su-back"); await page.click(".su-back"); await page.waitForSelector('.su[data-stage="1"]');
   await page.click('[data-auth="signout"]');
-  await page.waitForSelector("#fSignin, .wl-track, #auth .auth-card");
+  await page.waitForFunction(() => !Object.keys(localStorage).some(k => k.startsWith("mb-setup-")), null, { timeout: 2000 }); // gone as soon as you sign out
+  await page.waitForSelector("#fSignin, .wl-track");
   assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("mb-setup-")).length), 0, "gone after sign-out");
   assert.deepEqual(errors, []); await ctx.close();
 });
