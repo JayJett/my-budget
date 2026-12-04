@@ -62,7 +62,13 @@ export function initPaydayDest() {
       else if (v === "label") t.obj[t.field] = { label: (t.obj[t.field] && t.obj[t.field].label) || "" };
       else t.obj[t.field] = { nw: v.slice(3) };
       tidy(t); changed({ full: true }); // (redraws the open sheet, to show or hide the name box)
-      if (v === "label") setTimeout(() => { const i = document.querySelector(`#sheet [data-pd-label="${el.dataset.pd}"][data-i="${CSS.escape(el.dataset.i)}"]${el.dataset.p ? `[data-p="${CSS.escape(el.dataset.p)}"]` : ""}`); if (i) i.focus(); }, 30);
+      // put the cursor in the new name box, unless you've already moved on (it would pull you back mid-typing)
+      if (v === "label") setTimeout(() => {
+        const sel = `[data-i="${CSS.escape(el.dataset.i)}"]${el.dataset.p ? `[data-p="${CSS.escape(el.dataset.p)}"]` : ""}`;
+        const a = document.activeElement, here = !a || a === document.body || a.matches(`select[data-pd="${el.dataset.pd}"]${sel}`);
+        const i = here && document.querySelector(`#sheet [data-pd-label="${el.dataset.pd}"]${sel}`);
+        if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+      }, 30);
     } else if (el.matches("input[data-pd-label]")) changed({ full: false }); // leaving the box: no redraw (it would swallow a tap on Done)
   });
   // typing a name: saved as you type, without redrawing the sheet under your cursor

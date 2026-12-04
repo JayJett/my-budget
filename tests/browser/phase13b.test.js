@@ -43,6 +43,10 @@ test("one person: Home and the Playbook agree on what's left; destinations on on
   await fake(page, () => { window.__fake.rpcCalls = []; });
   await page.selectOption('#sheet select[data-pd="src"]', "label");
   await page.fill('#sheet input[data-pd-label="src"]', "Everyday"); await page.locator('#sheet input[data-pd-label="src"]').blur();
+  // choosing "a name" puts the cursor in its box, but never pulls you back once you've moved on
+  await page.selectOption('#sheet select[data-pd="acc"][data-i="js"]', "label");
+  await page.focus('#sheet select[data-pd="acc"][data-i="ef"]'); await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.i), "ef");
   const names = { js: "Bills account", ef: "Savings", jg: "Goals saver", ji: "Sharesies" };
   for (const [id, label] of Object.entries(names)) {
     await page.selectOption(`#sheet select[data-pd="acc"][data-i="${id}"]`, "label");
