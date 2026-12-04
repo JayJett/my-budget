@@ -37,8 +37,10 @@ test("the VAPID signature is valid, for the push service's address, and expires 
   assert.equal(await subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, b64u.decode(sig), new TextEncoder().encode(`${hd}.${cl}`)), true);
 });
 
+const testSubscription = { p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg" };
+
 test("sending: the right headers; 201 is delivered, 404/410 mean the device has gone", async () => {
-  const jwk = await newKey(), sub = { endpoint: "https://web.push.apple.com/abc", p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg" };
+  const jwk = await newKey(), sub = { ...testSubscription, endpoint: "https://web.push.apple.com/abc" };
   let seen;
   const fetchFn = status => async (url, init) => { seen = { url, init }; return { status }; };
   assert.deepEqual(await sendPush(sub, { title: "Hi" }, { jwk, subject: "https://x/", fetchFn: fetchFn(201) }), { ok: true, gone: false, status: 201 });
@@ -50,6 +52,77 @@ test("sending: the right headers; 201 is delivered, 404/410 mean the device has 
   assert.equal((await sendPush(sub, {}, { jwk, subject: "x", fetchFn: fetchFn(410) })).gone, true);
   assert.equal((await sendPush(sub, {}, { jwk, subject: "x", fetchFn: fetchFn(404) })).gone, true);
   assert.deepEqual(await sendPush(sub, {}, { jwk, subject: "x", fetchFn: fetchFn(500) }), { ok: false, gone: false, status: 500 });
+});
+
+test("push submits directly to the supported provider routes without rewriting subscription data", async () => {
+  const jwk = await newKey();
+  const routes = [
+    "https://fcm.googleapis.com/wp/Test_1:a-b",
+    "https://fcm.googleapis.com/fcm/send/Test_1:a-b",
+    "https://updates.push.services.mozilla.com/wpush/v1/Test_1",
+    "https://updates.push.services.mozilla.com/wpush/v2/Test_2",
+    "https://web.push.apple.com/Abc/Def_1",
+    "https://wns2-bl2p.notify.windows.com/w/?token=Test%2f%2b%3d",
+  ];
+  for (const endpoint of routes) {
+    const result = await sendPush({ ...testSubscription, endpoint }, {}, {
+      jwk, subject: "https://x/",
+      fetchFn: async (url, init) => {
+        assert.equal(url, endpoint);
+        assert.equal(init.method, "POST");
+        assert.equal(init.redirect, "error");
+        return new Response(null, { status: 201 });
+      },
+    });
+    assert.deepEqual(result, { ok: true, gone: false, status: 201 });
+  }
+});
+
+test("push skips invalid or unsupported destinations before encryption or fetch", async () => {
+  const rejected = [
+    "http://fcm.googleapis.com/wp/demo",
+    "https://fcm.googleapis.com:8443/wp/demo",
+    "https://example.invalid/wp/demo",
+    "https://fcm.googleapis.com.evil.invalid/wp/demo",
+    "https://web.push.apple.com.evil.invalid/demo",
+    "https://fcm.googleapis.com@elsewhere.invalid/wp/demo",
+    "https://person@fcm.googleapis.com/wp/demo",
+    "https://fcm.googleapis.com/other-api/demo",
+    "https://fcm.googleapis.com/wp/demo#fragment",
+    "https://fcm.googleapis.com/wp/demo\n",
+    "https://web.push.apple.com/demo/../target",
+    "https://web.push.apple.com/demo/%2E%2E/target",
+    "https://wns2-bl2p.notify.windows.com/w/?unexpected=demo",
+    "",
+    null,
+  ];
+  for (const endpoint of rejected) {
+    const result = await sendPush({ endpoint }, {}, {
+      jwk: null, subject: "https://x/", fetchFn: () => assert.fail("blocked endpoint reached fetch"),
+    });
+    assert.deepEqual(result, { ok: false, gone: false, status: null });
+  }
+});
+
+test("redirect responses and fetch rejections are delivery failures and cannot expire a registration", async () => {
+  const jwk = await newKey();
+  const sub = { ...testSubscription, endpoint: "https://fcm.googleapis.com/wp/Test_1", id: 1, user_id: "ana" };
+  for (const response of [{ status: 302 }, { status: 307 }, { status: 201, redirected: true }, { status: 410, redirected: true }]) {
+    const result = await sendPush(sub, {}, { jwk, subject: "https://x/", fetchFn: async () => response });
+    assert.deepEqual(result, { ok: false, gone: false, status: response.status });
+  }
+  const modes = [];
+  const out = await deliver([{ user_id: "ana", title: "Fixture" }], [sub], {
+    jwk, subject: "https://x/",
+    send: (device, message, options) => sendPush(device, message, {
+      ...options, fetchFn: async (_url, init) => {
+        modes.push(init.redirect);
+        throw new TypeError("redirect refused");
+      },
+    }),
+  });
+  assert.deepEqual(modes, ["error"]);
+  assert.deepEqual(out, { sent: [], gone: [], failed: 1 });
 });
 
 test("one notification per person: a single reminder as it is, several as 'N new reminders'", () => {
