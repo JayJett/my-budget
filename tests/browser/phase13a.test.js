@@ -17,7 +17,7 @@ const accent = page => page.evaluate(() => getComputedStyle(document.documentEle
 
 test("every account moves to Indigo once; a colour chosen afterwards sticks", { skip }, async () => {
   // an older account that had chosen Mint (or never chose): Indigo, recorded on the login
-  const a = await open(null, { ...phone, storage: ALL_DONE, hash: "home", waitFor: "#app .home", init: { budget: rich(), accent: "mint" } });
+  const a = await open(null, { ...phone, storage: ALL_DONE, hash: "home", waitFor: "#app .home", init: { budget: rich(), accent: "mint", legacyLook: true } });
   await a.page.waitForFunction(() => window.__fake.authCalls.some(c => c.name === "updateUser" && c.data && c.data.lookV === 13));
   assert.equal(await accent(a.page), "#414cc5");
   const sent = await fake(a.page, () => window.__fake.authCalls.filter(c => c.name === "updateUser").map(c => c.data));

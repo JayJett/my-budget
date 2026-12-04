@@ -175,7 +175,7 @@ test("iPhone: tab bar at the bottom, nothing hidden under it, everything big eno
 test("accent colour: per person, instant, saved to your login once, kept after reload, gone after sign-out", { skip }, async () => {
   const { page, errors, ctx } = await open(RICH);
   await settle(page);
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.accent || "mint"), "mint");
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.accent || "indigo"), "indigo");
   await page.click("#menuBtn"); await page.click('[data-act="appearance"]');
   await page.waitForSelector(".acc-picker");
   await page.click('[data-accent-pick="ocean"]');
@@ -209,7 +209,7 @@ test("accent colour: your login's colour wins over this device's copy, and anoth
   await ctx.close();
   const o2 = await open(null, { init: { budget: RICH }, storage: { "mb-accent-u-other": JSON.stringify({ accent: "coral" }) } });
   await settle(o2.page);
-  assert.equal(await o2.page.evaluate(() => document.documentElement.dataset.accent || "mint"), "mint", "someone else's colour on this device isn't mine");
+  assert.equal(await o2.page.evaluate(() => document.documentElement.dataset.accent || "indigo"), "indigo", "someone else's colour on this device isn't mine");
   assert.deepEqual([...errors, ...o2.errors], []);
   await o2.ctx.close();
 });

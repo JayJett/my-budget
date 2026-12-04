@@ -76,13 +76,13 @@ test("Home (shared): each person's own payday and pay, never added together; fig
   const b = JSON.parse(JSON.stringify(RICH));
   const ids = Object.keys(b.people); b.people[ids[0]].payday = "2026-11-06"; b.people[ids[1]].payday = "";
   const { page, errors, ctx } = await open(b, { ...phone(), storage: ALL_DONE, hash: "", waitFor: "#app .home" });
-  assert.equal(await page.textContent("#homeRoot .ind-title"), "Home");
+  assert.equal(await page.textContent("#homeRoot .ind-title"), "Kia ora, Jarden"); // Phase 13A: a greeting, not "Home"
   const pay = await page.textContent(".ho-pay");
   assert.match(pay, /Next payday/); assert.match(pay, /In \d+ days|Today|Tomorrow/);
   assert.match(await page.textContent("#homeRoot"), /No payday yet/, "the other person has no date, and none is made up");
   assert.doesNotMatch(pay, /\$4,300/, "two people's pay isn't added up as one payday");
   assert.equal(await page.locator(".ho-fig").count(), 0, "financial tiles were removed");
-  assert.match(await page.locator(".ho-pay .ho-big").innerText(), /\$2,400\.00/);
+  assert.match(await page.locator(".ho-pay .ho-big").innerText(), /\$2,400(?!\.)/);
   await shot(page, "home-shared");
   await goTab(page, "networth"); await page.waitForSelector("#app .nw-hero");
   assert.equal(await hash(page), "#wealth/accounts");

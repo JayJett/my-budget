@@ -43,8 +43,8 @@ const openHome = (init, width = 390, theme = "light", extra = {}) => open(null, 
 
 test("Home distinguishes zero income, a missing date, shortfalls and unallocated pay", { skip }, async () => {
   for (const [opts, yes, no] of [
-    [{missingPay:true}, /No regular pay yet/, /Next payday|\$0\.00/],
-    [{missingDate:true}, /No payday set[\s\S]*\$2,480\.00/, /In \d+ days/],
+    [{missingPay:true}, /No regular pay yet/, /Next payday|\$0(?!\.)/],
+    [{missingDate:true}, /No payday set[\s\S]*\$2,480(?!\.)/, /In \d+ days/],
     [{shortfall:true}, /Expenses are over budget[\s\S]*\$458\.40 per fortnight short[\s\S]*Pay fully allocated/, /Expenses are covered/],
     [{under:true}, /Pay still to allocate[\s\S]*\$99\.20 per fortnight/, /Pay fully allocated/]
   ]) {
@@ -58,7 +58,7 @@ test("Home distinguishes zero income, a missing date, shortfalls and unallocated
 
 test("the later payday opens its own amount and private checklist from Home", { skip }, async () => {
   const {page,errors,ctx} = await openHome(fixture({shared:true}));
-  assert.match(await page.locator(".ho-pay").innerText(), /\$2,480\.00/);
+  assert.match(await page.locator(".ho-pay").innerText(), /\$2,480(?!\.)/);
   const later = page.locator(".ho-group button[data-pb-open]");
   assert.match(await later.innerText(), /Eli[\s\S]*30 Nov/);
   assert.doesNotMatch(await later.innerText(), /\$1,920/);

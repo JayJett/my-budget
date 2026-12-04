@@ -21,9 +21,9 @@ test("payday card: one date and countdown, then each person and their pay; no 'P
   const card = await page.textContent(".ho-pay");
   assert.doesNotMatch(card, /Planned, not yet in your account/);
   assert.equal((card.match(/Nov/g) || []).length, 1, "the date appears once");
-  assert.match(card, /Jarden[\s\S]*Take-home pay/);
-  assert.match(card, /Madi[\s\S]*\$1,900\.00/);
-  assert.match(card, /\$2,400\.00/);
+  assert.match(card, /Next payday · Jarden/);
+  assert.match(card, /Madi[\s\S]*\$1,900(?!\.)/);
+  assert.match(card, /\$2,400(?!\.)/);
   assert.doesNotMatch(card, /\$4,300/, "no total of two people's pay");
   await shot(page, "pay-same-day");
   await ctx.close(); assert.deepEqual(errors, []);
@@ -59,13 +59,13 @@ test("Settings and the bell both lead to notification preferences", { skip }, as
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("bottom bar: the chosen tab is its colour and a bolder label, with a tint only behind the icon (light and dark)", { skip }, async () => {
+test("bottom bar: the chosen tab is its colour and a bolder label, with nothing behind it (Phase 13A; light and dark)", { skip }, async () => {
   for (const dark of [false, true]) {
     const { page, errors, ctx } = await open(RICH, { ...phone(390, 844, dark), storage: ALL_DONE, hash: "", waitFor: "#app .home" });
     for (const t of ["home", "budget", "spending", "goals", "wealth"]) {
       await page.click(`#tabs [data-tab="${t}"]`); await page.waitForSelector(`#tabs [data-tab="${t}"][aria-selected="true"]`);
       const s = await page.$eval(`#tabs [data-tab="${t}"]`, e => { const ti = getComputedStyle(e.querySelector(".ti")), tb = getComputedStyle(e); return [ti.backgroundColor, tb.backgroundColor, tb.color, getComputedStyle(e.querySelector(".tl")).fontWeight]; });
-      assert.notEqual(s[0], "rgba(0, 0, 0, 0)", `${t}: active icon has a tint`); assert.equal(s[1], "rgba(0, 0, 0, 0)");
+      assert.equal(s[0], "rgba(0, 0, 0, 0)", `${t}: no tint behind the icon`); assert.equal(s[1], "rgba(0, 0, 0, 0)");
       const off = await page.$eval(`#tabs .tab:not([aria-selected="true"])`, e => getComputedStyle(e).color);
       assert.notEqual(s[2], off, `${t}: coloured`); assert.ok(Number(s[3]) >= 700, `${t}: bolder label`);
     }

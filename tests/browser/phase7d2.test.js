@@ -27,14 +27,14 @@ const swipe = (page, sel, dx, steps = 8) => page.evaluate(([sel, dx, steps]) => 
 }, [sel, dx, steps]);
 
 /* ---------------- the drawer ---------------- */
-test("the avatar opens a drawer from the left; page still, dimmed and in place; swipe left, the dimmed page or Escape close it", { skip }, async () => {
+test("the avatar opens a drawer from the right (Phase 13A: the side its button is on); page still, dimmed and in place; swipe right, the dimmed page or Escape close it", { skip }, async () => {
   const { page, errors, ctx } = await open(RICH, { ...phone(), storage: ALL_DONE });
   await page.evaluate(() => scrollTo(0, 500)); await page.waitForTimeout(50);
   const y0 = await page.evaluate(() => scrollY);
   await page.tap("#menuBtn");
-  await page.waitForSelector("#drawer.dr-left:not([hidden])");
+  await page.waitForSelector("#drawer.dr-right:not([hidden])"); await page.waitForTimeout(350);
   const box = await page.locator("#drawer").boundingBox();
-  assert.ok(box.x === 0 && box.width >= 390 * 0.8 && box.width <= 390 * 0.9, `drawer width ${box.width}`);
+  assert.ok(Math.abs(box.x + box.width - 390) < 1 && box.width >= 390 * 0.8 && box.width <= 390 * 0.9, `drawer width ${box.width}`);
   assert.equal(await page.getAttribute("#drawer", "role"), "dialog");
   assert.equal(await page.getAttribute("#menuBtn", "aria-expanded"), "true");
   assert.equal(await locked(page), true); assert.equal(await page.evaluate(() => document.querySelector("#app").inert), true);
@@ -45,10 +45,10 @@ test("the avatar opens a drawer from the left; page still, dimmed and in place; 
   assert.equal(await ordinaryRows.locator("small").count(), 0);
   assert.match(await page.locator('#drawer [data-act="household"] small').textContent(), /Owner/i);
   await shot(page, "drawer");
-  // a small swipe left settles back; a real one closes
-  await swipe(page, "#drawer", -40); await page.waitForTimeout(300);
+  // a small swipe right settles back; a real one closes
+  await swipe(page, "#drawer", 40); await page.waitForTimeout(300);
   assert.equal(await page.isVisible("#drawer"), true, "a little swipe: still open");
-  await swipe(page, "#drawer", -220);
+  await swipe(page, "#drawer", 220);
   await page.waitForSelector("#drawer", { state: "hidden" });
   assert.equal(await page.evaluate(() => scrollY), y0, "exactly where you were");
   assert.equal(await locked(page), false);
@@ -62,7 +62,7 @@ test("the avatar opens a drawer from the left; page still, dimmed and in place; 
   await page.waitForTimeout(300);
   assert.equal(await page.isVisible("#drawer"), true, "scrolling isn't a swipe to close");
   // tap the dimmed page
-  await page.mouse.click(380, 300);
+  await page.mouse.click(20, 300); // (the dimmed page is on the left now)
   await page.waitForSelector("#drawer", { state: "hidden" });
   // Escape
   await page.click("#menuBtn"); await page.waitForSelector("#drawer:not([hidden])");

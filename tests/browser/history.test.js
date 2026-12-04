@@ -60,7 +60,7 @@ test("Undo steps back through your changes one at a time; Ctrl+Z works too", { s
   await setExpense(page, "s1", "amount", "1250");
   await page.waitForFunction(() => window.__fake.budget.spend.s1.amount === 1250);
   await settle(page);
-  await page.click("h2"); // out of the box, so Ctrl+Z means "undo my change" rather than "undo my typing"
+  await page.evaluate(() => document.activeElement.blur()); // (Phase 13A: no visible page title to click) out of the box, so Ctrl+Z means "undo my change" rather than "undo my typing"
   await page.keyboard.press("Control+z");
   await page.waitForFunction(() => window.__fake.budget.spend.s1.amount === 1200);
   assert.equal((await budget(page)).spend.s3.amount, 450, "only the last change");

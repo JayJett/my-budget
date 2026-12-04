@@ -2,11 +2,15 @@
 
 Presentation only. Budget calculations, data, the database and household isolation are unchanged.
 
-Comparisons (390 px, light, dark and empty states; before on top, after below):
-- [Home, Budget, Expenses, Goals](phase-13a/compare-1.jpg)
-- [Wealth Accounts, Investments, History and Settings](phase-13a/compare-2.jpg)
-- [Dark mode and the household menu](phase-13a/compare-3.jpg)
-- [Empty states](phase-13a/compare-4.jpg)
+Before and after at 390 px. "Before" is the current live code (main) with an account that never chose a colour; "after" is this branch, with the same data:
+- [Home greeting, headers, bottom navigation (light)](phase-13a/p13a-1-main-light.jpg)
+- [Home greeting, headers, bottom navigation (dark)](phase-13a/p13a-2-main-dark.jpg)
+- [Wealth (light)](phase-13a/p13a-3-wealth-light.jpg)
+- [Wealth and the empty Expenses state (dark)](phase-13a/p13a-4-wealth-dark.jpg)
+- [Household dropdown and the Settings drawer (light and dark)](phase-13a/p13a-5-menus.jpg)
+- [Tour invitation and tour step (light and dark)](phase-13a/p13a-6-tours.jpg)
+- [New-budget and empty states (light)](phase-13a/p13a-7-empty-light.jpg)
+- [Hover on a Home status row (light and dark)](phase-13a/p13a-8-hover.jpg)
 
 ## A. Why the old green kept appearing
 1. **The default accent was still Mint.** Accounts created before the Indigo redesign, and anyone who had never chosen a colour, still used dark green (#2F6B4F). Every button, selected state and highlight is drawn in the accent.
@@ -71,8 +75,22 @@ Comparisons (390 px, light, dark and empty states; before on top, after below):
 
 ## D. Testing
 - **Lint, type-check, build:** not applicable (plain JavaScript, no build step).
-- **Unit:** 294 pass.
-- **Browser:** full results are on the pull request.
+- **Unit:** 294 pass. The contrast checks now follow "good news = accent".
+- **Browser:**
+  - The first full run after the changes found 22 older tests that asserted the previous design: the green default, the menu drawer on the left, letter icons, ".00" amounts on Home, the tint behind the selected tab, the "Home" title and "Take-home pay". Those tests were updated to the approved design.
+  - **One move to Indigo per person:** the test sign-in now behaves like an account that has already been moved (`lookV: 13`). The move itself is tested from an older account in `phase13a.test.js`.
+  - **No product bugs** were found by the run.
+  - **Final full run:** 354 pass, 0 fail.
+- **Checks in `phase13a.test.js`:**
+  - **Old green:** scans every visible colour on all seven screens in light and dark. It fails when Mint is switched back on, which proves the check works.
+  - **Navigation:** the selected tab has no background.
+  - **Drawer:** the Settings drawer sits on the right edge.
+  - **Titles and greeting:** pages have no visible titles but keep them for screen readers, and Home says "Kia ora, Jarden".
+  - **Icons:** households and goals use symbols, not letters.
+  - **Disclosures:** every one is a flex row with a chevron, at least 48px tall.
+  - **Accent move:** an older account moves to Indigo once, and a later choice sticks.
+- **Checked by eye:** the comparison sheets above (light and dark), plus a 320 px pass for long names and large amounts.
+- **Animations:** checked in the code and with Reduced motion (the app and the phone setting). Screenshots can't show movement, so please look at the drawer, menus, tab changes and tours on the phone.
 - **Not verified:** a real iPhone, including the home-screen icon after reinstalling the app.
 
 ## E. Follow-ups worth considering

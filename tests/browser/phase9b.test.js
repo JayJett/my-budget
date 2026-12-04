@@ -96,7 +96,7 @@ test("Budget: one finding about expenses; where pay goes and room to adjust behi
 
 test("a shortfall is a problem everywhere, the same amount; it leads the Budget card even when every dollar has a plan", { skip }, async () => {
   const { page, errors, ctx } = await open(solo([["Rent", "Fixed", 1120, "Fortnight", "essential"]], { spending: 0.5, emergency: 0.1, goals: 0.25, invest: 0.15 }), { ...phone(), storage: ALL_DONE, hash: "", waitFor: "#app .home" });
-  assert.match(await page.textContent(".ho-coverage summary"), /Expenses are over budget[\s\S]*\$120\.00 per fortnight short/);
+  assert.match(await page.textContent(".ho-coverage summary"), /Expenses are over budget[\s\S]*\$120 per fortnight short/);
   assert.match(await page.textContent("#homeRoot"), /Pay fully allocated/);
   await tab(page, "budget"); await page.waitForSelector("#planCheck");
   assert.match(await page.textContent("#planCheck .pc-main"), /Expenses are over budget\s*\$120\/fn short/);
@@ -164,13 +164,13 @@ test("switching households: every summary is the new household's", { skip }, asy
     { id: "hh-2", name: "Mum’s", role: "editor", budget: solo([["Rates", "Fixed", 300, "Fortnight", "essential"]]) },
   ] };
   const { page, errors, ctx } = await open(null, { ...phone(), storage: ALL_DONE, init, hash: "", waitFor: "#app .home" });
-  assert.match(await page.textContent(".ho-coverage summary"), /\$120\.00 per fortnight short/);
+  assert.match(await page.textContent(".ho-coverage summary"), /\$120 per fortnight short/);
   await page.click("#hhBtn"); await page.click('#hhPop [data-switch="hh-2"]');
   await page.waitForFunction(() => /Mum/.test(document.querySelector("#brandNames").textContent) && document.querySelector(".ho-coverage summary"));
-  assert.doesNotMatch(await page.textContent(".ho-coverage summary"), /\$120\.00 per fortnight short/);
+  assert.doesNotMatch(await page.textContent(".ho-coverage summary"), /\$120 per fortnight short/);
   assert.match(await page.textContent(".ho-coverage summary"), /Expenses are covered/);
   await page.click(".ho-coverage summary");
-  assert.match(await page.locator(".ho-breakdown").innerText(), /\$300\.00 per fortnight/);
+  assert.match(await page.locator(".ho-breakdown").innerText(), /\$300 per fortnight/);
   assert.deepEqual(errors, []); await ctx.close();
 });
 
