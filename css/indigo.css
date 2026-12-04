@@ -47,9 +47,8 @@
 .top .brand { flex:1; font-family:var(--ind-font); }
 .top .hh-trigger { display:grid; grid-template-columns:auto minmax(0,1fr) auto; min-height:var(--ind-target); margin:0 0 0 -4px; padding:4px; gap:8px; }
 .top .hh-av { width:34px; height:34px; border-radius:10px; box-shadow:none; }
-.top .brand-product { display:block; color:var(--ind-ink); font-size:.9375rem; font-weight:760; letter-spacing:-.025em; }
 .top .brand-t { color:var(--ind-ink); font-size:.9375rem; font-weight:760; letter-spacing:-.02em; }
-.top .hh-caret { width:12px; align-self:end; margin-bottom:3px; color:var(--ind-muted); }
+.top .hh-caret { width:12px; margin-bottom:3px; color:var(--ind-muted); }
 .top .brand small { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%); }
 .top .save-area { flex:none; gap:0; }
 .top .me-btn, .top .bell-btn { min-width:var(--ind-target); min-height:var(--ind-target); margin:0; }
@@ -108,11 +107,9 @@ body:has(#app .home)::before { background:var(--ind-canvas); }
 .ind-row-copy { display:grid; gap:2px; overflow-wrap:anywhere; line-height:1.3; }
 .ind-row-copy strong { font-size:.9375rem; font-weight:730; }
 .ind-row-copy small { color:var(--ind-muted); font-size:.8125rem; }
-.ind-positive + .ind-row-copy strong { color:var(--ind-good); }
 .ind-warning + .ind-row-copy strong { color:var(--ind-warn); }
 .ind-chevron { color:var(--ind-muted); width:16px; display:grid; place-items:center; }
 .ind-chevron svg { width:14px; height:14px; }
-.ind-list { padding:4px 6px; }
 .ind-list > * + * { border-top:1px solid var(--ind-line); }
 .ind-row-amount { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .ind-row:focus-visible, .ind-link:focus-visible, .ind-primary:focus-visible, .pb :is(button,summary):focus-visible {
@@ -130,7 +127,6 @@ body:has(#app .home) { background:var(--ind-canvas); }
 .ho-count svg { width:14px; height:14px; }
 .home .ho-big { color:var(--ind-ink); margin:10px 0 3px; font:780 2.875rem/1.08 var(--ind-font); letter-spacing:-.065em; }
 .ho-date { margin:0; color:var(--ind-ink); font-size:1rem; font-weight:740; }
-.ho-person { margin:2px 0 0; color:var(--ind-muted); font-size:.875rem; }
 .home .ho-pb { justify-content:center; margin-top:16px; border:0; padding:8px 12px; text-align:center; min-height:48px; }
 .ho-peers { margin-top:12px; background:var(--ind-surface); border-radius:12px; }
 .ho-peers > * + * { border-top:1px solid var(--ind-line); }
@@ -397,7 +393,6 @@ html:has(#app .ind-wealth) { scroll-padding-block:68px calc(58px + 1.875rem + en
 .ind-wealth .iv-as-l li { background:var(--ind-soft); padding:8px; }
 .ind-wealth .iv-as-l small { overflow-wrap:anywhere; }
 .ind-wealth .iv-years { overflow:hidden; }
-.ind-wealth .iv-edit { align-self:start; }
 .ind-wealth .pg-recorded { margin-top:3px; }
 .ind-wealth .pg-latest { margin:8px 0 0; color:var(--ind-muted); font-size:.875rem; }
 .ind-wealth .pg-hero .pg-hist { margin:8px 0 0; padding:0; }
