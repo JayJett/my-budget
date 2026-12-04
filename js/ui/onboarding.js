@@ -82,6 +82,9 @@ let mode = "step";     // "step" | "resume" | "done" | "wait"
 let tried = {};        // steps where Continue was pressed (their messages show from then on)
 let sheet = null;      // the open editor: { kind: "bill"|"acc"|"alloc"|"src", ... }
 let saving = false, saveErr = "", savedOffline = false, donePid = null, payer = null, shownStage = 0, opener = null;
+/* Saved on this phone but not yet on the server: the household it belongs to. The setup draft is kept
+   until the server confirms (setupSaved), so nothing is lost if the phone is closed or refreshed meanwhile. */
+let pendingHH = null;
 const today = () => app.today;
 const todayY = () => ymd(app.today);
 const view = () => freqToView((D.people[0] || {}).freq || "fortnightly");
@@ -96,7 +99,7 @@ function persist() { if (D && app.household && app.meId) { D.stage = D.stage || 
 
 /** Open setup for this household (its budget is empty and you can edit). */
 export function startSetup() {
-  sheet = null; saving = false; saveErr = ""; savedOffline = false; tried = {}; shownStage = 0; payer = null;
+  sheet = null; saving = false; saveErr = ""; savedOffline = false; tried = {}; shownStage = 0; payer = null; pendingHH = null;
   const kept = app.household && app.meId ? loadDraft(app.meId, app.household.id) : null;
   if (kept) { D = kept; mode = D.done > 0 || D.stage > 1 ? "resume" : "step"; }
   else {
@@ -127,7 +130,7 @@ function draw() {
   const a = document.activeElement, key = a && a.closest && a.closest(".su") ? (a.dataset.su || a.dataset.sh || a.dataset.sa && `sa:${a.dataset.sa}:${a.dataset.id || ""}`) : null;
   const sel = a && "selectionStart" in a ? (() => { try { return [a.selectionStart, a.selectionEnd]; } catch (_) { return null; } })() : null;
   const html = mode === "wait" ? waitHTML() : mode === "resume" ? resumeHTML() : mode === "done" ? doneHTML() : stepHTML();
-  el.innerHTML = `<div class="ob im su-host${moved && shownStage && !calm() ? " su-in" : ""}">${html}${sheet ? sheetHTML() : ""}</div>`;
+  el.innerHTML = `<div class="ob im su-host"${moved && shownStage && !calm() ? " data-enter" : ""}>${html}${sheet ? sheetHTML() : ""}</div>`;
   shownStage = stage;
   if (sheet) { if (sheet.fresh) { sheet.fresh = false; const f = el.querySelector(".su-sheet [data-focus]") || el.querySelector(".su-sheet input, .su-sheet button"); if (f) f.focus(); } else restore(key, sel); return; }
   if (moved) { const h = $("#obTitle"); if (h) h.focus({ preventScroll: true }); const host = el.querySelector(".su-host"); if (host) host.scrollTop = 0; window.scrollTo({ top: 0 }); }
@@ -158,8 +161,8 @@ function step1(e) {
       ${suOpt("sumode", "with", "Me and someone else", "A partner, flatmate or family, with shared bills", ICONS.with, D.mode === "with")}</fieldset>
     ${e.mode ? `<p class="su-err">${I.alert}<span>${esc(e.mode)}</span></p>` : ""}
     ${D.mode ? `<p class="su-label">Who’s in it?</p>
-      ${suField("Your first name", `<input class="su-in" id="suN0" type="text" data-su="name.0" value="${esc(P[0].name)}" maxlength="40" autocomplete="given-name"${errAttr(e["name.0"], "suN0")}>`, e["name.0"], "suN0")}
-      ${D.mode === "with" ? suField("Their first name", `<input class="su-in" id="suN1" type="text" data-su="name.1" value="${esc((P[1] || {}).name || "")}" maxlength="40" autocomplete="off"${errAttr(e["name.1"], "suN1")}>`, e["name.1"], "suN1") : ""}
+      ${suField("Your first name", `<input class="su-input" id="suN0" type="text" data-su="name.0" value="${esc(P[0].name)}" maxlength="40" autocomplete="given-name"${errAttr(e["name.0"], "suN0")}>`, e["name.0"], "suN0")}
+      ${D.mode === "with" ? suField("Their first name", `<input class="su-input" id="suN1" type="text" data-su="name.1" value="${esc((P[1] || {}).name || "")}" maxlength="40" autocomplete="off"${errAttr(e["name.1"], "suN1")}>`, e["name.1"], "suN1") : ""}
       <p class="su-hint">Household: <b>${esc(app.household ? app.household.name : "")}</b>. You can rename it any time in Household settings.</p>` : ""}`,
     foot: suFoot("Continue", { link: "Sign out", linkAct: 'data-auth="signout"' }) };
 }
@@ -171,9 +174,9 @@ function step2(e) {
     const off = i > 0 && p.later, id = `suP${i}`, nm = nameOf(i);
     return `<section class="su-pay" aria-label="${esc(many ? nm + "’s pay" : "Your pay")}">
       ${many ? `<p class="su-label">${esc(nm)}</p>` : ""}
-      ${off ? "" : `${suField(many ? `Take-home pay` : "Amount", `<div class="su-money big"><span aria-hidden="true">$</span><input class="su-in" id="${id}" type="text" inputmode="decimal" autocomplete="off" data-su="pay.${i}" value="${blank(p.pay) ? "" : esc(fmt(p.pay))}" placeholder="0"${errAttr(e[`pay.${i}`], id)}></div>`, e[`pay.${i}`], id)}
+      ${off ? "" : `${suField(many ? `Take-home pay` : "Amount", `<div class="su-money big"><span aria-hidden="true">$</span><input class="su-input" id="${id}" type="text" inputmode="decimal" autocomplete="off" data-su="pay.${i}" value="${blank(p.pay) ? "" : esc(fmt(p.pay))}" placeholder="0"${errAttr(e[`pay.${i}`], id)}></div>`, e[`pay.${i}`], id)}
       <fieldset class="su-field"><legend>How often</legend><div class="su-seg" role="radiogroup">${M.FREQS.map(f => `<label><input type="radio" name="sufreq${i}" value="${f}" data-su="freq.${i}"${p.freq === f ? " checked" : ""}><span>${esc(WORDS[freqToView(f)].adj)}</span></label>`).join("")}</div></fieldset>
-      ${suField("Last payday", `<div class="su-date">${I.cal}<input class="su-in" id="${id}d" type="date" data-su="payday.${i}" value="${esc(p.payday)}" max="${todayY()}"${errAttr(e[`payday.${i}`], id + "d")}></div>`, e[`payday.${i}`], id + "d")}
+      ${suField("Last payday", `<div class="su-date">${I.cal}<input class="su-input" id="${id}d" type="date" data-su="payday.${i}" value="${esc(p.payday)}" max="${todayY()}"${errAttr(e[`payday.${i}`], id + "d")}></div>`, e[`payday.${i}`], id + "d")}
       <div class="su-nx" id="suNx${i}" aria-live="polite">${nextNote(i, e)}</div>`}
       ${i > 0 ? `<label class="su-check"><input type="checkbox" data-su="later.${i}"${p.later ? " checked" : ""}><span class="su-box" aria-hidden="true">${I.check}</span><span>${esc(nm)} will add their pay when they join</span></label>` : ""}
     </section>`;
@@ -320,9 +323,9 @@ function doneHTML() {
   const S = app.state, P = donePid ? M.instructions(S, donePid, today()) : null;
   const rows = P ? P.groups.map(g => `<li class="su-row"><div class="su-row-main"><span class="su-ic" aria-hidden="true">${g.kind === "keep" ? I.stay : I.move}</span><span class="t"><b>${g.kind === "keep" ? `Keep in ${esc(g.name)}` : g.kind === "move" ? `Transfer to ${esc(g.name)}` : esc(g.name)}</b><small>${esc(g.parts.map(x => x.name).join(" + "))}</small></span><span class="v">${m2(g.cents / 100)}</span></div></li>`).join("") : "";
   return suFrame({ stage: 6, done: 5, back: false, cls: "su-done",
-    body: `<div class="su-done-top"><div class="su-tick" aria-hidden="true">${I.check}</div>
-      <h1 id="obTitle" tabindex="-1">You’re ready for payday</h1>
-      <p class="lead">${savedOffline ? "Saved on this phone. It’ll sync when you’re back online." : "Your plan is saved."}${P && P.date ? ` Here’s what to do on ${esc(longDate(new Date(P.date + "T00:00")))}.` : ""}</p></div>
+    body: `<div class="su-done-top"><div class="su-tick${savedOffline ? " soft" : ""}" aria-hidden="true">${savedOffline ? I.cal : I.check}</div>
+      <h1 id="obTitle" tabindex="-1">${savedOffline ? "Your plan is on this phone" : "You’re ready for payday"}</h1>
+      <p class="lead">${savedOffline ? "It hasn’t reached your household yet: it’ll send by itself when you’re back online. Keep Moni Money open, or open it again once you’re connected. You don’t need to set it up again." : "Your plan is saved."}${P && P.date ? ` Here’s what to do on ${esc(longDate(new Date(P.date + "T00:00")))}.` : ""}</p></div>
       ${rows ? `<ul class="su-list">${rows}</ul>` : ""}`,
     foot: suFoot("Open my Payday Playbook", { act: "playbook", link: "Go to Home", linkAct: 'data-sa="home"' }) });
 }
@@ -342,8 +345,8 @@ function sheetHTML() {
   if (s.kind === "bill") {
     title = s.id ? "Edit bill" : (f.name || "Add a bill");
     const amt = n(num(f.amount)), conv = amt > 0 && BILL_PERIODS.includes(f.period) ? `That’s <b>${m2(perView(amt * perYear(f.period)))} a ${vWord()}</b> to put aside.` : "&nbsp;";
-    inner = `${suField("Name", `<input class="su-in" id="shN" type="text" data-sh="name" value="${esc(f.name)}" maxlength="60" autocomplete="off"${f.name ? "" : " data-focus"}${errAttr(bad.name, "shN")}>`, bad.name, "shN")}
-      ${suField("Amount", `<div class="su-money big"><span aria-hidden="true">$</span><input class="su-in" id="shA" type="text" inputmode="decimal" data-sh="amount" value="${esc(f.amount)}" placeholder="0" autocomplete="off"${f.name ? " data-focus" : ""}${errAttr(bad.amount, "shA")}></div>`, bad.amount, "shA")}
+    inner = `${suField("Name", `<input class="su-input" id="shN" type="text" data-sh="name" value="${esc(f.name)}" maxlength="60" autocomplete="off"${f.name ? "" : " data-focus"}${errAttr(bad.name, "shN")}>`, bad.name, "shN")}
+      ${suField("Amount", `<div class="su-money big"><span aria-hidden="true">$</span><input class="su-input" id="shA" type="text" inputmode="decimal" data-sh="amount" value="${esc(f.amount)}" placeholder="0" autocomplete="off"${f.name ? " data-focus" : ""}${errAttr(bad.amount, "shA")}></div>`, bad.amount, "shA")}
       <fieldset class="su-field"><legend>How often</legend><div class="su-seg" role="radiogroup">${BILL_PERIODS.map(p => `<label><input type="radio" name="shper" value="${p}" data-sh="period"${f.period === p ? " checked" : ""}><span>${p}</span></label>`).join("")}</div></fieldset>
       <p class="su-conv" aria-live="polite">${conv}</p>
       ${f.key === "mortgage" || /mortgage/i.test(f.name) ? `<p class="su-note">${I.info}<span>Just the repayments you make. What you still owe on the mortgage goes in Debts, on the next step.</span></p>` : ""}`;
@@ -353,8 +356,8 @@ function sheetHTML() {
     const types = M.SECTION_TYPES[s.sec];
     title = s.id ? "Edit account" : s.sec === "debts" ? "Add a debt" : "Add an account";
     inner = `${types.length > 1 ? `<fieldset class="su-field"><legend>What kind</legend><div class="su-chips">${types.map(t => `<label class="su-chip${f.type === t ? " on" : ""}"><input type="radio" name="shtype" value="${t}" data-sh="type"${f.type === t ? " checked" : ""}>${ACC_ICON[t]}${ACC_LABEL[t]}</label>`).join("")}</div></fieldset>` : ""}
-      ${suField("Name", `<input class="su-in" id="shN" type="text" data-sh="name" value="${esc(f.name)}" maxlength="60" autocomplete="off" placeholder="${s.sec === "debts" ? "e.g. Credit card" : s.sec === "invest" ? "e.g. KiwiSaver" : "e.g. Everyday"}" data-focus${errAttr(bad.name, "shN")}>`, bad.name, "shN")}
-      ${suField(`${f.type === "Debt" ? "Amount owed" : "Balance"} <small>(optional)</small>`, `<div class="su-money"><span aria-hidden="true">$</span><input class="su-in" id="shB" type="text" inputmode="decimal" data-sh="balance" value="${esc(f.balance)}" placeholder="Leave blank if you’re not sure" autocomplete="off"${errAttr(bad.balance, "shB")}></div>`, bad.balance, "shB")}
+      ${suField("Name", `<input class="su-input" id="shN" type="text" data-sh="name" value="${esc(f.name)}" maxlength="60" autocomplete="off" placeholder="${s.sec === "debts" ? "e.g. Credit card" : s.sec === "invest" ? "e.g. KiwiSaver" : "e.g. Everyday"}" data-focus${errAttr(bad.name, "shN")}>`, bad.name, "shN")}
+      ${suField(`${f.type === "Debt" ? "Amount owed" : "Balance"} <small>(optional)</small>`, `<div class="su-money"><span aria-hidden="true">$</span><input class="su-input" id="shB" type="text" inputmode="decimal" data-sh="balance" value="${esc(f.balance)}" placeholder="Leave blank if you’re not sure" autocomplete="off"${errAttr(bad.balance, "shB")}></div>`, bad.balance, "shB")}
       ${D.mode === "with" ? `<fieldset class="su-field"><legend>Whose is it?</legend><div class="su-seg">${D.people.map(p => `<label><input type="radio" name="showner" value="${p.id}" data-sh="owner"${f.owner === p.id ? " checked" : ""}><span>${esc(first(p.name) || "Them")}</span></label>`).join("")}<label><input type="radio" name="showner" value="" data-sh="owner"${!f.owner ? " checked" : ""}><span>Shared</span></label></div></fieldset>` : ""}
       ${f.type === "Super" ? `<p class="su-hint">KiwiSaver comes out of your pay before it reaches you, so it isn’t part of your payday plan.</p>` : ""}`;
     act = s.id ? "Save" : "Add account";
@@ -365,7 +368,7 @@ function sheetHTML() {
     const inc = perView(M.incomePerYear(D)), p = n(num(f.pct));
     inner = `<div class="su-field"><span class="lbl">Share of pay</span><div class="su-step">
         <button type="button" class="su-stepb" data-sa="pct-" aria-label="1% less">−</button>
-        <label class="su-money"><input class="su-in" type="text" inputmode="decimal" data-sh="pct" value="${esc(f.pct)}" aria-label="Percent of pay"><span aria-hidden="true">%</span></label>
+        <label class="su-money"><input class="su-input" type="text" inputmode="decimal" data-sh="pct" value="${esc(f.pct)}" aria-label="Percent of pay"><span aria-hidden="true">%</span></label>
         <button type="button" class="su-stepb" data-sa="pct+" aria-label="1% more">+</button></div>
         <p class="su-conv" aria-live="polite">${inc > 0 ? `<b>${m2(inc * p / 100)} a ${vWord()}</b>${D.mode === "with" ? " in total. Everyone puts in the same share of their own pay." : ""}` : ""}${k === "essentials" && M.billsPerYear(D) > 0 ? ` Your bills are ${m2(perView(M.billsPerYear(D)))}.` : ""}</p></div>
       ${destPicker(f.dest, "dest", a.owner || null)}`;
@@ -387,11 +390,11 @@ function destPicker(d, key, owner, isSrc = false) {
   const accs = D.accounts.filter(a => DEST_TYPES.includes(a.type) && (!isSrc || a.type !== "Investment"));
   const cur = d ? (d.nw ? "nw:" + d.nw : "label") : "";
   const ownTag = a => D.mode === "with" ? ` (${a.owner ? first((D.people.find(p => p.id === a.owner) || {}).name) || "theirs" : "shared"})` : "";
-  return `<div class="su-field"><label for="shDest">${isSrc ? "Account" : "Where it goes"}</label><select class="su-in" id="shDest" data-sh="${key}">
+  return `<div class="su-field"><label for="shDest">${isSrc ? "Account" : "Where it goes"}</label><select class="su-input" id="shDest" data-sh="${key}">
       <option value=""${cur ? "" : " selected"}>Choose…</option>
       ${accs.map(a => `<option value="nw:${a.id}"${cur === "nw:" + a.id ? " selected" : ""}>${esc(a.name + ownTag(a))}</option>`).join("")}
       <option value="label"${cur === "label" ? " selected" : ""}>Somewhere else…</option></select>
-    ${cur === "label" ? `<input class="su-in" type="text" data-sh="label" value="${esc(d.label || "")}" maxlength="60" placeholder="e.g. Kiwibank savings" aria-label="Name the place" style="margin-top:8px">` : ""}
+    ${cur === "label" ? `<input class="su-input" type="text" data-sh="label" value="${esc(d.label || "")}" maxlength="60" placeholder="e.g. Kiwibank savings" aria-label="Name the place" style="margin-top:8px">` : ""}
     ${accs.length ? "" : `<p class="su-hint">No accounts added. Name the place in words, or go back to add the account.</p>`}</div>`;
 }
 
@@ -446,15 +449,32 @@ async function confirmPlan() {
   saving = false;
   if (app.saveStatus === "saved" || app.saveStatus === "offline") {
     savedOffline = app.saveStatus === "offline";
-    clearDraft(app.meId, hh.id);
+    if (savedOffline) pendingHH = hh.id; // queued on this phone: keep the draft until the server has it
+    else clearDraft(app.meId, hh.id);
     donePid = (M.payers(D).find(p => n(p.pay) > 0) || {}).id || null;
     mode = "done"; draw(); feedback("success");
     // you're the first person in the plan: say so once (the same link "Yes, this is me" makes)
-    if (!savedOffline) store.householdRpc("link_budget_person", { p_person: D.people[0].id }).then(r => { if (r && !r.error && app.members) { const me = app.members.find(m => m.user_id === app.meId); if (me) me.person_id = D.people[0].id; } }).catch(() => {});
+    if (!savedOffline) linkMe(store, D.people[0].id);
     return;
   }
   saveErr = "We couldn’t save your plan yet. It’s still here: check your connection and try again.";
   draw();
+}
+/** You're the first person in the plan: say so once (the same link "Yes, this is me" makes). */
+function linkMe(store, pid) {
+  store.householdRpc("link_budget_person", { p_person: pid }).then(r => { if (r && !r.error && app.members) { const me = app.members.find(m => m.user_id === app.meId); if (me) me.person_id = pid; } }).catch(() => {});
+}
+/** The server has confirmed a save for this household (auth.js calls this on every "saved"). A plan that
+    was only on this phone is now really saved: drop the setup draft and say so if the screen is still up. */
+export function setupSaved(householdId) {
+  if (!pendingHH || pendingHH !== householdId || !app.meId || !app.store) return;
+  const server = app.store.serverCopy();
+  if (!server || !server.people || !Object.keys(server.people).length) return; // not ours yet
+  clearDraft(app.meId, householdId);
+  const pid = D && D.people[0] && D.people[0].id;
+  if (pid && pid in server.people) linkMe(app.store, pid);
+  pendingHH = null; savedOffline = false;
+  if (app.setup && mode === "done") draw();
 }
 function leave(to, playbook) {
   if (to === "home") markTour("budget", "offered");
@@ -586,6 +606,8 @@ export function initSetupEvents() {
     if (!app.setup) return;
     const b = e.target.closest("[data-sa]"); if (!b || b.disabled || !b.closest(".su-host")) return;
     const act = b.dataset.sa, id = b.dataset.id;
+    // A double tap is one step, not two: its second click lands on the next screen's button.
+    if (e.detail > 1 && ["next", "back", "goto", "confirm", "resume", "playbook", "home"].includes(act)) return;
     if (act === "back") { if (D && D.stage > 1) go(D.stage - 1); return; }
     if (act === "next") return next();
     if (act === "confirm") return confirmPlan();

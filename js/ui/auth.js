@@ -5,8 +5,9 @@ import { render } from "./render.js";
 import { createStore, sessionIdentity, isNetworkError, clearDeviceCopies, hasLegacyBudgetDraft, hasDeviceBudgetDrafts } from "../sync/store.js";
 import { blankBudget, isNewerFormatError } from "../model/schema.js";
 import { updateApp, updateTriedRecently } from "./app-update.js";
-import { startSetup, startWaiting, endSetup, hasLegacyAccountDraft, suFrame, suFoot, suOpt, suField, ICONS } from "./onboarding.js";
-import { keepNames, purgeDrafts } from "../sync/setup-draft.js";
+import { showSkeleton, armStall } from "./skeleton.js";
+import { startSetup, startWaiting, endSetup, hasLegacyAccountDraft, suFrame, suFoot, suOpt, suField, ICONS, setupSaved } from "./onboarding.js";
+import { keepNames, purgeDrafts, clearDraft, loadDraft } from "../sync/setup-draft.js";
 import { HERO } from "./hero-art.js";
 import { loadSnapshots, ensureMonthly } from "./views/progress.js";
 import { rememberChange, resetUndo, updateUndo, historyNoticeRemote } from "./history.js";
@@ -161,7 +162,21 @@ function applyRemoteView(meta) {
 let recovering = false, entering = null;
 let householdOpen = 0, authEpoch = 0, appliedAuthEpoch = 0, observedUser = null, observedSession = null;
 
+/** (Phase 13C.1.1) The loading screen: the shape of where you're going, never data and never the logo.
+    Setup when this person has an unfinished setup for that household, otherwise Home or another tab. */
+export function showLoading(householdId = null, kind = null) {
+  const el = $("#auth"), wasShowing = !el.hidden;
+  document.body.classList.add("signed-out"); el.hidden = false; el.classList.add("im");
+  if (!kind) {
+    let hh = householdId; if (!hh && app.meId) try { hh = localStorage.getItem(lastHHKey()); } catch (_) {}
+    kind = app.meId && hh && loadDraft(app.meId, hh) ? "setup" : app.tab && app.tab !== "home" ? "page" : "app";
+  }
+  const cur = wasShowing && el.querySelector(`.sk[data-sk="${kind}"]:not(.stalled)`);
+  if (cur) { if (!cur._stall) armStall(el); return; } // already on screen (e.g. the copy in index.html): no flicker
+  showSkeleton(el, kind);
+}
 export function showAuth(mode, msg, kind) {
+  if (mode === "loading") return showLoading();
   document.body.classList.add("signed-out"); const el = $("#auth"); el.hidden = false; el.classList.add("im");
   if (mode === "signin" && !msg && !remembered() && !welcomeSeen()) mode = "welcome";
   const m = `<div class="msg ${kind || "err"}" id="authMsg">${msg ? esc(msg) : ""}</div>`;
@@ -222,7 +237,7 @@ export function showAuth(mode, msg, kind) {
     const email = app.session ? app.session.user.email : "";
     const md = (app.session && app.session.user.user_metadata) || {};
     const nm = md.name || (md.full_name || "").trim().split(/\s+/)[0] || ""; // Google/Apple may give a full name, or none at all
-    const inp = (name, id, val, ac) => `<input class="su-in" id="${id}" type="text" name="${name}" value="${esc(val)}" maxlength="${name === "name" ? 60 : 40}" autocomplete="${ac}">`;
+    const inp = (name, id, val, ac) => `<input class="su-input" id="${id}" type="text" name="${name}" value="${esc(val)}" maxlength="${name === "name" ? 60 : 40}" autocomplete="${ac}">`;
     body = `<h1 id="obTitle" tabindex="-1">Who is this budget for?</h1><p class="lead">${nm ? `Hi ${esc(nm)}! ` : ""}You can invite people later.</p>${m}
       <fieldset class="su-opts"><legend class="sr-only">Who is this budget for?</legend>
         ${suOpt("obmode", "solo", "Just me", "My own money and bills", ICONS.solo, false)}
@@ -234,7 +249,6 @@ export function showAuth(mode, msg, kind) {
         ${suField("Household name <small>(you can change it later)</small>", inp("name", "hhName", nm ? nm + "’s budget" : "My budget", "off"), "", "hhName")}</div>
       <div class="ob-join" hidden><p class="su-note"><span>Ask the household owner to invite <b>${esc(email)}</b> from Household settings. Then check here.</span></p></div>`;
   }
-  else if (mode === "loading") body = `<p class="lead" style="margin:0">Loading…</p>`;
   else if (mode === "outdated") body = outdatedHTML();
   if (mode === "welcome") body = welcomeHTML();
   const back = ["signin", "signup", "codein", "forgot"].includes(mode) && !remembered() ? backToWelcome : "";
@@ -367,7 +381,7 @@ async function openHH(id) {
   clearHouseholdView();
   livePaused = false; lastSavedMeta = null;
   app.saveErrShown = false;
-  showAuth("loading");
+  showLoading(hh.id);
   const stillOpening = () => opening === householdOpen && epoch === authEpoch && app.meId === userId;
   let membership;
   try { membership = await loadMembers(hh.id, userId); }
@@ -383,7 +397,7 @@ async function openHH(id) {
     onStatus: (st, info) => {
       app.saveStatus = st;
       if (st === "saving") setStatus("Saving…", "wait");
-      else if (st === "saved") { app.saveErrShown = false; showSaved(info); }
+      else if (st === "saved") { app.saveErrShown = false; showSaved(info); setupSaved(hh.id); }
       else if (st === "offline") setStatus("Offline", "offline", "You’re offline. Changes are kept on this phone and will sync when you’re back online.");
       else if (st === "error") {
         const ro = /view-only/i.test(info?.message || "");
@@ -430,6 +444,9 @@ async function openHH(id) {
   purgeDrafts({ keepUser: userId }); // (Phase 13C.1) never anyone else's unfinished setup on this device
   if (loaded.state) {
     app.state = loaded.state; app.hasData = true; // a budget that exists is never sent through setup
+    // (13C.1.1) a setup that was queued on this phone is kept until the server has a budget, then dropped
+    const srv = store.serverCopy();
+    if (srv && srv.people && Object.keys(srv.people).length) clearDraft(userId, hh.id);
   } else {
     const me = app.members.find(m => m.user_id === userId);
     app.state = blankBudget({ name: me?.display_name || "" });
@@ -519,7 +536,7 @@ async function enterApp() {
   const current = () => epoch === authEpoch && app.session?.user.id === userId;
   const sb = app.sb;
   try {
-    showAuth("loading");
+    showLoading();
     app.meId = userId;
     await sb.rpc("accept_invites");
     if (!current()) return;
@@ -571,7 +588,7 @@ export async function signOut() {
   stopStore();
   clearHouseholdView();
   purgeDrafts(); // Phase 13C.1: an unfinished setup goes the moment you choose to sign out (shared phones)
-  showAuth("loading");
+  showLoading(null, "plain"); // signing out: nothing of the budget, not even its shape
   try {
     await disablePush();
     if (epoch !== authEpoch) return;
@@ -660,7 +677,7 @@ async function verifyCode(form, token) {
       const inp = form.querySelector(".otp"); if (inp) { inp.select(); }
       return;
     }
-    if (data && data.session) { clearPending(); showAuth("loading"); } // signed in: the app opens from here
+    if (data && data.session) { clearPending(); showLoading(); } // signed in: the app opens from here
   } catch (e) { authMsg(e && e.timeout ? "We couldn’t connect. Check your connection and try again." : friendly(e)); }
   finally { verifying = false; if (b.isConnected) { b.disabled = false; b.textContent = "Verify"; } }
 }
@@ -805,7 +822,7 @@ export function initAuth(sb) {
   if (/type=recovery/.test(location.hash)) recovering = true;
   const cbErr = callbackError();
   loadProviders();
-  showAuth("loading");
+  showLoading();
   sb.auth.onAuthStateChange((event, s) => {
     // Invalidate the old identity synchronously. Auth API calls and UI work stay outside the SDK callback.
     const next = s?.user.id || null;

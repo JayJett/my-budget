@@ -41,9 +41,10 @@ async function main() {
   await shot(iconSVG({ size: 180, rounded: false, scale: 0.6 }), 180, 180, "apple-touch-icon.png"); // iPhone rounds the corners itself
   await shot(iconSVG({ size: 32, scale: 0.7 }), 32, 32, "favicon-32.png");
   for (const { w, h, r, file } of splashList) {
-    const W = w * r, H = h * r, icon = Math.round(W * 0.28);
-    const html = `<div style="width:${W}px;height:${H}px;background:${SAGE};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${Math.round(icon * 0.22)}px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-      ${iconSVG({ size: icon })}<div style="color:${GREEN};font-weight:700;font-size:${Math.round(icon * 0.2)}px;letter-spacing:-0.02em">My Budget</div></div>`;
+    // Phase 13C.1.1: a calm Indigo canvas and a modest icon, no wordmark (it said the old name, "My Budget").
+    // The app's own skeleton takes over as soon as the page loads; a splash image can't move, so it doesn't try.
+    const W = w * r, H = h * r, icon = Math.round(W * 0.2);
+    const html = `<div style="width:${W}px;height:${H}px;background:${SAGE};display:flex;align-items:center;justify-content:center">${iconSVG({ size: icon })}</div>`;
     await shot(html, W, H, file);
   }
   await browser.close();

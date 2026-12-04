@@ -447,7 +447,7 @@ test("offline at the end: saved on this phone, then synced; a failed save can be
   }
   await o.ctx.setOffline(true);
   await o.page.click('.su-foot [data-sa="confirm"]'); await o.page.waitForSelector(".su-done");
-  assert.match(await o.page.textContent(".su-body"), /Saved on this phone/);
+  assert.match(await o.page.textContent(".su-body"), /Your plan is on this phone[\s\S]*hasn’t reached your household yet/); // (13C.1.1) not "saved" until the server has it
   await shot(o.page, "6-done-offline");
   await o.ctx.setOffline(false);
   await o.page.waitForFunction(() => window.__fake.budget && window.__fake.budget.setup, null, { timeout: 15000 });
