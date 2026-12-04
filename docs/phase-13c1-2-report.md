@@ -106,7 +106,7 @@ The fake Supabase gained a wrong-password reply, an offline reply for sign-in an
 
 **Results**
 - Unit (`npm test`): 367 passing in Pacific/Auckland and UTC.
-- Browser (`npm run test:browser`, full suite, Chromium): see the PR description.
+- Browser (`npm run test:browser`, full suite, Chromium): **385 passing, 0 failing**.
 - There are no database changes, so the SQL suite isn't affected.
 
 ## 4. Limitations and still to check on a real iPhone
