@@ -97,3 +97,10 @@ Before and after at 390 px. "Before" is the current live code (main) with an acc
 - **Installed app icon:** iPhone keeps an installed app's old icon until it's removed and added to the Home Screen again.
 - **Leftover CSS:** `css/app.css` still holds about 2,800 lines of older styles underneath Indigo. A later clean-up could delete what Indigo now fully covers, for less overriding and smaller files.
 - **Wealth warning banner:** still uses its own pink. It's a warning so it stands out on purpose, but could share the amber warning style.
+
+## F. Phase 13A.1 follow-up: Wealth warning and Edit assumptions
+- **Over-earmark note** ("Joint Savings has $1,200 more promised to goals than is in it"): now the app's amber warning style, with the same round "!" as the Budget status card, instead of the pink problem panel.
+- **Row badge** ("Over-earmarked by $1,200"): amber to match the note.
+- **Edit assumptions** on Investments: a full-width button, like the other main actions.
+- **Comparison:** [Wealth before and after](phase-13a/p13a1-wealth.jpg).
+- **Tests:** a new check in `tests/browser/phase13a.test.js` (amber colours, full-width button). The Wealth, Investments and Phase 13A browser tests pass, and so do the unit tests, including the contrast checks for amber chips.

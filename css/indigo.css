@@ -612,3 +612,14 @@ dialog.sheet::backdrop { background:rgba(14,19,38,.45); }
 :is(.ind-primary, .btn, .ind-link, .wl-t, .seg button):active:not(:disabled) { transform:scale(.98); transition:transform var(--m-fast) var(--m-ease); }
 /* focus rings: one style */
 :is(.ind-primary, .btn, .ind-link, .wl-t, .seg button, .hh-trigger, .me-btn, .bell-btn):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* Phase 13A.1: the Wealth over-earmark note uses the app's amber warning style (it was a pink
+   "problem" panel), with the same round "!" the Budget status card uses */
+.ind-wealth .nw-over.on { display:flex; align-items:flex-start; gap:10px; margin:0; padding:12px 14px; border-radius:16px;
+  background:var(--warn-soft); color:var(--ink); font:600 .875rem/1.4 var(--ind-font); }
+.ind-wealth .nw-over.on::before { content:"!"; flex:none; width:22px; height:22px; margin-top:-1px; border-radius:50%; display:grid; place-items:center;
+  background:var(--warn); color:var(--surface); font:800 .8125rem/1 var(--ind-font); }
+/* Edit assumptions: a full-width button under the forecast, like the other main actions */
+.ind-wealth .iv-edit { align-self:stretch; width:100%; justify-content:center; text-align:center; }
+/* ...and the same amber on account rows (e.g. "Over-earmarked by $1,200"), so the note and the row agree */
+.ind-wealth .ex-row .chip.bad { background:var(--warn-soft); color:var(--warn); }

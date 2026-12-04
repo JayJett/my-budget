@@ -107,3 +107,21 @@ test("no old green anywhere a person can see, light and dark", { skip }, async (
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
+
+test("Wealth: the over-earmark note and badge are amber warnings; Edit assumptions is full width (13A.1)", { skip }, async () => {
+  const { page, errors, ctx } = await open(rich(), { ...phone, storage: ALL_DONE, hash: "wealth/accounts", waitFor: "#app .nw-page" });
+  await settle(page);
+  const c = await page.evaluate(() => {
+    const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim(), probe = document.createElement("i");
+    document.body.append(probe); const rgb = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+    const note = document.querySelector(".nw-over.on"), chip = document.querySelector(".ex-row .chip.bad");
+    const out = { note: getComputedStyle(note).backgroundColor, chip: chip && getComputedStyle(chip).backgroundColor, warnSoft: rgb("--warn-soft") };
+    probe.remove(); return out;
+  });
+  assert.equal(c.note, c.warnSoft, "the note is amber, not pink");
+  assert.equal(c.chip, c.warnSoft, "the row badge matches it");
+  await go(page, "wealth/investments");
+  const b = await page.evaluate(() => { const btn = document.querySelector(".iv-edit"), side = btn.parentElement; return [btn.getBoundingClientRect().width, side.getBoundingClientRect().width]; });
+  assert.ok(Math.abs(b[0] - b[1]) < 2, `Edit assumptions fills its column (${b})`);
+  assert.deepEqual(errors, []); await ctx.close();
+});
