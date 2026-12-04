@@ -15,6 +15,10 @@ import { money } from "../model/format.js";
 import { paydayPlan, planSnapshot, sameAsSnapshot, tickable, earners } from "../model/payday.js";
 import { parseDate } from "../model/util.js";
 import { accIcon } from "./views/budget.js";
+import { readiness } from "../model/readiness.js";
+import { WORDS } from "../model/periods.js";
+import { destRowHTML, srcFieldHTML } from "./payday-dest.js";
+import { shortfallFix } from "../model/rebalance.js";
 
 let PB = null; // { hh, pid, k, check: { state: "idle"|"loading"|"ready"|"off", row, busy:Set } }
 const DATE = new Intl.DateTimeFormat("en-NZ", { weekday: "long", day: "numeric", month: "long" });
@@ -44,7 +48,11 @@ function soonest(E) { const P = E.map(p => paydayPlan(app.state, p.id, app.today
 
 /* ---------- the checklist (optional) ---------- */
 const canTick = () => linkReady() && myPerson() === PB.pid && !app.offline; // (viewers too: ticking is personal, not a budget edit)
+/** Phase 13B: a budget for one person, in a household of one: that person is you, so there's no
+    "Is this your pay?" question. The same link a tap on "Yes, this is me" makes, made once, quietly. */
+const soloSelf = () => linkReady() && !app.offline && !myPerson() && app.state.people.length === 1 && (app.members || []).length === 1 && PB.pid === app.state.people[0].id && !takenBy(PB.pid);
 async function loadCheck() {
+  if (soloSelf() && !PB.autoLinked) { PB.autoLinked = true; draw(); return linkMe({ quiet: true }); }
   const P = current(); PB.check = { state: canTick() && P.date ? "loading" : "off", row: null, busy: new Set() };
   draw();
   if (PB.check.state === "off") return;
@@ -76,14 +84,14 @@ async function replan() {
   if (error) { toast("Couldn’t update it. Check your connection and try again."); return; }
   C.row = data; draw();
 }
-async function linkMe() {
+async function linkMe({ quiet = false } = {}) {
   if (!linkReady() || takenBy(PB.pid)) return;
   const store = app.store, operation = PB, personId = PB.pid;
   const { error } = await store.householdRpc("link_budget_person", { p_person: personId });
   if (!store.isActive() || !isOpen() || PB !== operation || PB.pid !== personId) return;
-  if (error) { toast(/someone else/i.test(error.message || "") ? "Someone else in this household has already said that’s them." : "Couldn’t save that. Check your connection and try again."); return; }
+  if (error) { if (quiet) { PB.check = { state: "off", row: null, busy: new Set() }; draw(); return; } toast(/someone else/i.test(error.message || "") ? "Someone else in this household has already said that’s them." : "Couldn’t save that. Check your connection and try again."); return; }
   const m = me(); if (m) m.person_id = PB.pid;
-  toast("Got it. Your payday checklist is ready.");
+  if (!quiet) toast("Got it. Your payday checklist is ready.");
   loadCheck();
 }
 
@@ -107,12 +115,54 @@ function rowHTML(g, done, busy, ticking, choose) {
   return `<li class="pb-row ${g.kind}${done ? " done" : ""}">
     ${check || `<span class="pb-static ind-row-icon ind-pastel" aria-hidden="true">${iconFor(g.parts)}</span>`}
     <div class="pb-t"><b>${esc(g.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}
-      ${g.kind === "aside" && choose && !readOnly() ? `<button class="linkish pb-choose" type="button" data-home-go="budget" data-home-click="${esc(`[data-edit-acc="${CSS.escape(g.parts[0].id)}"]`)}">Choose where it goes</button>` : ""}
+      ${g.kind === "aside" && choose && !readOnly() ? `<button class="linkish pb-choose" type="button" data-pb-setup="on">Choose where it goes</button>` : ""}
       ${multi ? `<details class="pb-parts" data-pb-parts="${esc(g.key)}"><summary>${g.parts.length} allocations <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></summary><ul>${g.parts.map(x => `<li><span>${esc(x.name)}</span><b>${$c(x.cents)}</b></li>`).join("")}</ul></details>` : ""}</div>
     <b class="pb-amt">${payAmount(g.cents)}</b></li>`;
 }
 
-const controlAttrs = ["data-pb-person", "data-pb-k", "data-pb-tick", "data-pb-replan", "data-pb-link", "data-sheet"];
+const controlAttrs = ["data-pb-person", "data-pb-k", "data-pb-tick", "data-pb-replan", "data-pb-link", "data-pb-setup", "data-sheet"];
+
+/* ---------- Phase 13B: ready for payday? ----------
+   One short list of what's left (from model/readiness.js, the same facts Home and Budget use), each with
+   a way to fix it. Pay with no plan, an expense shortfall and missing destinations stay separate. */
+const CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const per = x => `${money(app.C.v(x))}${WORDS[app.state.viewAs].short}`;
+function readyItem(x, ro) {
+  const S = app.state, alloc = x.allocation ? x.allocation.name || "Your bills allocation" : "Your bills allocation";
+  const fix = (label, attrs) => ro ? "" : `<button class="linkish pb-fix" type="button" ${attrs}>${label}</button>`;
+  const go = (tab, click, person) => `data-home-go="${tab}"${click ? ` data-home-click="${esc(click)}"` : ""}${person ? ` data-home-person="${esc(person)}"` : ""}`;
+  switch (x.id) {
+    case "pay": return ["Add this pay", "", fix("Add pay", go("budget", "", x.person || ""))];
+    case "left": return [`${$c(x.cents)} of this pay isn’t allocated yet`, "Unallocated pay", fix("Allocate", go("budget"))];
+    case "short": return [`${alloc} is ${per(x.amount)} short of your expenses`, "Planned expenses are more than its budget", fix("Fix", shortfallFix(S, app.C) ? go("budget", '[data-rb-open="fix"]') : go("spending"))];
+    case "nobudget": return ["Your expenses have no budget yet", `Give ${alloc} a share of pay`, fix("Set a budget", go("budget", x.allocation ? `[data-edit-acc="${x.allocation.id}"]` : ""))];
+    case "dest": return [`${x.count === 1 ? "1 allocation doesn’t" : `${x.count} allocations don’t`} have a destination`, "Where that money goes on payday", fix("Choose", 'data-pb-setup="on"')];
+  }
+  return [x.id, "", ""];
+}
+function readyHTML(P, R, anyDest) {
+  const ro = readOnly(), items = R.items.filter(x => x.id !== "over"); // (over: the plan itself says so, below)
+  if (P.status === "over") return "";
+  if (!items.length) return `<p class="pb-ready ok" role="status"><span class="pb-ready-ic" aria-hidden="true">${CHECK_SVG}</span><span>Ready for payday</span></p>`;
+  // nothing has a destination yet: that's the main job, so it gets the big button (under the list)
+  const big = !anyDest && !ro && items.some(x => x.id === "dest");
+  return `<section class="pb-todo" aria-labelledby="pb-todo-h"><h4 id="pb-todo-h">${items.length === 1 ? "1 thing to finish" : `${items.length} things to finish`}</h4>
+    <ul class="ind-card pb-todo-list">${items.map(x => { const [t, sub, act] = readyItem(x, ro); return `<li class="pb-todo-row" data-ready="${x.id}"><span class="pb-todo-ic" aria-hidden="true">!</span><span class="pb-todo-t"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${x.id === "dest" && big ? "" : act}</li>`; }).join("")}</ul>
+    ${big ? `<button class="ind-primary pb-setup" type="button" data-pb-setup="on">Choose where your money goes</button>` : ""}</section>`;
+}
+
+/* ---------- Phase 13B: "Where your money goes" (every destination on one screen) ----------
+   The same fields as each allocation's sheet (payday-dest.js), so changes are ordinary budget edits:
+   saved, shared with the household, and in Undo and History. */
+function setupHTML() {
+  const S = app.state, p = S.people.find(x => x.id === PB.pid), accs = S.accounts.filter(a => Number(a.split && a.split[PB.pid]) > 0);
+  return `<div class="sheet-head pb-head"><button class="btn icon" type="button" data-pb-setup="off" aria-label="Back to the Payday Playbook">‹</button><h3 id="pb-title" tabindex="-1">Where your money goes</h3><span aria-hidden="true"></span></div>
+    <div class="sheet-body pb pb-setup-body">
+      ${S.people.length > 1 ? `<p class="pb-earner">${esc(p?.name || "Unnamed")}’s pay</p>` : ""}
+      <div class="ind-card pb-src">${p ? srcFieldHTML(p) : ""}</div>
+      <ul class="ind-card pd-rows" aria-label="Each allocation’s destination">${accs.map(a => destRowHTML(a, accIcon(a))).join("")}</ul>
+      <button class="ind-primary" type="button" data-pb-setup="off">Done</button></div>`;
+}
 function planContent(P, view, ticking, mine, many) {
   if (P.status === "nopay") return '<p class="pb-left">No regular pay is set for this person.</p>';
   if (P.status === "over") return `<div class="pb-warn" role="alert"><b>This plan is ${Math.round(P.overPct * 1000) / 10}% over the pay</b><p>Bring it back to 100% before following the plan.</p>
@@ -124,7 +174,7 @@ function planContent(P, view, ticking, mine, many) {
     return rows.length ? `<section class="pb-group" aria-label="${verb}"><h4>${verb}</h4><ul class="ind-card pb-list">${rows.map(g => rowHTML(g, !!done[g.key], PB.check.busy.has(g.key), ticking, anyDest)).join("")}</ul></section>` : "";
   }).join("");
   return `${view.kept ? `<div class="pb-changed" role="status"><span>Your budget changed after you started this checklist.</span><button class="linkish" type="button" data-pb-replan>Use the new plan</button></div>` : ""}
-    ${!anyDest && !readOnly() ? `<button class="ind-primary pb-setup" type="button" data-home-go="budget">Choose where your money goes</button>` : ""}${groups}
+    ${groups}
     ${view.left > 0 ? `<p class="pb-left">${$c(view.left)} not allocated yet</p>` : ""}
     ${!P.date ? `<p class="pb-left">Add when ${PB.pid === mine || !many ? "you were" : "they were"} last paid to see the date. ${readOnly() ? "" : `<button class="linkish" type="button" data-home-go="budget" data-home-person="${esc(PB.pid)}">Add payday</button>`}</p>` : ""}`;
 }
@@ -154,10 +204,11 @@ function draw(first) {
   const progressBar = showTicks ? `<span class="pb-prog-bar" aria-hidden="true"><i style="width:${doneN / tickables.length * 100}%"></i></span>` : "";
   const progress = progressText ? `<p class="pb-progress"><span>${progressText}</span>${progressBar}</p>` : "";
   const summary = `<div class="ind-card pb-hero">${day}<p class="pb-pay">${P.status === "nopay" ? "" : `<b class="ind-amount">${payAmount(view.pay)}</b>`}<span>${FREQ[P.person?.freq] || "Take-home pay"}${src ? ` · into ${esc(src)}` : ""}</span></p>${progress}</div>`;
-  const identity = !linkReady() || app.offline || mine || takenBy(PB.pid) ? "" : `<p class="pb-me">Is this your pay? <button class="linkish" type="button" data-pb-link>Yes, this is me</button></p>`;
+  const identity = !linkReady() || app.offline || mine || takenBy(PB.pid) || (soloSelf() && !PB.autoLinked) || (PB.autoLinked && soloSelf() && PB.check.state !== "off") ? "" : `<p class="pb-me">Is this your pay? <button class="linkish" type="button" data-pb-link>Yes, this is me</button></p>`;
   d.setAttribute("aria-labelledby", "pb-title");
-  const content = `<div class="sheet-head pb-head"><button class="btn icon" type="button" data-sheet="close" aria-label="Close">‹</button><h3 id="pb-title" tabindex="-1" autofocus>Payday Playbook</h3><span aria-hidden="true"></span></div>
-    <div class="sheet-body pb">${chips || `<p class="pb-earner">${esc(P.person?.name || "Your pay")}</p>`}${summary}${planContent(P, view, ticking, mine, many)}
+  const R = readiness(app.state, app.C, app.today, PB.pid), anyDest = view.groups.some(g => g.kind !== "aside");
+  const content = PB.setup && !readOnly() ? setupHTML() : `<div class="sheet-head pb-head"><button class="btn icon" type="button" data-sheet="close" aria-label="Close">‹</button><h3 id="pb-title" tabindex="-1" autofocus>Payday Playbook</h3><span aria-hidden="true"></span></div>
+    <div class="sheet-body pb">${chips || `<p class="pb-earner">${esc(P.person?.name || "Your pay")}</p>`}${summary}${PB.k === 0 ? readyHTML(P, R, anyDest) : ""}${planContent(P, view, ticking, mine, many)}
       ${PB.check.err ? `<p class="pb-left" role="status">${esc(PB.check.err)}</p>` : ""}${identity}
       <p class="pb-note">Checklist only. Make any transfers in your bank.</p>
       <div class="pb-foot"><button class="linkish" type="button" data-home-go="budget">Review budget</button></div></div>`;
@@ -168,7 +219,8 @@ function draw(first) {
   const live = d.querySelector(".pb-live");
   if (live.textContent !== progressText) live.textContent = progressText;
   d.querySelectorAll(".pb-parts").forEach(el => { el.open = expanded.has(el.dataset.pbParts); });
-  const target = attr ? [...d.querySelectorAll(`[${attr}]`)].find(el => !el.disabled && el.getAttribute(attr) === active.getAttribute(attr)) :
+  const pd = active && (active.dataset.pd || active.dataset.pdLabel) ? `[data-${active.dataset.pd ? "pd" : "pd-label"}="${active.dataset.pd || active.dataset.pdLabel}"][data-i="${CSS.escape(active.dataset.i || "")}"]${active.dataset.p ? `[data-p="${CSS.escape(active.dataset.p)}"]` : ""}` : "";
+  const target = pd ? d.querySelector(pd) : attr ? [...d.querySelectorAll(`[${attr}]`)].find(el => !el.disabled && el.getAttribute(attr) === active.getAttribute(attr)) :
     active?.matches("summary") ? [...d.querySelectorAll(".pb-parts")].find(el => el.dataset.pbParts === active.parentElement.dataset.pbParts)?.querySelector("summary") : null;
   if (first || active) (target || d.querySelector("h3")).focus({ preventScroll: true });
   d.scrollTop = first ? 0 : y;
@@ -184,6 +236,7 @@ export function initPayday() {
     if (t.dataset.pbPerson) { PB.pid = t.dataset.pbPerson; PB.k = 0; loadCheck(); return; }
     if (t.dataset.pbK) { PB.k = Math.max(-6, Math.min(6, PB.k + Number(t.dataset.pbK))); loadCheck(); return; }
     if (t.hasAttribute("data-pb-replan")) { replan(); return; }
+    if (t.dataset.pbSetup) { PB.setup = t.dataset.pbSetup === "on"; PB.drawn = null; draw(true); return; }
     if (t.hasAttribute("data-pb-link")) { linkMe(); return; }
     if (t.hasAttribute("data-pb-rebalance")) {
       const store = app.store;

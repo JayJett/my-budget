@@ -10,6 +10,7 @@ import { paydays, planStatus } from "../../model/home.js";
 import { shortfallFix } from "../../model/rebalance.js";
 import { coverage, commitments } from "../../model/intelligence.js";
 import { primaryFinding } from "../insight-view.js";
+import { readiness } from "../../model/readiness.js";
 
 const icon = path => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const CAL = icon('<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4m8-4v4M4 10h16"/>');
@@ -56,9 +57,18 @@ function payCard(S, next, same) {
     // Phase 13A: no "Name · Take-home pay" line; in a shared budget the name is part of the label instead
     '<div class="ho-pay-top"><h2 class="ind-kicker" id="hoPayT">Next payday' + (S.people.length > 1 ? ' · ' + esc(label(next)) : '') + '</h2><span class="ho-count">' + CAL + esc(when(next.inDays)) + '</span></div>' +
     '<p class="ind-amount ho-big">' + amount(next.pay) + '</p><p class="ho-date"><time datetime="' + esc(next.date) + '">' +
-    esc(fullDate.format(parseDate(next.date))) + '</time></p>' +
+    esc(fullDate.format(parseDate(next.date))) + '</time></p>' + readyLine(S, next) +
     '<button class="ind-primary ho-pb" type="button" data-pb-open="' + esc(next.id) + '">Open Payday Playbook ' + ARROW + '</button>' +
     (peers ? '<div class="ho-peers">' + peers + '</div>' : "") + '</section>';
+}
+
+/** Phase 13B: is the plan ready for payday? One line on the payday card; tapping it opens the Playbook,
+    which lists what's left. The facts are the household's (model/readiness.js), the same ones Budget uses. */
+function readyLine(S, next) {
+  const R = readiness(S, app.C, app.today), n = R.items.length;
+  const icon = n ? '<span class="ho-ready-ic warn" aria-hidden="true">!</span>' : '<span class="ho-ready-ic" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  const text = n ? (n === 1 ? "1 thing to finish before payday" : n + " things to finish before payday") : "Ready for payday";
+  return '<button type="button" class="ho-ready' + (n ? " todo" : "") + '" data-pb-open="' + esc(next.id) + '">' + icon + '<span>' + text + '</span>' + (n ? FORWARD : "") + '</button>';
 }
 
 function coverageRow(S, C) {

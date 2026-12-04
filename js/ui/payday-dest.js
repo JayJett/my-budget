@@ -22,12 +22,21 @@ function picker(d, attrs, { none = "Not chosen yet" } = {}) {
     ${v === "label" ? `<input class="bs-in pd-label" type="text" maxlength="60" ${attrs.replace(/data-pd=/, "data-pd-label=")} value="${esc(d.label || "")}" placeholder="e.g. Joint bills" aria-label="Name of where it goes" autocomplete="off"${dis}>` : ""}`;
 }
 
+/** "Different place for each person", for an allocation more than one person pays into. */
+function eachHTML(a) {
+  const S = app.state, payers = S.people.filter(p => Number(a.split && a.split[p.id]) > 0);
+  return payers.length > 1 ? `<details class="pd-each"${a.destBy && Object.keys(a.destBy).length ? " open" : ""}><summary>Different place for each person</summary>
+      ${payers.map(p => `<label class="bs-field pd-person"><span>${esc(p.name || "Unnamed")}</span>${picker(a.destBy && a.destBy[p.id], `data-pd="accp" data-i="${esc(a.id)}" data-p="${esc(p.id)}"`, { none: "Same as above" })}</label>`).join("")}</details>` : "";
+}
 /** For the allocation sheet. */
 export function destFieldHTML(a) {
-  const S = app.state, payers = S.people.filter(p => Number(a.split && a.split[p.id]) > 0);
-  const each = payers.length > 1 ? `<details class="pd-each"${a.destBy && Object.keys(a.destBy).length ? " open" : ""}><summary>Different place for each person</summary>
-      ${payers.map(p => `<label class="bs-field pd-person"><span>${esc(p.name || "Unnamed")}</span>${picker(a.destBy && a.destBy[p.id], `data-pd="accp" data-i="${esc(a.id)}" data-p="${esc(p.id)}"`, { none: "Same as above" })}</label>`).join("")}</details>` : "";
-  return `<div class="bs-field pd-dest"><span class="bs-label">Payday destination</span>${picker(a.dest, `data-pd="acc" data-i="${esc(a.id)}" aria-label="Payday destination"`)}${each}</div>`;
+  return `<div class="bs-field pd-dest"><span class="bs-label">Payday destination</span>${picker(a.dest, `data-pd="acc" data-i="${esc(a.id)}" aria-label="Payday destination"`)}${eachHTML(a)}</div>`;
+}
+/** Phase 13B: one allocation as a row of the Payday Playbook's "Where your money goes" screen. */
+export function destRowHTML(a, icon = "") {
+  const name = a.name || "Unnamed";
+  return `<li class="pd-row"><div class="pd-row-h"><span class="ind-row-icon ind-pastel" aria-hidden="true">${icon}</span><b id="pd-n-${esc(a.id)}">${esc(name)}</b></div>
+    ${picker(a.dest, `data-pd="acc" data-i="${esc(a.id)}" aria-labelledby="pd-n-${esc(a.id)}"`)}${eachHTML(a)}</li>`;
 }
 /** For a person's pay sheet. */
 export function srcFieldHTML(p) {
@@ -53,7 +62,13 @@ export function initPaydayDest() {
       else if (v === "label") t.obj[t.field] = { label: (t.obj[t.field] && t.obj[t.field].label) || "" };
       else t.obj[t.field] = { nw: v.slice(3) };
       tidy(t); changed({ full: true }); // (redraws the open sheet, to show or hide the name box)
-      if (v === "label") setTimeout(() => { const i = document.querySelector(`#sheet [data-pd-label="${el.dataset.pd}"][data-i="${CSS.escape(el.dataset.i)}"]${el.dataset.p ? `[data-p="${CSS.escape(el.dataset.p)}"]` : ""}`); if (i) i.focus(); }, 30);
+      // put the cursor in the new name box, unless you've already moved on (it would pull you back mid-typing)
+      if (v === "label") setTimeout(() => {
+        const sel = `[data-i="${CSS.escape(el.dataset.i)}"]${el.dataset.p ? `[data-p="${CSS.escape(el.dataset.p)}"]` : ""}`;
+        const a = document.activeElement, here = !a || a === document.body || a.matches(`select[data-pd="${el.dataset.pd}"]${sel}`);
+        const i = here && document.querySelector(`#sheet [data-pd-label="${el.dataset.pd}"]${sel}`);
+        if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+      }, 30);
     } else if (el.matches("input[data-pd-label]")) changed({ full: false }); // leaving the box: no redraw (it would swallow a tap on Done)
   });
   // typing a name: saved as you type, without redrawing the sheet under your cursor
