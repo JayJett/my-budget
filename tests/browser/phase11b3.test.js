@@ -4,7 +4,7 @@ import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
 import { toStored } from "../../js/model/schema.js";
 import { ACCENTS } from "../../js/ui/accent-list.js";
-import { open, setup, skip, skipAccounts } from "./helpers.js";
+import { open, setup, skip } from "./helpers.js";
 
 setup();
 
@@ -105,31 +105,20 @@ test("all Wealth views and the account editor fit at six widths with enlarged te
   }
 });
 
-test("onboarding labels the required payday and offers the same optional setup and tour", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", storage, clock: date, device: device(390, "light") });
-  assert.match(await page.locator(".st-2 .lead").textContent(), /leave income blank for now/);
-  assert.match(await page.locator("#obPd0help").textContent(), /required if you enter a pay amount/);
-  await page.locator('[data-obact="next"]').click();
-  await page.locator(".ob-card.st-3").waitFor();
-  await page.getByRole("button", { name: "Add income", exact: true }).click();
-  await page.locator(".ob-card.st-2").waitFor();
-  await page.fill('[data-ob="people.0.pay"]', "2480");
-  await page.locator('[data-obact="next"]').click();
-  assert.equal(await page.locator("#obPd0").getAttribute("aria-invalid"), "true");
-  await page.fill("#obPd0", "2026-11-24");
-  await page.locator('[data-obact="next"]').click();
-  assert.match(await page.locator("#obPd0e").textContent(), /today or earlier/);
-  await page.fill("#obPd0", "2026-11-12");
-  await page.locator('[data-obact="next"]').click();
-  await page.locator(".ob-card.st-3").waitFor();
-  await page.locator('[data-obact="next"]').click();
-  await page.locator(".ob-card.st-4").waitFor();
-  assert.ok(await page.locator('[data-obact="acc-exp"]').isVisible());
-  await skipAccounts(page);
-  const tour = page.getByRole("button", { name: "Show me around" });
-  await tour.waitFor();
-  assert.equal(await tour.evaluate(el => el.classList.contains("primary")), true);
-  assert.ok(await page.getByRole("button", { name: "Open Moni Money" }).isVisible());
+test("setup ties each payday message to its box for screen readers; a future date is refused; nothing sideways", { skip }, async () => {
+  const { page, errors, ctx } = await open({}, { waitFor: ".su", storage, clock: date, device: device(390, "light") });
+  await page.check('input[name="sumode"][value="solo"]'); await page.fill('[data-su="name.0"]', "Jarden");
+  await page.click('.su-foot [data-sa="next"]'); await page.waitForSelector('.su[data-stage="2"]');
+  await page.fill('[data-su="pay.0"]', "2480"); await page.check('input[name="sufreq0"][value="fortnightly"]');
+  await page.click('.su-foot [data-sa="next"]');
+  const box = page.locator('[data-su="payday.0"]');
+  assert.equal(await box.getAttribute("aria-invalid"), "true");
+  const said = await page.locator("#" + await box.getAttribute("aria-describedby")).textContent();
+  assert.match(said, /Add the date you were last paid/);
+  await box.fill("2026-11-24"); await page.click('.su-foot [data-sa="next"]');
+  assert.match(await page.locator("#" + await box.getAttribute("aria-describedby")).textContent(), /today or earlier/);
+  await box.fill("2026-11-12"); await page.click('.su-foot [data-sa="next"]');
+  await page.waitForSelector('.su[data-stage="3"]');
   assert.equal(await fits(page), true);
   assert.deepEqual(errors, []);
   await ctx.close();

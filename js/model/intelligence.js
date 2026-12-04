@@ -24,6 +24,7 @@
 import { n, blank } from "./util.js";
 import { toAnnual } from "./periods.js";
 import { planStatus } from "./home.js";
+import { saidNone } from "./schema.js";
 
 export const NEEDS = ["essential", "flexible"];
 const need = s => NEEDS.includes(s.need) ? s.need : "";
@@ -123,10 +124,12 @@ export function insights(S, C, { snapshots = null } = {}) {
   const noDay = earners.find(p => blank(p.payday));
   if (noDay) add("payday", "review", { to: "person", person: noDay.id, name: noDay.name || "" });
   if (st.k === "left") add("left", "review", { amount: st.left, to: "budget" });
-  if (!S.nw.accounts.length) add("accounts", "review", { to: "networth" });
+  // (Phase 13C.1: not when setup was told truthfully there's nothing to add)
+  const noAccounts = ["bank", "invest", "debts"].every(k => saidNone(S, k));
+  if (!S.nw.accounts.length && !noAccounts) add("accounts", "review", { to: "networth" });
   else if (C.reviewDue) add("review", "review", { to: "networth" });
   if (!size(S.goals.joint) && !Object.values(S.goals.personal || {}).some(L => size(L))) add("goal", "review", { to: "goals" });
-  if (!cm.count && !cm.incompleteIds.length && earners.length) add("bills", "review", { to: "spending" });
+  if (!cm.count && !cm.incompleteIds.length && earners.length && !saidNone(S, "bills")) add("bills", "review", { to: "spending" });
   if (cm.incompleteIds.length) add("amounts", "review", { count: cm.incompleteIds.length, to: "spending", item: cm.incompleteIds[0] });
   if (cm.unmarkedCount) add("unmarked", "review", { count: cm.unmarkedCount, amount: cm.unmarked, to: "spending", item: cm.unmarkedIds[0] });
   if (Array.isArray(snapshots) && !snapshots.length && S.nw.accounts.length) add("snapshot", "review", { to: "progress" });

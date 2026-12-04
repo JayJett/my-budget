@@ -74,23 +74,8 @@ test("bottom bar: the chosen tab is its colour and a bolder label, with nothing 
   }
 });
 
-test("step 4: '+ Add an account' is the main button and 'Skip for now' a quiet link; with accounts, 'Save and continue'", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(375, 667), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05"); await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]');
-  await page.waitForSelector('.ob-nav [data-obact="acc-add"]');
-  assert.equal(await page.getAttribute('.ob-nav [data-obact="acc-add"]', "class"), "btn primary block");
-  assert.equal(await page.getAttribute('[data-obact="acc-skip"]', "class"), "linkish ob-skip-link");
-  assert.equal(await page.locator(".btn.primary").count(), 1, "one main button");
-  await shot(page, "step4-empty");
-  await page.click('.ob-nav [data-obact="acc-add"]'); await page.fill('[data-acc="name"]', "Everyday"); await page.fill('[data-acc="balance"]', "500"); await page.click('[data-obact="acc-keep"]');
-  assert.equal(await page.textContent('.ob-nav .btn.primary'), "Save and continue");
-  assert.equal(await page.locator('[data-obact="acc-add"]').textContent(), "+ Add another account");
-  assert.equal(await page.locator(".btn.primary").count(), 1);
-  await shot(page, "step4-one");
-  await page.click('[data-obact="next"]'); await page.waitForSelector(".ob-done");
-  assert.equal(Object.keys((await fake(page, () => window.__fake.budget)).nw.accounts).length, 1);
-  assert.deepEqual(errors, []); await ctx.close();
-});
+/* The old step 4 ("+ Add an account" / "Skip for now") is gone: Phase 13C.1's step 4 asks about each kind
+   of account, and each can be "I don't have any" (phase13c1.test.js, tests 1, 2 and 6). */
 
 test("'A recent payday' fits inside the sheet at 320–430px, and a changed date is saved", { skip }, async () => {
   for (const w of [320, 375, 390, 430]) {

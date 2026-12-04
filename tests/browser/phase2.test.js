@@ -10,7 +10,6 @@ setup();
 
 const other = (id, name, role) => ({ user_id: id, display_name: name, email: name.toLowerCase() + "@example.com", role, joined_at: "2026-02-01" });
 const me = role => ({ user_id: "u-me", display_name: "Jarden", email: "jarden@example.com", role, joined_at: "2026-01-01" });
-const next = page => page.click('[data-obact="next"]');
 
 /* The six-step setup guide was replaced by the three-step setup in Phase 7B: see tests/browser/phase7b.test.js. */
 

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { LIVE_V3, RICH_V3 } from "../fixtures.js";
-import { setup, skip, SHOTS, open, settle, fake, goTab, setField, editPerson, editAccount, closeSheet, addPersonBtn } from "./helpers.js";
+import { setup, skip, SHOTS, open, settle, fake, goTab, setField, editPerson, editAccount, closeSheet, addPersonBtn, completeSetup } from "./helpers.js";
 
 setup();
 
@@ -145,19 +145,20 @@ test("the fair-split check only shows with two or more earners", { skip }, async
   await ctx.close();
 });
 
-test("a brand-new household opens the setup guide; skipping it gives one person and no fair-split check", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob" });
-  assert.ok(await page.isVisible("text=Let’s start with your income"));
+test("a brand-new household opens the setup guide (Phase 13C.1: it can't be skipped); finishing it gives one person, saved once", { skip }, async () => {
+  const { page, errors, ctx } = await open({}, { waitFor: ".su" });
+  assert.equal(await page.textContent(".su h1"), "Who is this budget for?");
   assert.equal(await page.isVisible("#tabs"), false, "tabs are hidden during setup");
-  await page.click(".ob-later");
-  await page.waitForSelector("#app .viewas");
+  await page.check('input[name="sumode"][value="solo"]');
+  assert.equal(await page.inputValue('[data-su="name.0"]'), "Jarden", "named after the signed-in person");
+  await completeSetup(page, { mode: "solo", me: "Jarden", to: "budget" });
+  await settle(page);
   assert.equal(await page.locator("[data-edit-person]").count(), 1);
-  assert.equal(await page.textContent(".m-name"), "Jarden", "named after the signed-in person");
+  assert.equal(await page.textContent(".m-name"), "Jarden");
   assert.equal(await page.isVisible("#fairSec"), false);
-  assert.ok(await page.isVisible(".welcome"));
   assert.equal(await page.locator(".tab", { hasText: "Expenses" }).count(), 1);
   const calls = await fake(page, () => window.__fake.rpcCalls.filter(c => c.name === "apply_budget_ops"));
-  assert.equal(calls.length, 0, "nothing is saved until you change something");
+  assert.equal(calls.length, 1, "the plan is saved once, when it's confirmed");
   if (!(await page.isVisible("#incMore"))) await page.click("[data-inc-more]"); await page.click("[data-edit-person]");
   await setField(page, '#sheet [data-l="pp"][data-f="pay"]', "3000");
   await settle(page);

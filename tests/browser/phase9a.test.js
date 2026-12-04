@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
 import { toStored, blankBudget } from "../../js/model/schema.js";
-import { setup, skip, SHOTS, open, fake, goTab, settle } from "./helpers.js";
+import { setup, skip, SHOTS, open, fake, goTab, settle, completeSetup } from "./helpers.js";
 
 setup();
 const RICH = toStored(migrate(RICH_V3));
@@ -90,13 +90,11 @@ test("Home (shared): each person's own payday and pay, never added together; fig
 });
 
 test("Home for a brand-new solo budget: no made-up balances or dates; next steps open the right place", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05"); await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]');
-  await page.waitForSelector('[data-obact="acc-skip"]'); await page.click('[data-obact="acc-skip"]');
-  await page.waitForSelector(".ob-done");
-  assert.match(await page.textContent(".ob-done .lead"), /Your plan is saved/);
-  assert.equal(await page.locator('.ob-done [data-obact="tour"].primary').textContent(), "Show me around");
-  await page.click('[data-obact="finish"]'); await page.waitForSelector("#app .home");
+  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".su" });
+  await completeSetup(page, { mode: "solo", to: "done" });
+  assert.match(await page.textContent(".su-done .lead"), /Your plan is saved/);
+  assert.equal((await page.textContent('.su-foot [data-sa="playbook"]')).trim(), "Open my Payday Playbook");
+  await page.click('.su-foot [data-sa="home"]'); await page.waitForSelector("#app .home");
   assert.equal(await hash(page), "#home");
   // Phase 9C.2: setup asks for the last payday, so the payday card counts down from the start
   assert.match(await page.textContent(".ho-pay"), /\$2,000/); assert.match(await page.textContent(".ho-pay"), /Next payday/);
@@ -104,9 +102,7 @@ test("Home for a brand-new solo budget: no made-up balances or dates; next steps
   assert.match(await page.textContent("#homeRoot"), /Pay fully allocated/);
   assert.equal(await page.locator(".ho-fig").count(), 0, "no placeholder net worth");
   await shot(page, "home-new-solo");
-  await page.click('[data-home-act="bills"]');
-  await page.waitForSelector("#app .sp-empty");
-  assert.equal(await hash(page), "#expenses");
+  assert.match(await page.textContent("#homeRoot"), /No regular bills to plan for/, "said no bills in setup: no nag");
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -165,9 +161,9 @@ test("household menu: switch (no mix-up of data), settings, and create a househo
   await page.click('#sheet [data-sheet="close"]');
   await page.click("#hhBtn"); await page.click('#hhPop [data-hp="create"]'); await page.waitForSelector("#sheet #setNewHH");
   await page.fill("#setNewHH input", "Holiday house"); await page.click("#setNewHH button[type=submit]");
-  await page.waitForSelector(".ob", { timeout: 10000 }); // a new household is empty: the setup guide opens, as always
+  await page.waitForSelector(".su", { timeout: 10000 }); // a new household is empty: setup opens, as always
   assert.equal(await fake(page, () => window.__fake.rpcCalls.filter(c => c.name === "create_household").length), 1, "made once, the usual way");
-  await page.click(".ob-later"); await page.waitForSelector("#hhBtn");
+  await completeSetup(page, { mode: "solo" }); await page.waitForSelector("#hhBtn");
   assert.match(await page.textContent("#brandNames"), /Holiday house/);
   await page.click("#hhBtn");
   assert.equal(await page.locator("#hhPop [data-switch]").count(), 3, "all three households listed");
@@ -191,98 +187,34 @@ test("My profile: no ring round the ✕ when it opens; it still closes, and stil
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-/* ---------------- setup step 4: your accounts ---------------- */
-async function toStep4(page, pay = "2000") {
-  await page.fill('[data-ob="people.0.pay"]', pay); if (Number(pay) > 0) await page.fill('[data-ob="people.0.payday"]', "2026-11-05"); await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]');
-  await page.waitForSelector('[data-obact="acc-add"]');
-}
-async function addAcc(page, name, type, bal) {
-  await page.click('[data-obact="acc-add"]'); await page.fill('[data-acc="name"]', name);
-  if (type !== "Operating") await page.check(`input[name="obacctype"][value="${type}"]`, { force: true });
-  if (bal !== null) await page.fill('[data-acc="balance"]', String(bal));
-  await page.click('[data-obact="acc-keep"]');
-}
-
-test("step 4: four steps, clearly optional; savings, investments, KiwiSaver and debts saved right; nothing counted twice; no Undo", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(375, 667), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await toStep4(page);
-  assert.match(await page.textContent(".ob-stage"), /Step 4 of 4\s*Your accounts \(optional\)/);
-  assert.equal(await page.getAttribute(".ob-prog", "aria-valuemax"), "4");
-  await addAcc(page, "Everyday", "Operating", 1250);
-  await addAcc(page, "Main Savings", "Savings", 10000);
-  await addAcc(page, "Shares", "Investment", 5000);
-  await addAcc(page, "KiwiSaver", "Super", 12000);
-  await addAcc(page, "Credit card", "Debt", 600);
-  assert.match(await page.textContent(".ob-acc-sum"), /You have\s*\$28,250.*You owe\s*\$600.*Net worth\s*\$27,650/s);
-  // fix a typo: edit, and remove one
-  await page.click('[data-obact="acc-edit"][data-i="0"]'); await page.fill('[data-acc="balance"]', "1300"); await page.click('[data-obact="acc-keep"]');
-  await page.click('[data-obact="acc-rm"][data-i="2"]');
-  assert.equal(await page.locator(".ob-acc").count(), 4);
-  // a name that's taken is caught (goals find accounts by name)
-  await page.click('[data-obact="acc-add"]'); await page.fill('[data-acc="name"]', "main savings"); await page.click('[data-obact="acc-keep"]');
-  assert.match(await page.textContent(".ob-acc-form .msg.err"), /already have an account with that name/);
-  await page.click('[data-obact="acc-cancel"]');
-  await shot(page, "step4-list");
-  await page.dblclick('[data-obact="next"]'); // two quick taps
-  await page.waitForSelector(".ob-done");
+/* ---------------- setup step 4: your accounts ----------------
+   Phase 13C.1: the new step 4 (bank, KiwiSaver and investments, debts; each can be "none") is covered by
+   phase13c1.test.js: refresh and resume (test 5), a failed save and Try again (10), whose account in a
+   shared household (2). What's kept here: every kind is saved once, as typed, and nothing is invented. */
+test("step 4: everyday, savings, KiwiSaver and debts saved once, as typed; a taken name is caught; nothing invented; no Undo", { skip }, async () => {
+  const { page, errors, ctx } = await open({}, { ...phone(375, 667), storage: ALL_DONE, hash: "", waitFor: ".su" });
+  await completeSetup(page, { mode: "solo", to: "home", accounts: [
+    ["bank", "Everyday", "Operating", 1250], ["bank", "Main Savings", "Savings", 10000],
+    ["invest", "KiwiSaver", "Super", 12000], ["debts", "Credit card", "Debt", 600]] });
   const b = await budgetOf(page), nw = vals(b.nw.accounts);
-  assert.deepEqual(nw.map(a => [a.name, a.type, a.balance]).sort(), [["Credit card", "Debt", 600], ["Everyday", "Operating", 1300], ["KiwiSaver", "Super", 12000], ["Main Savings", "Savings", 10000]], "each saved once, as typed");
+  assert.deepEqual(nw.map(a => [a.name, a.type, a.balance]).sort(), [["Credit card", "Debt", 600], ["Everyday", "Operating", 1250], ["KiwiSaver", "Super", 12000], ["Main Savings", "Savings", 10000]], "each saved once, as typed");
   assert.equal(b.goals.ef.saved, null, "no separate emergency-fund balance invented");
   assert.equal(nw.some(a => /emergency/i.test(a.name)), false);
-  await page.click('[data-obact="finish"]'); await page.waitForSelector("#app .home");
   await goTab(page, "networth");
-  assert.match(await page.textContent("#app .nw-hero"), /\$22,700/, "net worth: 1,300 + 10,000 + 12,000 − 600");
+  assert.match(await page.textContent("#app .nw-hero"), /\$22,650/, "net worth: 1,250 + 10,000 + 12,000 − 600");
   assert.equal(await page.isVisible("#undoBtn"), false, "setup isn't something to undo");
-  assert.equal(await page.locator('[data-home-act="accounts"]').count(), 0);
   assert.deepEqual(errors, []); await ctx.close();
-});
-
-test("step 4: a refresh keeps what you typed and comes back to step 4; saving then adds each account once", { skip }, async () => {
-  // (the fake server forgets everything on a real reload, so the refresh is a fresh page with what the
-  //  real database and this tab would still have: the saved plan, and the accounts typed on step 4)
-  let { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await toStep4(page);
-  await addAcc(page, "Everyday", "Operating", 900);
-  const saved = await budgetOf(page), kept = await page.evaluate(() => sessionStorage.getItem("mb-ob-accounts-v2-u-me:hh-1"));
-  assert.ok(kept && JSON.parse(kept).length === 1, "kept on this device until saved");
-  await ctx.close();
-  ({ page, errors, ctx } = await open(saved, { ...phone(), storage: ALL_DONE, hash: "", waitFor: '[data-obact="acc-add"]', initScript: [k => sessionStorage.setItem("mb-ob-accounts-v2-u-me:hh-1", k), kept] }));
-  assert.match(await page.textContent(".ob-stage"), /Step 4 of 4/, "back on step 4");
-  assert.equal(await page.locator(".ob-acc").count(), 1, "with what was typed");
-  await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]').catch(() => {});
-  await page.waitForSelector(".ob-done");
-  assert.equal(vals((await budgetOf(page)).nw.accounts).length, 1, "not added twice");
-  assert.equal(await page.evaluate(() => sessionStorage.getItem("mb-ob-accounts-v2-u-me:hh-1")), null, "nothing left to resume");
-  await page.click('[data-obact="finish"]'); await page.waitForSelector("#app .home");
-  assert.equal(await page.isVisible("#undoBtn"), false);
-  assert.deepEqual(errors, []); await ctx.close();
-});
-
-test("step 4: a failed save keeps your accounts and says so; Try again works", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await toStep4(page);
-  await addAcc(page, "Savings", "Savings", 3000);
-  await fake(page, () => { window.__fake.failNext = 3; });
-  await page.click('[data-obact="next"]');
-  await page.waitForSelector(".ob-card .msg.err");
-  assert.match(await page.textContent(".ob-card .msg.err"), /couldn’t save your accounts/);
-  assert.equal(await page.locator(".ob-acc").count(), 1);
-  assert.equal(await page.locator(".ob-done").count(), 0, "never 'ready' before it's saved");
-  await page.click('[data-obact="next"]'); await page.waitForSelector(".ob-done", { timeout: 15000 });
-  assert.equal(vals((await budgetOf(page)).nw.accounts).length, 1);
-  await ctx.close();
-});
-
-test("step 4 in a shared household: 'Whose account' defaults to you, Shared is a choice", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await page.click('[data-obact="back"]'); await page.check('input[name="obmode"][value="with"]', { force: true }); await page.click('[data-obact="next"]');
-  await toStep4(page);
-  await addAcc(page, "My everyday", "Operating", 100);
-  await page.click('[data-obact="acc-add"]'); await page.fill('[data-acc="name"]', "Joint savings"); await page.selectOption('[data-acc="owner"]', ""); await page.click('[data-obact="acc-keep"]');
-  await page.click('[data-obact="next"]'); await page.waitForSelector(".ob-done");
-  const b = await budgetOf(page), me = vals(b.people)[0].id;
-  const by = Object.fromEntries(vals(b.nw.accounts).map(a => [a.name, a]));
-  assert.equal(by["My everyday"].owner, me); assert.equal(by["Joint savings"].owner, null);
-  assert.equal(by["Joint savings"].balance, null, "no balance typed: none saved (not $0)");
-  assert.deepEqual(errors, []); await ctx.close();
+  // a name that's already used is caught (goals find accounts by name)
+  const o = await open({}, { ...phone(375, 667), storage: ALL_DONE, hash: "", waitFor: ".su" });
+  await o.page.check('input[name="sumode"][value="solo"]'); await o.page.fill('[data-su="name.0"]', "Sam"); await o.page.click('.su-foot [data-sa="next"]');
+  await o.page.fill('[data-su="pay.0"]', "2000"); await o.page.check('input[name="sufreq0"][value="fortnightly"]'); await o.page.fill('[data-su="payday.0"]', "2026-11-05");
+  await o.page.click('.su-foot [data-sa="next"]'); await o.page.check('input[data-su="noBills"]'); await o.page.click('.su-foot [data-sa="next"]');
+  await o.page.waitForSelector('.su[data-stage="4"]');
+  for (const n of ["Main Savings", "main savings"]) {
+    await o.page.click('.su [data-sa="acc-add"][data-id="bank"]'); await o.page.waitForSelector(".su-sheet");
+    await o.page.check('.su-sheet input[name="shtype"][value="Savings"]'); await o.page.fill('.su-sheet [data-sh="name"]', n);
+    await o.page.click('.su-sheet [data-sa="sheet-ok"]');
+  }
+  assert.match(await o.page.textContent(".su-sheet"), /already have an account with that name/);
+  assert.deepEqual(o.errors, []); await o.ctx.close();
 });

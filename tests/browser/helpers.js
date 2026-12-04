@@ -141,16 +141,67 @@ export async function editGoal(page, key, id) {
   await page.click(`[data-edit-goal="${key}"][data-i="${id}"]`);
   await page.waitForSelector(`#sheet .bsheet [data-l="${key}"][data-i="${id}"][data-f="target"]`);
 }
-/** Phase 9A: after the plan is saved, setup has an optional step 4 (accounts). Skip it, like a person
-    who has nothing to add, and wait for the "ready" screen. */
-export async function skipAccounts(page) {
-  await page.waitForSelector('.ob-done, [data-obact="acc-skip"]');
-  if (await page.locator('[data-obact="acc-skip"]').count()) await page.click('[data-obact="acc-skip"]');
-  return page.waitForSelector(".ob-done");
-}
-/** Phase 9A: finishing setup opens Home. Tests that carry on in Budget go there. */
-export async function afterSetup(page) {
-  await page.waitForSelector("#app .home, #app .b-income");
-  if (await page.locator("#app .home").count()) { await page.click('#tabs [data-tab="budget"]'); }
-  return page.waitForSelector("#app .b-income");
+/** Phase 13C.1: go through the five-step setup the quickest truthful way, for tests that only need to
+    get into the app. Starts on the create-household screen, or on step 1/2 for a household with no budget yet.
+    Pay is per person (people beyond the first can be left out: "they'll add it later"). Bills are
+    [chipKey, amount, period] or none at all; accounts are [section, name, type, balance] ("none" ticked
+    for a section with none); each payday place named in
+    words. Ends on Home ("home"), Budget ("budget") or the done screen ("done"). */
+export async function completeSetup(page, { mode = "solo", me = "Sam", them = "Alex", name = null, pay = [2000], freq = "fortnightly", payday = "2026-11-05", bills = [], accounts = [], to = "home" } = {}) {
+  const nx = () => page.click('.su-foot [data-sa="next"]');
+  const stage = n => page.waitForSelector(`.su[data-stage="${n}"]`);
+  if (await page.locator("#fHousehold").count()) {
+    await page.check(`#fHousehold input[name="obmode"][value="${mode}"]`);
+    await page.fill('#fHousehold [name="me"]', me);
+    if (mode === "with") await page.fill('#fHousehold [name="them"]', them);
+    if (name) await page.fill('#fHousehold [name="name"]', name);
+    await page.click('#fHousehold button[type="submit"]');
+  } else if (await page.locator('.su[data-stage="1"]').count()) { // a household that exists but has no budget yet
+    await page.check(`input[name="sumode"][value="${mode}"]`);
+    await page.fill('[data-su="name.0"]', me);
+    if (mode === "with") await page.fill('[data-su="name.1"]', them);
+    await nx();
+  }
+  await stage(2);
+  const people = await page.locator('[data-su^="pay."]').count();
+  for (let i = 0; i < people; i++) {
+    if (pay[i] == null) { await page.check(`input[data-su="later.${i}"]`); continue; }
+    await page.fill(`[data-su="pay.${i}"]`, String(pay[i]));
+    await page.check(`input[name="sufreq${i}"][value="${Array.isArray(freq) ? freq[i] : freq}"]`);
+    await page.fill(`[data-su="payday.${i}"]`, Array.isArray(payday) ? payday[i] : payday);
+  }
+  await nx(); await stage(3);
+  if (!bills.length) await page.check('input[data-su="noBills"]');
+  for (const [key, amount, period] of bills) {
+    await page.click(`.su-chips [data-sa="chip"][data-id="${key}"]`); await page.waitForSelector(".su-sheet");
+    await page.fill('.su-sheet [data-sh="amount"]', String(amount));
+    if (period) await page.check(`.su-sheet input[name="shper"][value="${period}"]`);
+    await page.click('.su-sheet [data-sa="sheet-ok"]'); await page.waitForSelector(".su-sheet", { state: "detached" });
+  }
+  await nx(); await stage(4);
+  for (const [sec, accName, type, balance] of accounts) {
+    await page.click(`.su [data-sa="acc-add"][data-id="${sec}"]`); await page.waitForSelector(".su-sheet");
+    if (type && await page.locator('.su-sheet input[name="shtype"]').count()) await page.check(`.su-sheet input[name="shtype"][value="${type}"]`);
+    await page.fill('.su-sheet [data-sh="name"]', accName);
+    if (balance != null) await page.fill('.su-sheet [data-sh="balance"]', String(balance));
+    await page.click('.su-sheet [data-sa="sheet-ok"]'); await page.waitForSelector(".su-sheet", { state: "detached" });
+  }
+  for (const k of ["bank", "invest", "debts"]) if (!accounts.some(a => a[0] === k)) await page.check(`input[data-su="none.${k}"]`);
+  await nx(); await stage(5);
+  const name1 = async (sel, label) => {
+    await page.locator(sel).first().click(); await page.waitForSelector(".su-sheet");
+    await page.selectOption('.su-sheet [data-sh="dest"]', "label"); await page.fill('.su-sheet [data-sh="label"]', label);
+    await page.click('.su-sheet [data-sa="sheet-ok"]'); await page.waitForSelector(".su-sheet", { state: "detached" });
+  };
+  const payers = await page.locator('input[name="supayer"]').evaluateAll(L => L.map(i => i.value));
+  for (const pid of payers.length ? payers : [null]) {
+    if (pid) await page.check(`input[name="supayer"][value="${pid}"]`);
+    await name1('.su [data-sa="src"]', "Everyday account");
+  }
+  const miss = 'section[aria-labelledby="suDayH"] [data-sa="alloc"]:has(.su-ic.warn), section[aria-labelledby="suPlanH"] [data-sa="alloc"]:has-text("Choose where it goes")';
+  for (let i = 0; i < 12 && await page.locator(miss).count(); i++) await name1(miss, "Savings account");
+  await page.click('.su-foot [data-sa="confirm"]'); await page.waitForSelector(".su-done");
+  if (to === "done") return;
+  await page.click('.su-foot [data-sa="home"]'); await page.waitForSelector("#app .home");
+  if (to === "budget") { await page.click('#tabs [data-tab="budget"]'); await page.waitForSelector("#app .b-income"); }
 }

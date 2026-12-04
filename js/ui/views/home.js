@@ -78,6 +78,7 @@ function coverageRow(S, C) {
   const good = known && !warning && !todo.length;
   if (!known) {
     const finding = primaryFinding(S, C);
+    if (!finding.act) return '<div class="ind-row">' + statusRow(finding.t, finding.s, CARD, "ind-pastel") + '</div>'; // (Phase 13C.1: e.g. "No regular bills to plan for")
     return '<button type="button" class="ind-row" ' + linkAttrs(finding.act.go, { ...finding.act, id:finding.id }) + '>' +
       statusRow(finding.t, finding.s, CARD, "ind-pastel") + '</button>';
   }

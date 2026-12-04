@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
 import { toStored } from "../../js/model/schema.js";
-import { setup, skip, SHOTS, open, fake, goTab, settle, skipAccounts, afterSetup } from "./helpers.js";
+import { setup, skip, SHOTS, open, fake, goTab, settle, completeSetup } from "./helpers.js";
 
 setup();
 const RICH = toStored(migrate(RICH_V3));
@@ -218,10 +218,8 @@ test("before the photo storage is switched on: a clear message, nothing breaks",
 
 /* ---------------- goals ---------------- */
 test("on your own with no goals yet: one card, one 'Add a goal', straight into the one Goals pot (Phase 8: a solo plan has one)", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...phone(), storage: ALL_DONE });
-  await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05");
-  await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]'); await skipAccounts(page); await page.click('[data-obact="finish"]');
-  await afterSetup(page);
+  const { page, errors, ctx } = await open({}, { waitFor: ".su", ...phone(), storage: ALL_DONE });
+  await completeSetup(page, { mode: "solo", to: "budget" });
   await goTab(page, "goals");
   assert.equal(await page.locator("#app [data-goal-new]").count(), 1, "one way to add the first goal");
   assert.match(await page.textContent(".gl-first h3"), /No goals yet/);

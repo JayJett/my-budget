@@ -6,7 +6,7 @@ import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
 import { toStored } from "../../js/model/schema.js";
 import { clone } from "../../js/model/util.js";
-import { setup, skip, open, settle, goTab, editPerson, setField, editExpense, editGoal } from "./helpers.js";
+import { setup, skip, open, settle, goTab, editPerson, setField, editExpense, editGoal, completeSetup } from "./helpers.js";
 
 setup();
 let devices = {}; try { ({ devices } = createRequire(import.meta.url)("playwright")); } catch (_) {}
@@ -30,19 +30,13 @@ test("offline: no 'leave this page?' prompt when the app knows it's offline, eve
   assert.deepEqual(errors.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)), []); await ctx.close();
 });
 
-test("a brand-new budget: one welcome card (on Budget), no review nag or $0 charts, nothing called 'Joint'", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", width: 390 });
-  await page.click(".ob-later");
-  await page.waitForSelector("#app .viewas");
-  assert.equal(await page.locator(".welcome").count(), 1);
-  assert.doesNotMatch(await page.textContent(".welcome"), /tinted/);
+test("a brand-new budget, just set up with no accounts: no review nag, nothing called 'Joint'", { skip }, async () => {
+  const { page, errors, ctx } = await open({}, { waitFor: ".su", width: 390 });
+  await completeSetup(page, { mode: "solo", to: "budget" });
   assert.deepEqual((await page.$$eval(".b-allocs .a-name, [data-edit-acc] .a-name", els => els.map(e => e.textContent))).filter(t => /Joint/.test(t)), [], "no account named 'Joint …'");
   await goTab(page, "networth");
   assert.equal(await page.locator(".welcome, .nw-review").count(), 0);
   assert.equal((await page.textContent('[data-mark="networth"]')).trim(), "", "no warning badge before there's anything to warn about");
-  await goTab(page, "invest");
-  assert.equal(await page.isVisible("text=Nothing invested yet"), true);
-  assert.equal(await page.locator("#ivChart, .iv-miles, #ivYears").count(), 0, "no chart of zeros");
   assert.deepEqual(errors, []); await ctx.close();
 });
 
