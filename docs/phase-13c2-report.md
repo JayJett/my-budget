@@ -69,7 +69,7 @@ Production check (read-only, version numbers only): all 4 budgets are format 4, 
 |---|---|---|
 | Unit | 362 pass | 21 in `tests/format-guard.test.js` |
 | Database (disposable local Postgres) | 113 pass | 11 in `tests/sql/format-guard.test.js` |
-| Browser (fake Supabase, Chromium) | see the PR | 9 in `tests/browser/phase13c2.test.js` |
+| Browser (fake Supabase, Chromium) | 362 pass | 9 in `tests/browser/phase13c2.test.js` |
 
 The new unit tests cover:
 - older, current, missing, unreadable and newer versions;
