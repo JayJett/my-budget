@@ -15,19 +15,42 @@ const rich = () => toStored(migrate(RICH_V3));
 const go = async (page, h) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(350); };
 const accent = page => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase());
 
-test("every account moves to Indigo once; a colour chosen afterwards sticks", { skip }, async () => {
-  // an older account that had chosen Mint (or never chose): Indigo, recorded on the login
-  const a = await open(null, { ...phone, storage: ALL_DONE, hash: "home", waitFor: "#app .home", init: { budget: rich(), accent: "mint", legacyLook: true } });
-  await a.page.waitForFunction(() => window.__fake.authCalls.some(c => c.name === "updateUser" && c.data && c.data.lookV === 13));
-  assert.equal(await accent(a.page), "#414cc5");
-  const sent = await fake(a.page, () => window.__fake.authCalls.filter(c => c.name === "updateUser").map(c => c.data));
-  assert.ok(sent.some(d => d.accent === "indigo" && d.lookV === 13), JSON.stringify(sent));
-  assert.deepEqual(a.errors, []); await a.ctx.close();
-  // someone who picked Mint after the move keeps it
-  const b = await open(null, { ...phone, storage: ALL_DONE, hash: "home", waitFor: "#app .home", init: { budget: rich(), accent: "mint", meta: { lookV: 13 } } });
-  await b.page.waitForTimeout(300);
-  assert.equal(await b.page.evaluate(() => document.documentElement.dataset.accent), "mint");
-  assert.deepEqual(b.errors, []); await b.ctx.close();
+// Phase 13A.2: Indigo is the default for people without a colour of their own; a colour someone chose is
+// never replaced (Phase 13A's one-time move to Indigo is gone).
+const sends = page => fake(page, () => window.__fake.authCalls.filter(c => c.name === "updateUser").map(c => c.data));
+const legacy = (extra = {}) => open(null, { ...phone, storage: ALL_DONE, hash: "home", waitFor: "#app .home", init: { budget: rich(), legacyLook: true, ...extra.init }, ...(extra.storage ? { storage: { ...ALL_DONE, ...extra.storage } } : {}) });
+
+test("accents: a colour someone chose is kept, older accounts included, and nothing is sent to change it", { skip }, async () => {
+  for (const choice of ["mint", "lavender", "coral"]) {
+    const o = await legacy({ init: { accent: choice } });
+    await o.page.waitForTimeout(400);
+    assert.equal(await o.page.evaluate(() => document.documentElement.dataset.accent), choice, `${choice} kept`);
+    assert.ok(!(await sends(o.page)).some(d => d && "accent" in d), "no accent is written on sign-in");
+    assert.deepEqual(o.errors, []); await o.ctx.close();
+  }
+});
+
+test("accents: without a colour of their own, people see Indigo, even if this device kept the old Mint default", { skip }, async () => {
+  // a copy written on this device before 13A holds the colour that was SHOWN (the old default), not a choice
+  const o = await legacy({ storage: { "mb-accent-u-me": JSON.stringify({ accent: "mint", theme: "dark", density: "comfortable", motion: "auto", feedback: "on", accentHex: "" }) } });
+  await o.page.waitForTimeout(400);
+  assert.equal(await accent(o.page), "#a6b5ff", "Indigo (dark mode's version, because their dark preference is kept)");
+  assert.equal(await o.page.evaluate(() => document.documentElement.dataset.theme), "dark", "light/dark preference intact");
+  assert.ok(!(await sends(o.page)).some(d => d && d.accent), "nothing chosen for them");
+  assert.deepEqual(o.errors, []); await o.ctx.close();
+});
+
+test("accents: choosing a colour still works, is saved once, and survives a reload; the default never overwrites it", { skip }, async () => {
+  const o = await legacy();
+  await o.page.waitForTimeout(300);
+  assert.equal(await accent(o.page), "#414cc5", "Indigo to start with");
+  await o.page.evaluate(async () => { const { chooseAccent } = await import("./js/ui/accent.js"); chooseAccent("rose"); });
+  await o.page.waitForFunction(() => window.__fake.authCalls.some(c => c.name === "updateUser" && c.data && c.data.accent === "rose"));
+  assert.equal((await sends(o.page)).filter(d => d && "accent" in d).length, 1, "only the one choice was sent");
+  await o.page.reload(); await o.page.waitForSelector("#app .home"); await o.page.waitForTimeout(400);
+  assert.equal(await o.page.evaluate(() => document.documentElement.dataset.accent), "rose", "kept after reload");
+  assert.ok(!(await sends(o.page)).some(d => d && "accent" in d), "and nothing overwrote it on the way back in");
+  assert.deepEqual(o.errors, []); await o.ctx.close();
 });
 
 test("navigation: the selected tab is colour and weight only, no box behind it", { skip }, async () => {

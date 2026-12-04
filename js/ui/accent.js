@@ -85,7 +85,10 @@ export function lookFor(user) {
   if (!user) return { ...DEFAULT };
   const local = read(user.id) || {}, dirty = dirtyOf(local), remote = user.user_metadata || {}, device = legacyDevice(), out = {};
   FIELDS.forEach(f => {
-    out[f] = [dirty[f], remote[f], local[f], f === "accent" ? undefined : device[f]].find(v => VALID[f](v)) ?? DEFAULT[f];
+    // Phase 13A.2: an accent comes from a choice: one made here and not yet sent, or the one on the login.
+    // This device's copy only counts when it's from 13A on: older copies stored the default as if chosen.
+    const copy = f === "accent" && !(Number(local.lookV) >= LOOK_VERSION) ? undefined : local[f];
+    out[f] = [dirty[f], remote[f], copy, f === "accent" ? undefined : device[f]].find(v => VALID[f](v)) ?? DEFAULT[f];
   });
   return out;
 }
@@ -115,9 +118,9 @@ export function useAccentOf(user) {
     look.accent = NEW_USER_ACCENT;
     dirty.accent = NEW_USER_ACCENT;
   }
-  // Phase 13A: everyone moves to Indigo once (the redesign's colour), then their own choices stick again
-  const migrated = Number(remote.lookV) >= LOOK_VERSION || Number(local.lookV) >= LOOK_VERSION || Number(dirty.lookV) >= LOOK_VERSION;
-  if (!migrated) { look.accent = NEW_USER_ACCENT; dirty.accent = NEW_USER_ACCENT; dirty.lookV = LOOK_VERSION; }
+  // Phase 13A.2: nothing is overwritten here. Indigo is simply the default (DEFAULT_ACCENT), so people
+  // without a colour of their own see it, and a colour someone chose is kept. (Phase 13A replaced every
+  // accent with Indigo once; that forced move is gone.)
   applyLook(look);
   // carry the old per-device light/dark and spacing over to this login, once
   FIELDS.forEach(f => { if (f !== "accent" && !VALID[f](remote[f]) && look[f] !== DEFAULT[f]) dirty[f] = look[f]; });

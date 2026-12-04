@@ -19,6 +19,7 @@ export const ACCENTS = [
 export const CUSTOM_ACCENT = "custom";
 /** Phase 13A: Indigo is the default for everyone (it was Mint). Mint stays in the list as a choice. */
 export const DEFAULT_ACCENT = NEW_USER_ACCENT;
-/** Phase 13A: every account is moved to Indigo once, whatever it had before; after that, any choice sticks.
-    The move is recorded on the login as lookV, so it happens once per person, not once per device. */
+/** This device's saved copy of a look records the version it was written by. Copies written before
+    Phase 13A (version 13) hold the accent that was SHOWN (often the old Mint default), not one that was
+    chosen, so their accent isn't trusted (Phase 13A.2). */
 export const LOOK_VERSION = 13;
