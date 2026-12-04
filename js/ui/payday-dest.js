@@ -22,12 +22,21 @@ function picker(d, attrs, { none = "Not chosen yet" } = {}) {
     ${v === "label" ? `<input class="bs-in pd-label" type="text" maxlength="60" ${attrs.replace(/data-pd=/, "data-pd-label=")} value="${esc(d.label || "")}" placeholder="e.g. Joint bills" aria-label="Name of where it goes" autocomplete="off"${dis}>` : ""}`;
 }
 
+/** "Different place for each person", for an allocation more than one person pays into. */
+function eachHTML(a) {
+  const S = app.state, payers = S.people.filter(p => Number(a.split && a.split[p.id]) > 0);
+  return payers.length > 1 ? `<details class="pd-each"${a.destBy && Object.keys(a.destBy).length ? " open" : ""}><summary>Different place for each person</summary>
+      ${payers.map(p => `<label class="bs-field pd-person"><span>${esc(p.name || "Unnamed")}</span>${picker(a.destBy && a.destBy[p.id], `data-pd="accp" data-i="${esc(a.id)}" data-p="${esc(p.id)}"`, { none: "Same as above" })}</label>`).join("")}</details>` : "";
+}
 /** For the allocation sheet. */
 export function destFieldHTML(a) {
-  const S = app.state, payers = S.people.filter(p => Number(a.split && a.split[p.id]) > 0);
-  const each = payers.length > 1 ? `<details class="pd-each"${a.destBy && Object.keys(a.destBy).length ? " open" : ""}><summary>Different place for each person</summary>
-      ${payers.map(p => `<label class="bs-field pd-person"><span>${esc(p.name || "Unnamed")}</span>${picker(a.destBy && a.destBy[p.id], `data-pd="accp" data-i="${esc(a.id)}" data-p="${esc(p.id)}"`, { none: "Same as above" })}</label>`).join("")}</details>` : "";
-  return `<div class="bs-field pd-dest"><span class="bs-label">Payday destination</span>${picker(a.dest, `data-pd="acc" data-i="${esc(a.id)}" aria-label="Payday destination"`)}${each}</div>`;
+  return `<div class="bs-field pd-dest"><span class="bs-label">Payday destination</span>${picker(a.dest, `data-pd="acc" data-i="${esc(a.id)}" aria-label="Payday destination"`)}${eachHTML(a)}</div>`;
+}
+/** Phase 13B: one allocation as a row of the Payday Playbook's "Where your money goes" screen. */
+export function destRowHTML(a, icon = "") {
+  const name = a.name || "Unnamed";
+  return `<li class="pd-row"><div class="pd-row-h"><span class="ind-row-icon ind-pastel" aria-hidden="true">${icon}</span><b id="pd-n-${esc(a.id)}">${esc(name)}</b></div>
+    ${picker(a.dest, `data-pd="acc" data-i="${esc(a.id)}" aria-labelledby="pd-n-${esc(a.id)}"`)}${eachHTML(a)}</li>`;
 }
 /** For a person's pay sheet. */
 export function srcFieldHTML(p) {

@@ -31,7 +31,7 @@ function solo({ dests = false, over = false } = {}) {
 const members = (meAs, others = []) => [{ user_id: "u-me", display_name: "Jarden", email: "j@example.com", role: "owner", joined_at: "2026-01-01", person_id: meAs }, ...others];
 const one = (budget, me = null, extra = {}) => ({ households: [{ id: "hh-1", name: "Ours", role: "owner", budget, members: members(me), ...extra }] });
 
-test("solo, nothing set up yet: the plan is still useful; 'this is me' unlocks the checklist", { skip }, async () => {
+test("solo, nothing set up yet: the plan is still useful; you're linked to the only person without being asked (13B)", { skip }, async () => {
   const { page, errors, ctx } = await open(null, { ...phone(), storage: ALL_DONE, init: one(solo()), hash: "", waitFor: "#app .home" });
   assert.match(await page.textContent(".ho-pay .ho-pb"), /Open Payday Playbook/);
   await page.click(".ho-pay [data-pb-open]"); await page.waitForSelector("#sheet .pb");
@@ -39,11 +39,10 @@ test("solo, nothing set up yet: the plan is still useful; 'this is me' unlocks t
   assert.match(t, /Wednesday,? 11 November\s*In 2 days[\s\S]*\$2,000\.00\s*Fortnightly pay/);
   assert.match(t, /Set aside\s*Spending[\s\S]*\$1,000[\s\S]*Emergency Fund[\s\S]*\$400[\s\S]*Goals[\s\S]*\$400[\s\S]*Investments[\s\S]*\$200/);
   assert.doesNotMatch(t, /Transfer to/, "no made-up transfers");
-  assert.equal(await page.locator("#sheet .pb-check").count(), 0, "no ticking until you say who you are");
   assert.equal(await page.locator("#sheet .pb-setup").count(), 1, "Choose where your money goes");
+  assert.equal(await page.locator("#sheet [data-pb-link]").count(), 0, "one person, one member: no 'Is this your pay?'");
   await shot(page, "new");
-  await page.click('#sheet [data-pb-link]');
-  await page.waitForSelector("#sheet .pb-check").catch(() => {});
+  await page.waitForFunction(() => window.__fake.hh("hh-1").members[0].person_id === "j");
   assert.equal(await page.locator("#sheet .pb-check").count(), 0, "set-aside items have nowhere to go: nothing to tick");
   assert.equal(await fake(page, () => window.__fake.hh("hh-1").members[0].person_id), "j");
   assert.deepEqual(errors, []); await ctx.close();
