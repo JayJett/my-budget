@@ -82,7 +82,7 @@ test("phone: the menu and settings slide up from the bottom", { skip: skip || !I
   await page.click("#menuBtn");
   await page.waitForSelector("#drawer:not([hidden])");
   const dr = await page.locator("#drawer").boundingBox(), vp = page.viewportSize();
-  assert.ok(dr.x === 0 && dr.height >= vp.height - 1 && dr.width < vp.width && dr.width >= vp.width * 0.8, "the menu is a drawer from the left, with the page still showing");
+  assert.ok(Math.abs(dr.x + dr.width - vp.width) < 1 && dr.height >= vp.height - 1 && dr.width < vp.width && dr.width >= vp.width * 0.8, "the menu is a drawer from the right (Phase 13A), with the page still showing");
   await page.screenshot({ path: join(SHOTS, "phone-menu.png") });
   await page.keyboard.press("Escape"); await page.waitForSelector("#drawer", { state: "hidden" });
   await page.click("#hhBtn"); await page.click('#hhPop [data-hp="settings"]'); // Phase 9A: from the household menu

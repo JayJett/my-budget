@@ -14,7 +14,7 @@
    anyone had already picked is lost. */
 import { app, savePrefs } from "./ctx.js";
 import { esc } from "./dom.js";
-import { ACCENTS, DEFAULT_ACCENT, CUSTOM_ACCENT, NEW_USER_ACCENT } from "./accent-list.js";
+import { ACCENTS, DEFAULT_ACCENT, CUSTOM_ACCENT, NEW_USER_ACCENT, LOOK_VERSION } from "./accent-list.js";
 import { accentTokens, isHex } from "./palette.js";
 import { applyUI } from "./render.js";
 import { calm } from "./motion.js";
@@ -115,10 +115,13 @@ export function useAccentOf(user) {
     look.accent = NEW_USER_ACCENT;
     dirty.accent = NEW_USER_ACCENT;
   }
+  // Phase 13A: everyone moves to Indigo once (the redesign's colour), then their own choices stick again
+  const migrated = Number(remote.lookV) >= LOOK_VERSION || Number(local.lookV) >= LOOK_VERSION || Number(dirty.lookV) >= LOOK_VERSION;
+  if (!migrated) { look.accent = NEW_USER_ACCENT; dirty.accent = NEW_USER_ACCENT; dirty.lookV = LOOK_VERSION; }
   applyLook(look);
   // carry the old per-device light/dark and spacing over to this login, once
   FIELDS.forEach(f => { if (f !== "accent" && !VALID[f](remote[f]) && look[f] !== DEFAULT[f]) dirty[f] = look[f]; });
-  write(user.id, { ...look, dirty });
+  write(user.id, { ...look, lookV: LOOK_VERSION, dirty });
   if (Object.keys(dirty).length && navigator.onLine !== false) save(user.id);
 }
 

@@ -11,7 +11,7 @@ import { setup, skip, SHOTS, open, settle, fake, goTab, setField, closeSheet, ed
 setup();
 const RICH = toStored(migrate(RICH_V3));
 const saved = page => fake(page, () => window.__fake.budget);
-const look = page => page.evaluate(() => ({ theme: document.documentElement.dataset.theme || "auto", compact: document.body.classList.contains("compact"), accent: document.documentElement.dataset.accent || "mint" }));
+const look = page => page.evaluate(() => ({ theme: document.documentElement.dataset.theme || "auto", compact: document.body.classList.contains("compact"), accent: document.documentElement.dataset.accent || "indigo" }));
 const appearance = async page => { await page.click("#menuBtn"); await page.click('[data-act="appearance"]'); await page.waitForSelector(".acc-picker"); };
 const updates = page => fake(page, () => window.__fake.authCalls.filter(c => c.name === "updateUser").map(c => c.data));
 
@@ -34,14 +34,14 @@ test("appearance: colour, light/dark and spacing in one sheet, saved to your log
   assert.deepEqual(await look(page), { theme: "dark", compact: true, accent: "amber" }, "kept after reload");
   await page.click("#menuBtn"); await page.click('[data-act="signout"]');
   await page.waitForSelector("#fSignin");
-  assert.deepEqual(await look(page), { theme: "auto", compact: false, accent: "mint" }, "the sign-in screen is back to the defaults");
+  assert.deepEqual(await look(page), { theme: "auto", compact: false, accent: "indigo" }, "the sign-in screen is back to the defaults");
   assert.deepEqual(errors, []); await ctx.close();
 });
 
 test("appearance: your login's look wins; another person's look on this device is never used; an old device setting carries over once", { skip }, async () => {
   let o = await open(null, { init: { budget: RICH, meta: { theme: "light", density: "compact" } }, storage: { "mb-accent-u-other": JSON.stringify({ accent: "coral", theme: "dark" }) } });
   await settle(o.page);
-  assert.deepEqual(await look(o.page), { theme: "light", compact: true, accent: "mint" });
+  assert.deepEqual(await look(o.page), { theme: "light", compact: true, accent: "indigo" });
   assert.deepEqual(await updates(o.page), [], "nothing to send");
   await o.ctx.close();
   // someone who chose Dark on this device before looks were saved per person keeps it, and it's saved to their login
@@ -75,7 +75,7 @@ test("goal icons: chosen in the goal sheet, saved on the goal for the household,
   await settle(page);
   assert.equal((await saved(page)).goals.joint.g2.icon, undefined, "Default removes it");
   await closeSheet(page);
-  assert.equal((await page.textContent('[data-edit-goal="gj"][data-i="g2"] .gl-ic')).trim(), "N", "back to its first letter");
+  assert.equal((await page.textContent('[data-edit-goal="gj"][data-i="g2"] .gl-ic')).trim(), "", "back to the default (Phase 13A: a target icon, not its first letter)");
   assert.deepEqual(errors, []); await ctx.close();
 });
 

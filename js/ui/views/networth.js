@@ -159,10 +159,7 @@ export function fill(D, C) {
     D[`nw.${a.id}.sub`] = blank(a.name) ? "Add a name to count it in goals"
       : blank(a.balance) ? `${t.label} · add a balance`
       : a.type === "Savings" ? (em > 0 ? `Savings · ${money(em, true)} for goals` : "Savings · no goals linked")
-      : a.type === "Investment" ? "Investments · feeds the Invest tab"
-      : a.type === "Super" ? "Super · long-term"
-      : a.type === "Operating" ? "Everyday · bills come out of here"
-      : t.label;
+      : t.label; // Phase 13A: just the type (the "feeds the Invest tab" / "bills come out of here" lines are gone)
     // Only the statuses that ask for attention (or confirm savings line up) show as a chip on the row
     D[`nw.${a.id}.flag`] = st && ["ok", "warn", "bad"].includes(st.c) && a.type !== "Debt" ? st : { t: "", c: "" };
     if (tracksGoals(a)) D[`nw.${a.id}.bar`] = { w: n(a.balance) > 0 ? Math.min(1, em / n(a.balance)) : em > 0 ? 1 : 0 };

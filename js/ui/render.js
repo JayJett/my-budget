@@ -66,7 +66,8 @@ export function renderBrand() {
   const brand = $("#brandNames");
   // Phase 9A: the household's picture and name are a button of their own: they open the household menu
   // (switch, settings, create). Your avatar on the left still opens your own menu.
-  const tx = `<span class="brand-tx"><span class="brand-product">Moni Money</span><span class="brand-t">${esc(title)}</span>${P.length > 1 && names.length ? `<small>${esc(listNames(names))}</small>` : ""}</span>`;
+  // Phase 13A: no "Moni Money" above the household's name (you know which app you're in)
+  const tx = `<span class="brand-tx"><span class="brand-t">${esc(title)}</span>${P.length > 1 && names.length ? `<small>${esc(listNames(names))}</small>` : ""}</span>`;
   if (brand) brand.innerHTML = app.household
     ? `<button class="hh-trigger" id="hhBtn" type="button" aria-haspopup="menu" aria-expanded="${householdMenuOpen()}" aria-label="${esc(title)}: switch or manage households">${hhAvatarHTML(app.household, "sm")}${tx}<svg class="hh-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>`
     : tx;
@@ -79,7 +80,8 @@ const viewAsBar = () => {
 };
 
 /** Wealth's three sections, as a segmented switch at the top of each (Phase 9A). */
-const wealthNav = () => `<div class="ind-page-head"><h2 class="ind-title">Wealth</h2></div><nav class="wl-nav" aria-label="Wealth"><div class="seg wl-seg" role="tablist" aria-label="Wealth views">${WEALTH_TABS.map(([k, l]) => `<button type="button" role="tab" class="wl-t" id="wealth-tab-${k}" data-tab="${k}" aria-selected="${k === app.tab}" aria-controls="wealthPanel" tabindex="${k === app.tab ? 0 : -1}"><span>${esc(l)}</span><span class="mark" data-mark="${k}"></span></button>`).join("")}</div></nav>`;
+// Phase 13A: no big page titles (the tab bar says where you are); kept for screen readers
+const wealthNav = () => `<h2 class="sr-only">Wealth</h2><nav class="wl-nav" aria-label="Wealth"><div class="seg wl-seg" role="tablist" aria-label="Wealth views">${WEALTH_TABS.map(([k, l]) => `<button type="button" role="tab" class="wl-t" id="wealth-tab-${k}" data-tab="${k}" aria-selected="${k === app.tab}" aria-controls="wealthPanel" tabindex="${k === app.tab ? 0 : -1}"><span>${esc(l)}</span><span class="mark" data-mark="${k}"></span></button>`).join("")}</div></nav>`;
 
 const welcomeBox = () => `<div class="welcome"><h3>Start your budget</h3><p>Nothing’s saved yet. Add your pay below, let the setup guide build a starting plan, or bring in a file you saved earlier.</p><button class="btn primary" type="button" data-act="setup">Use the setup guide</button> <button class="btn soft" type="button" data-act="import">Import a saved file</button></div>`;
 

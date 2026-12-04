@@ -7,8 +7,8 @@
    - A photo lives in a PRIVATE bucket ("household-photos"), in a folder named after the household:
      only people in that household can see it, through a short-lived signed link. The same crop step
      as profile pictures (ui/profile.js): a small 320×320 JPEG, the photo's hidden details dropped.
-   - Nothing chosen (or the database update isn't in yet): the household's initial on a colour picked
-     from its id, so each household still looks different.
+   - Nothing chosen (or the database update isn't in yet): a house on a colour picked from its id, so
+     each household still looks different (Phase 13A: it was the initial, too like a person's avatar).
    - Separate from your own profile picture (the menu button) and from people's colours in charts. */
 import { app, readOnly } from "./ctx.js";
 import { settingsScope, settingsStorage } from "./settings-scope.js";
@@ -58,9 +58,10 @@ async function fetchLink(h, path) {
   } finally { paths.delete(path); }
 }
 
-/** A household's avatar: its photo, else its icon, else its initial; always on its colour. */
+/** A household's avatar: its photo, else its icon, else a house; always on its colour.
+    Phase 13A: never a letter by default, so it can't be mistaken for a person's avatar (which is a letter). */
 export function hhAvatarHTML(h, size = "") {
-  const k = colourOf(h), L = lookOf(h), src = photoSrc(h), ic = itemIcon(L.icon);
+  const k = colourOf(h), L = lookOf(h), src = photoSrc(h), ic = itemIcon(L.icon) || itemIcon("home");
   const inner = src ? `<img src="${esc(src)}" alt="" data-hh-img="${esc(h.id)}" onerror="this.remove()"><i>${esc(initialOf(h))}</i>` : ic || esc(initialOf(h));
   return `<span class="hh-av ${size}${src ? " photo" : ic ? " icon" : ""}" data-oc="${esc(k)}" data-hh-av="${esc((h && h.id) || "")}" aria-hidden="true">${inner}</span>`;
 }
@@ -92,7 +93,7 @@ export function lookSection(ed = canEdit()) {
       <div class="prof-crop-acts"><button class="btn" type="button" data-hh-photo="cancel">Cancel</button><button class="btn primary" type="button" data-hh-photo="save">Save photo</button></div>
     </div>` : ""}
     <div class="oc-row"><span class="bs-label">Colour</span><div class="oc-pick" role="radiogroup" aria-label="Household colour">${OBJECT_COLOURS.map(sw).join("")}</div></div>
-    <div class="oc-row"><span class="bs-label">${L.photo ? "Icon (shown if there’s no photo)" : "Icon"}</span><div class="ico-pick hh-icons" role="radiogroup" aria-label="Household icon">${ib("", `<b>${esc(initialOf(h))}</b>`, "Initial")}${HH_ICONS.map(k => ib(k, itemIcon(k), (ITEM_ICONS.find(i => i.key === k) || {}).label || k)).join("")}</div></div>
+    <div class="oc-row"><span class="bs-label">${L.photo ? "Icon (shown if there’s no photo)" : "Icon"}</span><div class="ico-pick hh-icons" role="radiogroup" aria-label="Household icon">${ib("", itemIcon("home"), "House (default)")}${HH_ICONS.filter(k => k !== "home").map(k => ib(k, itemIcon(k), (ITEM_ICONS.find(i => i.key === k) || {}).label || k)).join("")}</div></div>
   </section>`;
 }
 const msg = (text, kind = "err") => { const m = $("#mHHLook"); if (m) { m.className = "msg " + kind; m.textContent = text; } };

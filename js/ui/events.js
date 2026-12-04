@@ -28,7 +28,11 @@ export function switchTab(t) {
   closePop(); closeDrawer({ focus: false }); closeHouseholdMenu();
   if (WEALTH.includes(t)) app.wealthTab = t; // Wealth reopens on the section you were last in
   app.tab = t;
-  if (app.household) render();
+  if (app.household) {
+    render();
+    // Phase 13A: a short fade as the new tab arrives (opacity only, so nothing moves under your finger)
+    const a = $("#app"); if (a) { a.classList.remove("tab-in"); void a.offsetWidth; a.classList.add("tab-in"); }
+  }
   if (navFocused) $(`${navFocused} [aria-selected="true"]`)?.focus({ preventScroll:true });
   window.scrollTo({ top: tabScroll[t] || 0 });
 }

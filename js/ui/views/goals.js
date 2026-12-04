@@ -43,7 +43,8 @@ export function goalGroups(S) {
 }
 export const groupOf = (S, key) => goalGroups(S).find(g => g.key === key);
 /** A small round badge: the shield for the emergency fund, otherwise the goal's first letter. */
-const defaultBadge = (g, grp) => grp.kind === "ef" ? SHIELD : blank(g.name) ? TARGET : esc(String(g.name).trim().charAt(0).toUpperCase());
+// Phase 13A: a goal with no icon chosen shows a target, not its first letter (letters read as people)
+const defaultBadge = (g, grp) => grp.kind === "ef" ? SHIELD : TARGET;
 /** The goal's chosen icon if it has one, otherwise the usual badge. */
 export const badge = (g, grp, big = "") => `<span class="gl-ic${grp.kind === "ef" ? " ef" : ""} ${big}"${gcStyle(g)} aria-hidden="true">${itemIcon(g.icon) || defaultBadge(g, grp)}</span>`;
 
@@ -114,7 +115,7 @@ export function view() {
     <li>Saved is money already put aside, in the account you pick. Picking an account doesn’t move any money. The Net worth tab checks the goals in each savings account add up.</li>
     <li>Leave the deadline blank for an estimated finish date, or set one to see whether you’re on track.</li>
   </ul></details>`;
-  return `<div class="ind-finance gl-page"><div class="ind-page-head"><h2 class="ind-title">Goals</h2>${addAny}</div>
+  return `<div class="ind-finance gl-page"><div class="ind-page-head"><h2 class="sr-only">Goals</h2>${addAny}</div>
     <div class="gl-side">${summary}${empty}</div><div class="gl-main">${head}${sections}${!ro && hasGoals && !ui.reorder ? '<button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder goals</button>' : ""}
     ${ui.reorder ? "" : `<details class="ind-card ind-detail gl-pools"${fundingOpen ? " open" : ""}><summary>Funding overview</summary>${seg}${groups.map(g => funding(S, g)).join("")}${combineCard()}${help}</details>`}</div></div>`;
 }

@@ -127,7 +127,7 @@ export function view() {
   const history = rec.length < 2 ? `<section class="pg-hist pg-sparse">
       <div class="b-row"><h2>Net worth history</h2></div>
       <div class="pg-two"><div><small>${esc(rec.length ? snapLabel(rec[0].snap) : "")} · snapshot</small><b>${money(rec[0].netWorth)}</b></div><div><small>Today · current balances</small><b>${money(now.netWorth)}</b></div></div>
-      <p class="dim small-note">Your history chart starts with your second monthly snapshot. Nothing is filled in between.</p>
+      <p class="dim small-note">Your history chart starts with your second monthly snapshot.</p>
     </section>`
     : `<section class="pg-hist">
       <div class="b-row"><h2 class="sr-only">Net worth history</h2>

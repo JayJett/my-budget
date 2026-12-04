@@ -257,12 +257,13 @@ const TWO = (role = "owner", extra = {}) => ({ households: [
 
 test("household look: colour and icon show in the header, the switcher and settings; saved on the household; the last quick tap wins", { skip }, async () => {
   const { page, errors, ctx } = await open(null, { ...phone(), storage: ALL_DONE, init: TWO() });
-  assert.equal(await page.textContent("#brandNames .hh-av"), "A", "no look yet: the initial");
+  assert.equal(await page.locator("#brandNames .hh-av svg").count(), 1, "no look yet: a house (Phase 13A; it was the initial)");
+  assert.equal((await page.textContent("#brandNames .hh-av")).trim(), "");
   await openHousehold(page);
   await page.waitForSelector("#hhLookSec");
   for (const k of ["blue", "teal", "purple"]) await page.click(`[data-hh-oc="${k}"]`);
-  await page.click('[data-hh-icon="home"]');
-  await page.waitForFunction(() => { const h = window.__fake.hh("hh-1"); return h.appearance && h.appearance.colour === "purple" && h.appearance.icon === "home"; });
+  await page.click('[data-hh-icon="family"]'); // (Phase 13A: the house is the default now, so pick another)
+  await page.waitForFunction(() => { const h = window.__fake.hh("hh-1"); return h.appearance && h.appearance.colour === "purple" && h.appearance.icon === "family"; });
   assert.equal(await page.getAttribute("#hhLookPrev .hh-av", "data-oc"), "purple");
   await shot(page, "household-look");
   await page.click('#sheet [data-sheet="close"]');
@@ -318,7 +319,7 @@ test("household look: viewers see it but can't change it", { skip }, async () =>
 test("before the database update: households still load, look the same as before, and a change explains itself", { skip }, async () => {
   const init = { ...TWO(), noLook: true };
   const { page, errors, ctx } = await open(null, { ...phone(), storage: ALL_DONE, init });
-  assert.equal(await page.textContent("#brandNames .hh-av"), "A");
+  assert.equal(await page.locator("#brandNames .hh-av svg").count(), 1, "a house, not a letter");
   await openHousehold(page);
   await page.click('[data-hh-oc="teal"]');
   await page.waitForFunction(() => /quick database update/.test(document.querySelector("#mHHLook").textContent));
@@ -383,9 +384,9 @@ test("Appearance: a live preview, eleven colours plus your own, motion, and a re
   await page.waitForSelector("#sheet [data-ap-reset]");
   assert.equal(await page.evaluate(() => [document.documentElement.dataset.accent, document.documentElement.dataset.theme, document.documentElement.dataset.motion].join("|")), "||");
   // (quick changes are sent together, so this may be one save or several)
-  await page.waitForFunction(() => { const u = window.__fake.authCalls.filter(c => c.name === "updateUser"); return u.length && (u[u.length - 1].data || {}).accent === "mint"; }, null, { timeout: 3000 });
+  await page.waitForFunction(() => { const u = window.__fake.authCalls.filter(c => c.name === "updateUser"); return u.length && (u[u.length - 1].data || {}).accent === "indigo"; }, null, { timeout: 3000 }); // Phase 13A: the default is Indigo
   const m = await meta(page);
-  assert.deepEqual([m.accent, m.theme, m.motion], ["mint", "auto", "auto"]);
+  assert.deepEqual([m.accent, m.theme, m.motion], ["indigo", "auto", "auto"]);
   assert.deepEqual(errors, []); await ctx.close();
 });
 
