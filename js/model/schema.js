@@ -55,6 +55,39 @@ export const isShared = S => !!S && ((S.people || []).length > 1 || S.mode === "
 export const NONE_KEYS = ["bills", "bank", "invest", "debts"];
 export const saidNone = (S, key) => !!(S && S.setup && Array.isArray(S.setup.none) && S.setup.none.includes(key));
 
+/* ---------- format compatibility (Phase 13C.2) ----------
+   state.version says which budget FORMAT a budget is saved in. This copy of the app understands
+   formats up to VERSION. A budget saved by a newer app (a higher number) may hold things this copy
+   doesn't know about, like new kinds of accounts, and "tidying it up" here would quietly lose them
+   or turn it back into an older format. So it is never read as a budget, converted or saved here:
+   the app asks you to update instead, and the budget stays exactly as it is.
+   A version that isn't a number we recognise counts as newer too: when unsure, don't touch it.
+   Rule for later phases: any change an older app couldn't handle safely MUST raise VERSION. */
+export class NewerFormatError extends Error {
+  constructor(found) {
+    super("This budget was saved by a newer version of Moni Money. Update the app to open it.");
+    this.name = "NewerFormatError";
+    this.code = "newer-format";
+    this.found = found;
+  }
+}
+/** The format a saved budget says it's in: a number, null when it doesn't say (older budgets,
+    or an empty one), or NaN when it says something unreadable. */
+export function formatOf(doc) {
+  if (!doc || typeof doc !== "object" || doc.version === undefined || doc.version === null) return null;
+  const v = typeof doc.version === "string" && doc.version.trim() !== "" ? Number(doc.version) : doc.version;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : NaN;
+}
+/** True when this copy of the app must not read, convert or save this budget. */
+export function isNewerFormat(doc) {
+  const v = formatOf(doc);
+  return v !== null && !(v <= VERSION);
+}
+export function assertReadable(doc) {
+  if (isNewerFormat(doc)) throw new NewerFormatError(doc.version);
+}
+export const isNewerFormatError = e => !!e && (e.code === "newer-format" || e.hint === "mb_newer_format");
+
 /* ---------- order within lists ---------- */
 /** The position number for a new item at the end of a list. */
 export const nextPos = list => list.reduce((m, x) => Math.max(m, typeof x.pos === "number" ? x.pos : 0), 0) + 1;
@@ -172,6 +205,7 @@ export function fromStored(input) {
 
 /** Make sure every required field exists. Safe to run any number of times. */
 export function normalise(s) {
+  assertReadable(s); // (Phase 13C.2) never turn a newer budget into this format
   s.version = VERSION;
   if (s.note === undefined) s.note = "";
   if (!["week", "fortnight", "month"].includes(s.viewAs)) s.viewAs = "fortnight";

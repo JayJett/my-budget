@@ -3,7 +3,8 @@ import { app } from "./ctx.js";
 import { $, esc, toast, closePop, openPop } from "./dom.js";
 import { render } from "./render.js";
 import { createStore, sessionIdentity, isNetworkError, clearDeviceCopies, hasLegacyBudgetDraft, hasDeviceBudgetDrafts } from "../sync/store.js";
-import { blankBudget } from "../model/schema.js";
+import { blankBudget, isNewerFormatError } from "../model/schema.js";
+import { updateApp, updateTriedRecently } from "./app-update.js";
 import { startSetup, startWaiting, endSetup, hasLegacyAccountDraft, suFrame, suFoot, suOpt, suField, ICONS } from "./onboarding.js";
 import { keepNames, purgeDrafts } from "../sync/setup-draft.js";
 import { HERO } from "./hero-art.js";
@@ -234,6 +235,7 @@ export function showAuth(mode, msg, kind) {
       <div class="ob-join" hidden><p class="su-note"><span>Ask the household owner to invite <b>${esc(email)}</b> from Household settings. Then check here.</span></p></div>`;
   }
   else if (mode === "loading") body = `<p class="lead" style="margin:0">Loading…</p>`;
+  else if (mode === "outdated") body = outdatedHTML();
   if (mode === "welcome") body = welcomeHTML();
   const back = ["signin", "signup", "codein", "forgot"].includes(mode) && !remembered() ? backToWelcome : "";
   el.innerHTML = mode === "household" ? `<form id="fHousehold" class="ob-auth" novalidate data-suggest="${esc(((app.session && app.session.user.user_metadata) || {}).name ? app.session.user.user_metadata.name + "’s budget" : "My budget")}">${suFrame({ stage: 1, done: 0, back: false, body,
@@ -329,6 +331,27 @@ function clearHouseholdView() {
 }
 
 const legacyWarnings = new Set();
+/* ---------- a budget saved by a newer app (Phase 13C.2) ----------
+   This copy of the app doesn't open, change or save it (see NewerFormatError in model/schema.js).
+   Instead: say so plainly, offer the update, and let you open another household or sign out. */
+let outdatedHH = null;
+function outdatedHTML() {
+  const hh = outdatedHH || {}, others = (app.households || []).filter(h => h.id !== hh.id);
+  const kept = hh.kept ? "<p class=\"lead\">Changes on this device that hadn’t saved yet are kept here. They weren’t sent, so the budget isn’t affected.</p>" : "";
+  const tried = updateTriedRecently() ? `<div class="msg info" id="authMsg" role="status">A newer version hasn’t reached this device yet. It can take a few minutes to be published. Check your connection and try again shortly.</div>` : "";
+  return `<h2 id="outdatedTitle">Time to update Moni Money</h2>
+    <p class="lead"><b>${esc(hh.name || "This budget")}</b> was saved by a newer version of Moni Money. To keep it safe, this version won’t open or change it. Nothing has been lost.</p>
+    ${kept}${tried}
+    <button class="btn primary block" type="button" data-auth="update">Update now</button>
+    ${others.length ? `<div class="auth-foot">${others.map(h => `<button class="linkish" type="button" data-auth="openhh" data-id="${esc(h.id)}">Open ${esc(h.name)} instead</button>`).join("")}</div>` : ""}
+    <div class="auth-foot"><button class="linkish" type="button" data-auth="signout">Sign out</button></div>`;
+}
+function showOutdated(hh, kept) {
+  outdatedHH = { id: hh.id, name: hh.name, kept: !!kept || hasDeviceBudgetDrafts(app.meId, hh.id) };
+  showAuth("outdated");
+  const t = $("#outdatedTitle"); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+}
+
 /** Clear the last view before loading the next one, and publish only if it is still current. */
 async function openHH(id) {
   const hh = app.households.find(h => h.id === id);
@@ -376,6 +399,14 @@ async function openHH(id) {
         reloadHouseholds(hh.id).catch(() => {});
       }
     },
+    // Someone saved this budget with a newer app while it was open here: stop, and ask to update.
+    onOutdated: () => queueMicrotask(() => {
+      if (!current()) return;
+      const kept = store.hasUnsaved();
+      stopStore();
+      clearHouseholdView();
+      showOutdated(hh, kept);
+    }),
   });
   app.store = store;
   let loaded;
@@ -384,6 +415,7 @@ async function openHH(id) {
   } catch (error) {
     if (!current()) return false;
     stopStore();
+    if (isNewerFormatError(error)) { showOutdated(hh); return true; } // handled: never "create another household"
     throw error;
   }
   if (!current()) return false;
@@ -421,7 +453,8 @@ async function openHH(id) {
     legacyWarnings.add(hh.id);
     toast("This device has pending edits from before the update. They were kept aside because their account can’t be verified.");
   }
-  if (hasDeviceBudgetDrafts(userId, hh.id)) {
+  if (loaded.held) toast("Some edits made on this device before an app update couldn’t be applied safely. They’re kept on this device and weren’t sent.");
+  else if (hasDeviceBudgetDrafts(userId, hh.id)) {
     if (!canWrite) toast("This budget has unsaved edits on this device. An editor role is required to sync them.");
     else if (!loaded.resumed && !loaded.upgraded) toast("This budget has pending edits in another tab. Reopen that tab to finish syncing them.");
   }
@@ -715,6 +748,8 @@ export function initAuth(sb) {
     if (a.dataset.forget) clearPending();
     if (m === "resend") { resendCode(a); return; }
     if (m === "signout") signOut();
+    else if (m === "update") { a.disabled = true; a.textContent = "Checking for an update…"; updateApp(); }
+    else if (m === "openhh") switchHousehold(a.dataset.id);
     else if (m === "recheck") enterApp();
     else if (m === "notme") { forgetMe(); showAuth("signin"); }
     else showAuth(m);

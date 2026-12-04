@@ -210,6 +210,8 @@ test("the keep-alive ping still works without signing in", { skip }, () => {
 test("running the 4B migration a second time is harmless", { skip }, () => {
   const n = rows().length;
   run("20261108000500_history.sql");
+  // (Phase 13C.2) the later format-guard migration replaces apply_budget_ops, so run it again too, as a fresh database would
+  readdirSync(new URL("../../supabase/migrations/", import.meta.url)).filter(f => f.endsWith(".sql") && f > "20261108000500_history.sql" && f >= "20261204001200").sort().forEach(run);
   assert.equal(rows().length, n);
   ops(ANA, [set(["note"], "Still saving")]);
   assert.equal(state().note, "Still saving");

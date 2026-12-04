@@ -13,6 +13,9 @@ import { drawMixChart, drawHistory, sparkline } from "../charts.js";
 import { addMonths } from "../../model/util.js";
 import { itemIcon } from "../icons.js";
 import { calm } from "../motion.js";
+import { isNewerFormat } from "../../model/schema.js";
+/** (Phase 13C.2) snapshots saved in a newer budget format are left out here, never misread. */
+const readableSnaps = list => list && list.filter(s => !isNewerFormat(s && s.data));
 
 const cache = store => `mb-snaps-v2-${store.userId}:${store.householdId}`;
 const MIX = [
@@ -99,7 +102,7 @@ function ranges(pts) {
 }
 
 export function view() {
-  const snaps = app.snapshots;
+  const snaps = readableSnaps(app.snapshots);
   if (!snaps) return `<div class="ind-card pg-empty" role="status"><p class="ind-sub">Loading snapshots…</p></div>`;
   const nowSum = summarize(app.state);
   if (!snaps.length) return `<div class="pg-page"><section class="ind-card pg-hero pg-start">
@@ -208,7 +211,7 @@ function readout(p) {
 }
 
 export function draw() {
-  const snaps = app.snapshots; if (!snaps || !snaps.length) return;
+  const snaps = readableSnaps(app.snapshots); if (!snaps || !snaps.length) return;
   const pts = trendPoints(snaps, app.state, app.today), shown = rangePoints(pts);
   const el = $("#pgNet");
   if (el) {

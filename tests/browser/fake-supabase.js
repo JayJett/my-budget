@@ -15,10 +15,10 @@
   const meMember = role => ({ user_id: ME, display_name: init.myName || "Jarden", email: "jarden@example.com", role, joined_at: "2026-01-01" });
 
   // Same rules as the database function apply_budget_ops.
-  function applyOps(hh, ops) {
+  function applyOps(hh, ops, dry = false) {
     let s = copy(hh.budget) || {};
     for (const o of ops) {
-      if (o.op === "replace") { fake.backups.push(copy(s)); hh.backups.push({ state: copy(s), reason: o.reason, taken_at: new Date().toISOString() }); s = copy(o.value) || {}; continue; }
+      if (o.op === "replace") { if (!dry) { fake.backups.push(copy(s)); hh.backups.push({ state: copy(s), reason: o.reason, taken_at: new Date().toISOString() }); } s = copy(o.value) || {}; continue; }
       if (o.op === "set") { let c = s; for (let i = 0; i < o.path.length - 1; i++) { if (!isObj(c[o.path[i]])) c[o.path[i]] = {}; c = c[o.path[i]]; } c[o.path[o.path.length - 1]] = copy(o.value === undefined ? null : o.value); }
       else if (o.op === "del") { let c = s; for (let i = 0; i < o.path.length - 1 && isObj(c); i++) c = c[o.path[i]]; if (isObj(c)) delete c[o.path[o.path.length - 1]]; }
       else throw new Error("Unknown change type");
@@ -85,7 +85,7 @@
   const fake = window.__fake = {
     households, rpcCalls: [], authCalls: [], backups: [], remUpdates: [], prefSaves: [], devices: copy(init.devices || []), fnCalls: [],
     pushKey: init.pushKey === undefined ? "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4" : init.pushKey, listeners: [], failNext: 0, checks: {}, noPersonLinks: !!init.noPersonLinks, liveCb: null, liveDown: false, live(st) { if (this.liveCb) this.liveCb(st); }, files: copy(init.files || {}), storageCalls: [], failUpload: 0, storageOn: init.storageOn !== false, noLook: !!init.noLook, deleted: false, createMode: init.createMode || null, invite: init.invite || null, failMembers: init.failMembers || 0, createDelay: init.createDelay || 0, resendWait: init.resendWait || 0,
-    requests: [], responseGates: new Map(),
+    requests: [], responseGates: new Map(), server: init.server || "guarded", refusedSaves: 0,
     authAs(id, generation) {
       emitAuth(id ? "SIGNED_IN" : "SIGNED_OUT", id ? signIn({ ...user, id }, generation) : null);
     },
@@ -279,11 +279,20 @@
         return { data: copy(row), error: null };
       }
       case "apply_budget_ops": {
+        // Phase 13C.2: "legacy" is the database before the format-guard migration (it doesn't know p_format);
+        // the default is the database with it (supabase/migrations/..._budget_format_guard.sql).
+        if (fake.server === "legacy" && a.p_format !== undefined) return { data: null, error: { code: "PGRST202", message: "Could not find the function public.apply_budget_ops(p_format, p_household, p_ops) in the schema cache" } };
         const gate = fake.saveGate; fake.saveGate = null;
         if (gate) await gate;
         if (fake.failNext > 0) { fake.failNext--; return err("Failed to fetch"); }
         if (!role(id)) return err("Not a member of this household");
         if (role(id) === "viewer") return err("You have view-only access to this budget");
+        if (fake.server !== "legacy") {
+          const fmt = b => { const v = b && b.version; if (v === undefined || v === null) return null; const x = typeof v === "string" && v.trim() ? Number(v) : v; return Number.isInteger(x) && x >= 0 ? x : Infinity; };
+          const appFormat = a.p_format ?? 4, stored = fmt(fake.hh(id).budget), next = fmt(applyOps(fake.hh(id), a.p_ops, true));
+          if (stored > appFormat) { fake.refusedSaves++; return { data: null, error: { message: "This budget was saved by a newer version of Moni Money. Update the app to keep editing.", hint: "mb_newer_format", code: "P0001" } }; }
+          if ((next ?? 0) < (stored ?? 0)) return { data: null, error: { message: "That save would turn the budget back into an older format, so it wasn't saved.", hint: "mb_older_format", code: "P0001" } };
+        }
         const hh = fake.hh(id), before = copy(hh.budget); hh.budget = applyOps(hh, a.p_ops); hh.seq++;
         const rep = a.p_ops.find(o => o.op === "replace");
         const change_id = record(hh, before, hh.budget, ME, rep ? "replace" : "edit", rep ? rep.reason || "Replaced" : "");

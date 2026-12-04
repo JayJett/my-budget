@@ -3,6 +3,7 @@ import { app, changed } from "./ctx.js";
 import { $, offerFile, confirmDel, toast } from "./dom.js";
 import { compute, goalStatus } from "../model/calc.js";
 import { migrate } from "../model/migrate.js";
+import { isNewerFormatError } from "../model/schema.js";
 import { WORDS } from "../model/periods.js";
 import { MONTHS, possessive } from "../model/format.js";
 import { n, blank, ymd } from "../model/util.js";
@@ -53,7 +54,11 @@ export function initImport() {
       delete json.ui; delete json.tab; delete json.savedAt;
       next = migrate(json);
       if (!next) throw new Error("empty");
-    } catch (err) { toast("That file doesn’t contain budget data. Pick a saved budget .json or .html file."); return; }
+    } catch (err) {
+      // (Phase 13C.2) a backup from a newer app is never converted back to this format
+      toast(isNewerFormatError(err) ? "This file was saved by a newer version of Moni Money. Update the app, then import it again." : "That file doesn’t contain budget data. Pick a saved budget .json or .html file.");
+      return;
+    }
     if (!store.isActive()) return;
     if (app.hasData && !(await confirmDel("Replace the current budget?", "Every number here will be swapped for the ones in this file, for everyone in the household. A backup of the current budget is kept.", "Replace"))) return;
     if (!store.isActive()) return;
