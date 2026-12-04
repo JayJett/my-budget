@@ -234,3 +234,15 @@ test("signing out: no household names or amounts on the way to the sign-in scree
   assert.equal(await page.isHidden("#app .home") || !(await page.isVisible("#app .home")), true);
   assert.deepEqual(errors, []); await ctx.close();
 });
+
+test("the smallest phone (320×568): the welcome fits without scrolling with any font, not just Inter", { skip }, async () => {
+  // GitHub's test machine has no Inter, so phones' own fonts and wider fallbacks are checked here on purpose
+  for (const fam of ["", "DejaVu Sans", "Liberation Sans"]) {
+    const { page, errors, ctx } = await out({ w: 320, h: 568, waitFor: '.au[data-au="welcome"]', welcome: true });
+    if (fam) await page.addStyleTag({ content: `#auth *{ font-family:"${fam}" !important; }` });
+    const r = await page.evaluate(() => ({ btn: document.querySelector('.au-acts [data-auth="signin"]').getBoundingClientRect().bottom, scroll: document.querySelector("#auth").scrollHeight - innerHeight }));
+    assert.ok(r.btn <= 568 && r.scroll <= 0, `${fam || "Inter"}: ${JSON.stringify(r)}`);
+    if (!fam) await shot(page, "welcome-320x568");
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});

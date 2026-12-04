@@ -944,7 +944,7 @@ div.su-row-main{ cursor:default; }
 .au[data-au="welcome"] .au-top{ min-height:12px; }
 .au-wl h1{ font-size:34px; line-height:1.08; margin:20px 0 12px; }
 .au-wl .au-lead{ margin-bottom:22px; }
-.au-demo{ margin:0; padding:16px 18px 10px; background:var(--ind-surface); border:1px solid var(--ind-line); border-radius:22px; }
+.au-demo{ margin:0; padding:16px 18px 8px; background:var(--ind-surface); border:1px solid var(--ind-line); border-radius:22px; }
 .au-demo-h{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
 .au-demo-h span{ font-size:13px; font-weight:600; color:var(--ind-muted); }
 .au-demo-h b{ font-size:22px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
@@ -959,12 +959,20 @@ div.su-row-main{ cursor:default; }
 .au-demo-rows b{ font-size:15px; font-weight:600; }
 .au-demo-rows small{ font-size:13px; color:var(--ind-muted); }
 .au-demo-rows em{ font-style:normal; font-weight:650; font-variant-numeric:tabular-nums; }
-.au-demo figcaption{ font-size:12px; color:var(--ind-muted); text-align:right; margin:2px 0 0; }
 .au-acts{ display:flex; flex-direction:column; gap:4px; }
 @media (max-height:700px), (max-width:359px){
   .au-wl h1{ font-size:28px; margin-top:8px; } .au-wl .au-lead{ font-size:15px; margin-bottom:16px; }
-  .au-demo{ padding:12px 14px 6px; } .au-demo-rows li{ padding:6px 0; } .au-demo-rows small{ display:none; }
+  .au-demo{ padding:12px 14px 4px; } .au-demo-rows li{ padding:6px 0; } .au-demo-rows small{ display:none; }
   .au h1{ font-size:27px; }
+}
+/* the smallest phones (iPhone SE 1st generation, 320×568): everything still fits without scrolling, whatever the font */
+@media (max-height:600px){
+  .au[data-au="welcome"] .au-top{ min-height:4px; }
+  .au-wl h1{ font-size:25px; margin:6px 0 8px; } .au-wl .au-lead{ font-size:14px; line-height:1.4; margin-bottom:12px; }
+  .au-demo{ padding:10px 14px 2px; border-radius:18px; } .au-demo-h b{ font-size:19px; } .au-demo-bar{ margin:8px 0 4px; }
+  .au-demo-rows li{ padding:4px 0; } .au-demo-rows b{ font-size:14px; }
+  .au[data-au="welcome"] .au-foot{ padding-top:12px; } .au-acts{ gap:0; } .au-acts .au-btn{ min-height:50px; }
+  .au{ padding-bottom:calc(8px + env(safe-area-inset-bottom,0px)); }
 }
 /* tablet and desktop: the same column, centred, with room around it */
 @media (min-width:700px) and (min-height:640px){

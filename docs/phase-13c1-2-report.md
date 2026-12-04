@@ -15,7 +15,7 @@ A check of the diff shows no line that calls Supabase auth was changed. There ar
 - The logo and wordmark, the three-slide carousel, the 3D ring, coins and stars, and the dots are gone. It is one screen:
   - **Headline:** "Know what every dollar is for, before payday."
   - **One sentence:** "Moni Money turns your pay into a simple plan: bills covered, savings set aside, and spending money you can actually spend. On your own or with a partner." This is the only place the name appears.
-  - **A small example of a planned payday:** $2,400 split into Bills, Savings and Spending money, with a three-part bar. It shows what the app does rather than decorating the page. It is marked "Example plan", and screen readers hear it as one sentence.
+  - **A small example of a planned payday:** $2,400 split into Bills, Savings and Spending money, with a three-part bar. It shows what the app does rather than decorating the page. It is headed "Example payday plan", and screen readers hear it as one sentence.
   - **Get started** (primary) and **Sign in** (quiet text button).
 - **Why one screen instead of slides:** the old slides repeated the same message three times with decorative art. Everything a new person needs (what it does, an example, how to start) fits on one phone screen, even at 320×568, so nobody has to swipe.
 
@@ -75,7 +75,7 @@ A check of the diff shows no line that calls Supabase auth was changed. There ar
 
 ## 3. Tests
 
-**New: `tests/browser/phase13c12.test.js` (13 tests)**
+**New: `tests/browser/phase13c12.test.js` (14 tests)**
 1. **Welcome → Get started → create account → check your email → the email link → setup step 1 → step 2.** It also checks the name appears once and there is no logo, carousel or 3D art.
 2. **Welcome → Sign in:** a wrong password shows "That email and password don't match" as an alert, keeps the email, and the right password opens the budget.
 3. **An invalid or empty email:** the form's own check stops it and nothing is sent.
@@ -95,6 +95,7 @@ A check of the diff shows no line that calls Supabase auth was changed. There ar
     - on phones, both welcome actions are on screen without scrolling.
 12. **Motion:** the entrance and the bar run with motion on, and not with Reduce Motion (device setting, and the app's own).
 13. **Signing out:** no household names or amounts appear at any moment on the way to sign-in.
+14. **Smallest phone (320×568) with any font:** the welcome fits without scrolling with Inter and with two fallback fonts (DejaVu Sans, Liberation Sans).
 
 **Existing tests updated** to the new screens. Each still checks the same behaviour:
 - `auth-7a` and `phase2`: the heading is now h1, and "Welcome to Moni Money" is now "Welcome back".
@@ -106,7 +107,8 @@ The fake Supabase gained a wrong-password reply, an offline reply for sign-in an
 
 **Results**
 - Unit (`npm test`): 367 passing in Pacific/Auckland and UTC.
-- Browser (`npm run test:browser`, full suite, Chromium): **385 passing, 0 failing**.
+- Browser (`npm run test:browser`, full suite, Chromium): **385 passing, 0 failing** locally before the font fix below; the three affected files (34 tests) were rerun after it and pass.
+- **Found by GitHub's check:** GitHub's test machine has no Inter font, so it used a wider fallback font. On a 320×568 screen that pushed Sign in 13px below the bottom of the screen. Fixed with a tighter layout for short screens (under 600px tall) and by dropping the small caption under the example; test 14 now checks this with fallback fonts.
 - There are no database changes, so the SQL suite isn't affected.
 
 ## 4. Limitations and still to check on a real iPhone
@@ -118,6 +120,6 @@ The fake Supabase gained a wrong-password reply, an offline reply for sign-in an
   - the email link opening the app;
   - safe-area spacing on a notched phone.
 - **Google** was tested with the fake service only (the button, the provider and the return address), not a real Google account.
-- The welcome example uses fixed example figures ($2,400 and so on), labelled "Example plan". It is not anyone's data.
+- The welcome example uses fixed example figures ($2,400 and so on), headed "Example payday plan". It is not anyone's data.
 - **Browser Back** covers the signed-out screens only. Once signed in, Back behaves as before.
 - **Not started**, as asked: the Assets and Liabilities expansion. Nothing merged or deployed.

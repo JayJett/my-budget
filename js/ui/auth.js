@@ -46,10 +46,9 @@ const welcomeHTML = () => `<div class="au-wl">
   <h1 id="obTitle" tabindex="-1">Know what every dollar is for, before payday.</h1>
   <p class="au-lead">Moni Money turns your pay into a simple plan: bills covered, savings set aside, and spending money you can actually spend. On your own or with a partner.</p>
   <figure class="au-demo" aria-label="An example payday plan: $2,400 of pay split into bills $1,120, savings $480 and spending money $800.">
-    <div class="au-demo-h" aria-hidden="true"><span>Payday plan</span><b>$2,400</b></div>
+    <div class="au-demo-h" aria-hidden="true"><span>Example payday plan</span><b>$2,400</b></div>
     <div class="au-demo-bar" aria-hidden="true">${DEMO.map(([, , , f], i) => `<i class="c${i}" style="--f:${f}"></i>`).join("")}</div>
     <ul class="au-demo-rows" aria-hidden="true">${DEMO.map(([h, t, v], i) => `<li><i class="c${i}"></i><span><b>${h}</b><small>${t}</small></span><em>${v}</em></li>`).join("")}</ul>
-    <figcaption>Example plan</figcaption>
   </figure>
 </div>`;
 let lastAuMode = null;
