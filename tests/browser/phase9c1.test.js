@@ -81,34 +81,8 @@ test("again later: what you have is marked; adding another is on purpose; closin
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("setup step 4: optional; skipping adds nothing; choosing adds only what's picked, outside Undo", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05"); await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]');
-  await page.waitForSelector('[data-obact="acc-exp"]');
-  assert.equal(await page.locator('.ob [data-obact="acc-add"].primary').count(), 1, "adding an account is still the main button");
-  await shot(page, "step4");
-  await page.click('[data-obact="acc-exp"]'); await page.waitForSelector("#sheet .xp");
-  await pick(page, "rent"); await pick(page, "power");
-  await page.click('#sheet [data-xp="next"]'); await page.fill('#sheet [data-xp-amount="rent"]', "450");
-  await page.click('#sheet [data-xp="save"]'); await page.waitForSelector(".ob-exp-done");
-  assert.match(await page.textContent(".ob-exp-done"), /2 regular expenses added/);
-  assert.match(await page.textContent('[data-obact="acc-skip"]'), /Done for now/);
-  await page.click('[data-obact="acc-skip"]'); await page.waitForSelector(".ob-done");
-  await page.click('[data-obact="finish"]'); await page.waitForSelector("#app .home");
-  const L = Object.values((await budgetOf(page)).spend);
-  assert.deepEqual(L.map(e => [e.name, e.amount]).sort(), [["Electricity", null], ["Rent", 450]]);
-  assert.equal(await page.isVisible("#undoBtn"), false, "setting up isn't something Undo takes away");
-  assert.deepEqual(errors, []); await ctx.close();
-});
-
-test("setup step 4: skipping everything adds no expenses", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05"); await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]');
-  await page.click('[data-obact="acc-skip"]'); await page.waitForSelector(".ob-done");
-  await page.click('[data-obact="finish"]'); await page.waitForSelector("#app .home");
-  assert.equal(Object.keys((await budgetOf(page)).spend || {}).length, 0);
-  assert.deepEqual(errors, []); await ctx.close();
-});
+/* Setup's bills moved to Phase 13C.1's step 3: a suggestion opens its amount box, nothing counts until it
+   has an amount, and "no bills" adds none (phase13c1.test.js, tests 1, 6 and 8). */
 
 test("doughnuts: honest parts with a text equivalent; Home is calmer; payday card has room", { skip }, async () => {
   const { page, errors, ctx } = await open(toStored(migrate(RICH_V3)), { ...phone(), storage: ALL_DONE, hash: "", waitFor: "#app .home" });

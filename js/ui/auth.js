@@ -4,7 +4,8 @@ import { $, esc, toast, closePop, openPop } from "./dom.js";
 import { render } from "./render.js";
 import { createStore, sessionIdentity, isNetworkError, clearDeviceCopies, hasLegacyBudgetDraft, hasDeviceBudgetDrafts } from "../sync/store.js";
 import { blankBudget } from "../model/schema.js";
-import { startSetup, endSetup, obHeader, modeChoices, rememberMode, pendingAccounts, resumeAccounts, hasLegacyAccountDraft } from "./onboarding.js";
+import { startSetup, startWaiting, endSetup, hasLegacyAccountDraft, suFrame, suFoot, suOpt, suField, ICONS } from "./onboarding.js";
+import { keepNames, purgeDrafts } from "../sync/setup-draft.js";
 import { HERO } from "./hero-art.js";
 import { loadSnapshots, ensureMonthly } from "./views/progress.js";
 import { rememberChange, resetUndo, updateUndo, historyNoticeRemote } from "./history.js";
@@ -214,24 +215,29 @@ export function showAuth(mode, msg, kind) {
     <form id="fNewpass"><label class="field"><span>New password</span><input type="password" name="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters.</small></label>
     <button class="btn primary block" type="submit">Save password</button></form>`;
   else if (mode === "household") {
-    // Setup step 1 (Phase 7B): who's budgeting, and the household's name. Creating it is the same
-    // reliable createHousehold() as Phase 7A. Nothing is chosen for you: pick the one that fits.
+    // Setup step 1 (Phase 13C.1): who it's for, first names and the household's name. Creating it is the
+    // same reliable createHousehold() as Phase 7A (it can't make two). The names wait in this tab only
+    // (sync/setup-draft.js) until the household exists and step 2 opens. Nothing is chosen for you.
     const email = app.session ? app.session.user.email : "";
     const md = (app.session && app.session.user.user_metadata) || {};
     const nm = md.name || (md.full_name || "").trim().split(/\s+/)[0] || ""; // Google/Apple may give a full name, or none at all
-    // Choosing never makes the screen taller: the name box and the invitation note share one slot,
-    // and "Continue" and "Check for my invitation" share the button's place.
-    body = `<div class="ob-art" aria-hidden="true">${HERO.together()}</div><h2 id="obTitle" tabindex="-1">Let’s make this yours</h2><p class="lead">${nm ? `Hi ${esc(nm)}! ` : ""}Are you budgeting on your own or with someone?</p>${m}
-    <form id="fHousehold" data-suggest="${esc(nm ? nm + "’s budget" : "My budget")}">${modeChoices(null, true)}
-      <div class="ob-slot"><div class="ob-name"><label class="field"><span>Household name <em>(you can change it later)</em></span><input type="text" name="name" value="${esc(nm ? nm + "’s budget" : "My budget")}" autocomplete="off" required></label></div>
-      <div class="ob-join" hidden><p class="ob-note">Ask the household owner to invite <b>${esc(email)}</b> from Household settings.</p></div></div>
-      <button class="btn primary block" type="submit" disabled>Continue</button>
-      <button class="btn primary block ob-join-act" type="button" data-auth="recheck" hidden>Check for my invitation</button></form>`;
+    const inp = (name, id, val, ac) => `<input class="su-in" id="${id}" type="text" name="${name}" value="${esc(val)}" maxlength="${name === "name" ? 60 : 40}" autocomplete="${ac}">`;
+    body = `<h1 id="obTitle" tabindex="-1">Who is this budget for?</h1><p class="lead">${nm ? `Hi ${esc(nm)}! ` : ""}You can invite people later.</p>${m}
+      <fieldset class="su-opts"><legend class="sr-only">Who is this budget for?</legend>
+        ${suOpt("obmode", "solo", "Just me", "My own money and bills", ICONS.solo, false)}
+        ${suOpt("obmode", "with", "Me and someone else", "A partner, flatmate or family, with shared bills", ICONS.with, false)}
+        ${suOpt("obmode", "join", "I’ve been invited", "Join a household that’s already set up", ICONS.join, false)}</fieldset>
+      <div class="ob-name" hidden><p class="su-label">Who’s in it?</p>
+        ${suField("Your first name", inp("me", "hhMe", nm, "given-name"), "", "hhMe")}
+        <div class="ob-them" hidden>${suField("Their first name", inp("them", "hhThem", "", "off"), "", "hhThem")}</div>
+        ${suField("Household name <small>(you can change it later)</small>", inp("name", "hhName", nm ? nm + "’s budget" : "My budget", "off"), "", "hhName")}</div>
+      <div class="ob-join" hidden><p class="su-note"><span>Ask the household owner to invite <b>${esc(email)}</b> from Household settings. Then check here.</span></p></div>`;
   }
   else if (mode === "loading") body = `<p class="lead" style="margin:0">Loading…</p>`;
   if (mode === "welcome") body = welcomeHTML();
   const back = ["signin", "signup", "codein", "forgot"].includes(mode) && !remembered() ? backToWelcome : "";
-  el.innerHTML = mode === "household" ? `<div class="auth-card ob-auth">${obHeader(1, 0, `<button class="linkish ob-later" type="button" data-auth="signout">Sign out</button>`)}<div class="ob-in">${body}</div></div>`
+  el.innerHTML = mode === "household" ? `<form id="fHousehold" class="ob-auth" novalidate data-suggest="${esc(((app.session && app.session.user.user_metadata) || {}).name ? app.session.user.user_metadata.name + "’s budget" : "My budget")}">${suFrame({ stage: 1, done: 0, back: false, body,
+      foot: `<div class="su-foot"><p class="su-sub" id="suWhy" aria-live="polite" hidden></p><button class="su-btn" type="submit" disabled>Continue</button><button class="su-btn ob-join-act" type="button" data-auth="recheck" hidden>Check for my invitation</button><button class="su-link" type="button" data-auth="signout">Sign out</button></div>` })}</form>`
     : mode === "welcome" ? `<div class="auth-card im-welcome"><div class="ob-top-row"><span class="ob-brand"><span class="logo sm" aria-hidden="true">$</span>Moni Money</span></div>${body}</div>`
     : `<div class="auth-card im-form">${back}${brand}${body}</div>`;
   if (mode === "welcome") initWelcome(el);
@@ -389,13 +395,13 @@ async function openHH(id) {
   app.loaded = true;
   app.offline = loaded.offline;
   saveOfflineProfile();
+  purgeDrafts({ keepUser: userId }); // (Phase 13C.1) never anyone else's unfinished setup on this device
   if (loaded.state) {
-    app.state = loaded.state; app.hasData = true;
-    const pend = canWrite ? pendingAccounts() : null; if (pend) resumeAccounts(pend);
+    app.state = loaded.state; app.hasData = true; // a budget that exists is never sent through setup
   } else {
     const me = app.members.find(m => m.user_id === userId);
     app.state = blankBudget({ name: me?.display_name || "" });
-    if (canWrite) startSetup();
+    if (canWrite) startSetup(); else startWaiting();
   }
   render();
   if (loaded.offline) {
@@ -566,6 +572,12 @@ async function openIfAny(preferId, tries = 3) {
   }
   return false;
 }
+/** The household's suggested name: "Sam’s budget", or "Sam & Alex" for two. */
+function suggestName(f, mode) {
+  const me = (f.querySelector('[name="me"]').value || "").trim(), them = (f.querySelector('[name="them"]').value || "").trim();
+  if (mode === "with") return me && them ? `${me} & ${them}` : "Our budget";
+  return me ? `${me}’s budget` : f.dataset.suggest;
+}
 async function createHousehold(form, name) {
   if (creating) return;
   creating = true;
@@ -671,7 +683,21 @@ export function initAuth(sb) {
     });
     if (f.id === "fForgot") await busy(f, async () => { const { error } = await sb.auth.resetPasswordForEmail(v.email.trim(), { redirectTo: here() }); if (error) return authMsg(friendly(error)); showAuth("check", `If there’s an account for ${v.email.trim()}, a reset link is on its way.`); });
     if (f.id === "fNewpass") await busy(f, async () => { const { error } = await sb.auth.updateUser({ password: v.password }); if (error) return authMsg(friendly(error)); recovering = false; toast("Password updated"); enterApp(); });
-    if (f.id === "fHousehold") { if (!v.obmode || v.obmode === "join") return; rememberMode(v.obmode); await createHousehold(f, v.name); }
+    if (f.id === "fHousehold") {
+      if (!v.obmode || v.obmode === "join") return;
+      // your first name (and theirs) before anything is created
+      const need = [["me", !(v.me || "").trim(), "Add your first name"], ["them", v.obmode === "with" && !(v.them || "").trim(), "Add their first name"], ["name", !(v.name || "").trim(), "Give your household a name"]];
+      let firstBad = null;
+      for (const [k, bad, msg] of need) {
+        const inp = f.querySelector(`[name="${k}"]`), box = inp && inp.closest(".su-field"); if (!box) continue;
+        box.classList.toggle("bad", bad); box.querySelector(".su-err")?.remove();
+        if (bad) { inp.setAttribute("aria-invalid", "true"); inp.setAttribute("aria-describedby", inp.id + "e"); box.insertAdjacentHTML("beforeend", `<p class="su-err" id="${inp.id}e"><span>${msg}</span></p>`); firstBad = firstBad || inp; }
+        else { inp.removeAttribute("aria-invalid"); inp.removeAttribute("aria-describedby"); }
+      }
+      if (firstBad) { firstBad.focus(); return; }
+      keepNames(app.meId, { mode: v.obmode, me: v.me.trim(), others: v.obmode === "with" ? [v.them.trim()] : [] });
+      await createHousehold(f, v.name.trim());
+    }
     if (f.id === "fVerify") await verifyCode(f, (v.code || "").replace(/\D/g, ""));
     if (f.id === "fCodeIn") await busy(f, async () => {
       const email = v.email.trim();
@@ -697,11 +723,19 @@ export function initAuth(sb) {
     const r = e.target; if (r.name !== "obmode" || !r.closest("#fHousehold")) return;
     const f = r.closest("#fHousehold"), join = r.value === "join", nameIn = f.querySelector('[name="name"]');
     f.querySelector(".ob-name").hidden = join; f.querySelector(".ob-join").hidden = !join;
+    f.querySelector(".ob-them").hidden = r.value !== "with";
     f.querySelector('button[type="submit"]').hidden = join; f.querySelector('button[type="submit"]').disabled = join;
     f.querySelector(".ob-join-act").hidden = !join;
-    if (!join && !nameIn.dataset.edited) nameIn.value = r.value === "with" ? "Our budget" : f.dataset.suggest;
+    if (!join && !nameIn.dataset.edited) nameIn.value = suggestName(f, r.value);
   });
-  document.addEventListener("input", e => { if (e.target.name === "name" && e.target.closest("#fHousehold")) e.target.dataset.edited = "1"; });
+  document.addEventListener("input", e => {
+    const f = e.target.closest && e.target.closest("#fHousehold"); if (!f) return;
+    if (e.target.name === "name") { e.target.dataset.edited = "1"; return; }
+    if (e.target.name === "me" || e.target.name === "them") { // "Sam & Alex", until you type your own
+      const nameIn = f.querySelector('[name="name"]'), mode = (f.querySelector('input[name="obmode"]:checked') || {}).value;
+      if (!nameIn.dataset.edited && mode) nameIn.value = suggestName(f, mode);
+    }
+  });
   // Google / Apple: leaves for the provider and comes back here signed in (or with an error, handled on return)
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-oauth]"); if (!b || b.disabled) return;

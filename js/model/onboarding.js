@@ -90,18 +90,21 @@ const total = buckets => buckets.reduce((s, b) => s + n(b.pct), 0);
 export const splitTotal = total;
 
 /** Build a full version 4 budget from the answers and the (possibly tweaked) split. */
-export function buildBudget(answers, split, today = new Date()) {
+export function buildBudget(answers, split, today = new Date(), { stableIds = false } = {}) {
   const purpose = answers.purpose || "household";
   const mode = split.mode || planMode(answers), solo = mode === "solo";
   const raw = (answers.people || []).filter(p => !blank(p.name) || n(p.pay) > 0).slice(0, solo ? 1 : MAX_PEOPLE);
   const list = raw.length ? raw : [{ name: "" }];
   const colours = [];
   const people = list.map((p, i) => {
-    const person = makePerson({ name: (p.name || "").trim(), pay: blank(p.pay) ? null : n(p.pay), freq: p.freq || "fortnightly", payday: p.payday || "", pos: i + 1 }, colours);
+    const person = makePerson({ ...(stableIds && p.id ? { id: p.id } : {}), name: (p.name || "").trim(), pay: blank(p.pay) ? null : n(p.pay), freq: p.freq || "fortnightly", payday: p.payday || "", pos: i + 1 }, colours);
     colours.push(person.colour);
     return person;
   });
   const fixedIds = { essentials: "js", emergency: "ef", goals: "jg", invest: "ji" };
+  // Phase 13C.1: setup builds the same budget again on every retry, so per-person allocations get ids
+  // made from the bucket and the person (never random): a retried save writes exactly the same rows.
+  const idFor = (key, pid) => stableIds ? `${key}-${pid}` : uid();
   const accounts = [];
   const put = (a) => accounts.push({ split: {}, owner: null, role: null, ...a, pos: accounts.length + 1 });
   const pctOf = b => Math.round(n(b.pct) * 100) / 10000; // 50 → 0.5, keeping 2 decimal places of a %
@@ -109,16 +112,16 @@ export function buildBudget(answers, split, today = new Date()) {
     if (b.perPerson) {
       people.forEach(p => {
         const name = b.role === "personalGoals" ? personalGoalsName(p.name) : solo ? b.name : `${p.name || "Personal"} — ${b.name}`;
-        put({ id: uid(), name, type: "Personal", owner: p.id, role: b.role, split: n(b.pct) ? { [p.id]: pctOf(b) } : {} });
+        put({ id: idFor(b.key, p.id), name, type: "Personal", owner: p.id, role: b.role, split: n(b.pct) ? { [p.id]: pctOf(b) } : {} });
       });
     } else {
       const sp = {}; if (n(b.pct)) people.forEach(p => { sp[p.id] = pctOf(b); });
       // solo: the whole plan is this one person's money, so each allocation is theirs
-      put({ id: fixedIds[b.key] || uid(), name: b.name, type: b.type, owner: solo && b.type === "Personal" ? people[0].id : null, role: b.role, split: sp });
+      put({ id: fixedIds[b.key] || idFor(b.key, "all"), name: b.name, type: b.type, owner: solo && b.type === "Personal" ? people[0].id : null, role: b.role, split: sp });
     }
   }
   // Shared plans: every person has a personal-goals account. (Solo plans have one Goals allocation instead.)
-  if (!solo) people.forEach(p => { if (!accounts.some(a => a.role === "personalGoals" && a.owner === p.id)) put({ id: uid(), name: personalGoalsName(p.name), type: "Personal", owner: p.id, role: "personalGoals" }); });
+  if (!solo) people.forEach(p => { if (!accounts.some(a => a.role === "personalGoals" && a.owner === p.id)) put({ id: idFor("personalGoals", p.id), name: personalGoalsName(p.name), type: "Personal", owner: p.id, role: "personalGoals" }); });
 
   // What you already have → Net worth
   const have = answers.have || {}, nw = [];

@@ -10,6 +10,7 @@
 import { planStatus } from "./home.js";
 import { coverage } from "./intelligence.js";
 import { paydayPlan, earners } from "./payday.js";
+import { saidNone } from "./schema.js";
 
 /**
  * The household's readiness (pid null), or one person's (pid set; uses that person's own payday plan).
@@ -40,5 +41,5 @@ export function readiness(S, C, today, pid = null) {
     if (P.status !== "over") P.lines.filter(l => !l.dest).forEach(l => missing.add(l.id));
   }
   if (missing.size) items.push({ id: "dest", count: missing.size, ids: [...missing] });
-  return { ready: !items.length, items, optional: cv.state === "none" ? [{ id: "expenses" }] : [] };
+  return { ready: !items.length, items, optional: cv.state === "none" && !saidNone(S, "bills") ? [{ id: "expenses" }] : [] };
 }

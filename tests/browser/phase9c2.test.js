@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
 import { toStored, blankBudget } from "../../js/model/schema.js";
-import { setup, skip, SHOTS, open, fake } from "./helpers.js";
+import { setup, skip, SHOTS, open, fake, completeSetup } from "./helpers.js";
 
 setup();
 const ALL_DONE = { "mb-tours-u-me": JSON.stringify({ tabs: Object.fromEntries(["budget", "networth", "spending", "goals", "invest", "progress"].map(t => [t, "done"])) }) };
@@ -46,51 +46,55 @@ test("tour: the last Budget stop (your initial) is lit and its card fully on scr
   }
 });
 
-test("setup: pay needs its own last payday; pay left blank needs none; the end offers the tour first", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  assert.match(await page.textContent(".ob-payday"), /When were you last paid\?/);
-  await page.fill('[data-ob="people.0.pay"]', "2000");
-  await page.click('[data-obact="next"]');
-  await page.waitForSelector(".ob-err");
-  assert.match(await page.textContent(".ob-err"), /Add the date you were last paid/);
-  assert.match(await page.textContent(".ob-stage"), /Step 2 of 4/, "not past step 2 without it");
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.ob), "people.0.payday", "the date box gets focus");
+/** Phase 13C.1 setup, as far as step 2, for a household that exists but has no budget yet. */
+async function toIncome(page, mode = "solo") {
+  await page.check(`input[name="sumode"][value="${mode}"]`);
+  await page.fill('[data-su="name.0"]', "Jarden"); if (mode === "with") await page.fill('[data-su="name.1"]', "Madi");
+  await page.click('.su-foot [data-sa="next"]'); await page.waitForSelector('.su[data-stage="2"]');
+}
+const clock = new Date(2026, 11, 4, 12);
+
+test("setup: pay needs its own last payday (today or earlier); the end offers the Payday Playbook first", { skip }, async () => {
+  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".su", clock });
+  await toIncome(page);
+  assert.match(await page.textContent(".su-body"), /Last payday/);
+  await page.fill('[data-su="pay.0"]', "2000"); await page.check('input[name="sufreq0"][value="fortnightly"]');
+  await page.click('.su-foot [data-sa="next"]');
+  assert.match(await page.textContent(".su-body"), /Add the date you were last paid/);
+  assert.equal(await page.getAttribute(".su", "data-stage"), "2", "not past step 2 without it");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.su), "payday.0", "the date box gets focus");
   await shot(page, "payday-needed");
-  await page.fill('[data-ob="people.0.payday"]', "2026-11-05");
-  assert.equal(await page.locator(".ob-err").count(), 0, "the message goes once a date is in");
-  assert.equal(await page.evaluate(() => { const i = document.querySelector('[data-ob="people.0.payday"]'), r = i.getBoundingClientRect(); return r.right <= innerWidth && r.left >= 0; }), true, "the date box fits");
-  await page.click('[data-obact="next"]'); await page.waitForSelector('[data-obact="next"]');
-  assert.match(await page.textContent(".ob-stage"), /Step 3 of 4/);
-  await page.click('[data-obact="next"]'); await page.click('[data-obact="acc-skip"]'); await page.waitForSelector(".ob-done");
-  assert.equal(await page.textContent(".ob-done-acts .btn.primary"), "Show me around");
-  assert.equal(await page.locator('.ob-done-acts .linkish[data-obact="finish"]').count(), 1, "Open Moni Money is the quieter link");
+  await page.fill('[data-su="payday.0"]', "2026-12-20"); await page.click('.su-foot [data-sa="next"]');
+  assert.match(await page.textContent(".su-body"), /today or earlier/, "a payday in the future isn't a last payday");
+  await page.fill('[data-su="payday.0"]', "2026-11-05"); await page.locator('[data-su="payday.0"]').blur();
+  assert.doesNotMatch(await page.textContent(".su-body"), /Add the date|today or earlier/, "the message goes once a good date is in");
+  assert.equal(await page.evaluate(() => { const i = document.querySelector('[data-su="payday.0"]'), r = i.getBoundingClientRect(); return r.right <= innerWidth && r.left >= 0; }), true, "the date box fits");
+  await completeSetup(page, { to: "done" });
+  assert.equal((await page.textContent('.su-foot [data-sa="playbook"]')).trim(), "Open my Payday Playbook");
   await shot(page, "done");
-  await page.click('[data-obact="finish"]'); await page.waitForSelector("#app .home");
+  await page.click('.su-foot [data-sa="home"]'); await page.waitForSelector("#app .home");
   assert.equal(await page.isVisible(".tour:not([hidden])"), false, "opening the app doesn't start a tour");
   assert.equal(Object.values((await fake(page, () => window.__fake.budget)).people)[0].payday, "2026-11-05");
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("setup: two earners each need their own date; no pay, no date", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await page.click('[data-obact="back"]'); await page.check('input[name="obmode"][value="with"]'); await page.click('[data-obact="next"]');
-  await page.waitForSelector('[data-obact="addperson"]');
-  {
-    await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05");
-    await page.click('[data-obact="addperson"]');
-    await page.fill('[data-ob="people.1.name"]', "Madi"); await page.fill('[data-ob="people.1.pay"]', "1200");
-    await page.click('[data-obact="next"]'); await page.waitForSelector(".ob-err");
-    assert.equal(await page.locator(".ob-err").count(), 1, "only Madi's date is missing");
-    assert.equal(await page.inputValue('[data-ob="people.1.payday"]'), "", "Jarden's date isn't copied over");
-    await page.fill('[data-ob="people.1.payday"]', "2026-11-06");
-    await page.click('[data-obact="next"]'); await page.waitForSelector('[data-obk="tot"]');
-  }
+test("setup: two earners each need their own date (never copied over); a partner adding pay later needs none", { skip }, async () => {
+  const { page, errors, ctx } = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".su", clock });
+  await toIncome(page, "with");
+  await page.fill('[data-su="pay.0"]', "2000"); await page.check('input[name="sufreq0"][value="fortnightly"]'); await page.fill('[data-su="payday.0"]', "2026-11-05");
+  await page.fill('[data-su="pay.1"]', "1200"); await page.check('input[name="sufreq1"][value="fortnightly"]');
+  await page.click('.su-foot [data-sa="next"]');
+  assert.equal(await page.locator('.su-body [aria-invalid="true"]').count(), 1, "only Madi's date is missing");
+  assert.match(await page.textContent(".su-body"), /Add the date Madi was last paid/);
+  assert.equal(await page.inputValue('[data-su="payday.1"]'), "", "Jarden's date isn't copied over");
+  await page.fill('[data-su="payday.1"]', "2026-11-06");
+  await page.click('.su-foot [data-sa="next"]'); await page.waitForSelector('.su[data-stage="3"]');
+  // Madi will add their pay later: no date asked for
+  await page.click('.su-back'); await page.waitForSelector('.su[data-stage="2"]');
+  await page.fill('[data-su="pay.1"]', ""); await page.fill('[data-su="payday.1"]', "");
+  await page.check('input[data-su="later.1"]');
+  await page.click('.su-foot [data-sa="next"]'); await page.waitForSelector('.su[data-stage="3"]');
   assert.deepEqual(errors, []); await ctx.close();
-  // nobody's pay entered yet: no date asked for
-  const o = await open({}, { ...phone(), storage: ALL_DONE, hash: "", waitFor: ".ob" });
-  await o.page.click('[data-obact="next"]'); await o.page.waitForSelector('[data-obk="tot"]');
-  assert.equal(await o.page.locator(".ob-err").count(), 0);
-  await o.ctx.close();
 });
 
 test("Expenses empty state: suggestions and the header Add expense remain easy to reach", { skip }, async () => {

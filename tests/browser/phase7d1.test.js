@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
 import { toStored } from "../../js/model/schema.js";
-import { setup, skip, SHOTS, open, fake, goTab, settle, skipAccounts, afterSetup } from "./helpers.js";
+import { setup, skip, SHOTS, open, fake, goTab, settle, completeSetup } from "./helpers.js";
 
 setup();
 const RICH = toStored(migrate(RICH_V3));
@@ -17,21 +17,14 @@ const undoShown = page => page.isVisible("#undoBtn");
 const saved = page => fake(page, () => window.__fake.budget);
 const tap = (page, sel) => page.evaluate(s => document.querySelector(s).click(), sel); // a finger tap: no auto-scroll
 
-/** Go through setup: income 2000 fortnightly (and a partner's pay when "with"), the suggested plan. */
-async function finishSetup(page, { partner = false } = {}) {
-  if (partner) { await page.click('[data-obact="back"]'); await page.check('input[name="obmode"][value="with"]'); await page.click('[data-obact="next"]'); }
-  await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05");
-  await page.click('.ob-freq label:has(input[value="fortnightly"])');
-  if (partner) { await page.click('[data-obact="addperson"]'); await page.fill('[data-ob="people.1.name"]', "Sam"); await page.fill('[data-ob="people.1.pay"]', "1500"); await page.fill('[data-ob="people.1.payday"]', "2026-11-05"); }
-  await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]');
-  await skipAccounts(page);
-  await page.click('[data-obact="finish"]');
-  await afterSetup(page);
-}
+/** Go through setup (Phase 13C.1): pay 2000 fortnightly (and a partner's 1500 when "with"), no bills or
+    accounts, the suggested plan; then Budget. */
+const finishSetup = (page, { partner = false } = {}) =>
+  completeSetup(page, partner ? { mode: "with", pay: [2000, 1500], to: "budget" } : { mode: "solo", to: "budget" });
 
 /* ---------------- Undo ---------------- */
 for (const partner of [false, true]) test(`Undo after setup (${partner ? "shared" : "solo"}): nothing to undo; the first real edit can be undone, and only it`, { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...dev(390), storage: ALL_DONE });
+  const { page, errors, ctx } = await open({}, { waitFor: ".su", ...dev(390), storage: ALL_DONE });
   await finishSetup(page, { partner });
   await page.waitForTimeout(300);
   assert.equal(await undoShown(page), false, "no Undo straight after setup");
@@ -70,25 +63,7 @@ for (const partner of [false, true]) test(`Undo after setup (${partner ? "shared
   await again.ctx.close();
 });
 
-test("'Set up later': the empty budget saved with your first edit is the starting point too", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...dev(390), storage: ALL_DONE });
-  await page.click(".ob-later");
-  await page.waitForSelector("#app .b-income");
-  const pid = await page.evaluate(() => document.querySelector("[data-edit-person]").dataset.editPerson);
-  await tap(page, `[data-edit-person="${pid}"]`); await page.waitForSelector("#sheet[open]");
-  const pay = `#sheet [data-l="pp"][data-i="${pid}"][data-f="pay"]`;
-  await page.fill(pay, "1800"); await page.press(pay, "Tab");
-  await settle(page);
-  assert.equal(await undoShown(page), false, "undoing this would empty the budget, so it isn't offered");
-  await page.fill(pay, "1900"); await page.press(pay, "Tab");
-  await tap(page, '#sheet [data-sheet="close"]');
-  await settle(page);
-  assert.equal(await undoShown(page), true, "the next edit can be undone");
-  await page.click("#undoBtn");
-  await page.waitForFunction(id => window.__fake.budget.people[id].pay === 1800, pid);
-  assert.ok(Object.keys((await saved(page)).accounts).length >= 4, "the budget is still there");
-  assert.deepEqual(errors, []); await ctx.close();
-});
+/* "Set up later" is gone (Phase 13C.1: a new household is always set up first), so its Undo test went too. */
 
 test("a save that fails adds nothing to Undo; switching household or signing out clears it", { skip }, async () => {
   const two = [{ id: "hh-1", name: "Ours", role: "owner", budget: RICH }, { id: "hh-2", name: "Holiday house", role: "owner", budget: RICH }];
@@ -140,40 +115,41 @@ test("header: your avatar opens the account menu (the ⋯ button is gone); long 
 /** Boxes that must not overlap, buttons that must be tappable (nothing on top of them). */
 const rect = (page, sel) => page.$eval(sel, el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height }; });
 const apart = (a, b) => a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5 || a.right <= b.left + 0.5 || b.right <= a.left + 0.5;
-const tappable = page => page.$$eval(".ob-card button:not([disabled]), .ob-nav button, #auth .ob-auth button:not([hidden])", L => L.filter(b => b.offsetParent).map(b => {
+const tappable = page => page.$$eval(".su-host button:not([disabled]), .su-host label.su-opt, .su-host label.su-check, #auth .ob-auth button:not([hidden])", L => L.filter(b => b.offsetParent).map(b => {
   b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(), el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return el && (el === b || b.contains(el)) ? null : (b.textContent.trim() || b.getAttribute("aria-label"));
 }).filter(Boolean));
-async function artClear(page, where) {
-  const a = await rect(page, ".ob-prog"), art = page.locator(".ob-art .hart, .ob-done-art .hart").first();
-  if (!(await art.count()) || !(await art.isVisible())) return;
-  const s = await art.boundingBox();
-  assert.ok(s.y >= a.bottom + 4, `${where}: the picture starts ${Math.round(s.y - a.bottom)}px below the progress bar`);
-  const h = await rect(page, "#obTitle");
-  assert.ok(s.y + s.height <= h.top + 0.5, `${where}: the picture runs into the headline`);
+/** Scrolled to the very end, the last row sits fully above the sticky footer. */
+async function lastRowClear(page, rowSel, where) {
+  await page.evaluate(() => { scrollTo(0, 1e7); document.querySelectorAll(".su-host, #auth, .su").forEach(s => { s.scrollTop = s.scrollHeight; }); });
+  const last = await page.$$eval(rowSel, L => { const r = L.at(-1).getBoundingClientRect(); return r.bottom; }), foot = await rect(page, ".su-foot");
+  assert.ok(last <= foot.top + 0.5, `${where}: the last row (${Math.round(last)}) ends above the footer (${Math.round(foot.top)})`);
 }
 
-for (const [w, h] of [[320, 568], [375, 667], [390, 664], [430, 932]]) test(`setup at ${w}×${h}: pictures stay clear of the progress bar and headline; every button can be tapped; the plan footer never hides the last row`, { skip }, async () => {
-  let o = await open(null, { init: { households: [] }, waitFor: "#fHousehold", ...dev(w, h) });
-  await artClear(o.page, "step 1");
-  await o.page.check('input[name="obmode"][value="with"]');
-  assert.deepEqual(await tappable(o.page), []);
-  await o.ctx.close();
-  o = await open({}, { waitFor: ".ob", ...dev(w, h) });
-  const { page, errors, ctx } = o;
-  await artClear(page, "step 2");
-  assert.deepEqual(await tappable(page), [], "step 2 buttons");
-  if (w === 390) await page.screenshot({ path: join(SHOTS, "p7d1-step2.png") });
-  await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05"); await page.click('[data-obact="next"]');
-  // step 3: scroll to the end; the last plan row sits fully above the footer
-  await page.evaluate(() => { const s = document.querySelector(".ob.im"); s.scrollTop = s.scrollHeight; });
-  const last = await rect(page, ".ob-buckets li:last-child"), foot = await rect(page, ".ob-foot");
-  assert.ok(last.bottom <= foot.top + 0.5, `the last row (${Math.round(last.bottom)}) is under the footer (${Math.round(foot.top)})`);
-  assert.deepEqual(await tappable(page), [], "step 3 buttons and % boxes' rows");
+for (const [w, h] of [[320, 568], [375, 667], [390, 664], [430, 932]]) test(`setup at ${w}×${h}: every button can be tapped; the sticky footer never hides the last bill or plan row`, { skip }, async () => {
+  const { page, errors, ctx } = await open(null, { init: { households: [] }, waitFor: "#fHousehold", ...dev(w, h), clock: new Date(2026, 11, 4, 12) });
+  await page.check('input[name="obmode"][value="with"]');
+  assert.deepEqual(await tappable(page), [], "step 1");
+  await page.fill('#fHousehold [name="me"]', "Sam"); await page.fill('#fHousehold [name="them"]', "Alex");
+  await page.click('#fHousehold button[type="submit"]'); await page.waitForSelector('.su[data-stage="2"]');
+  assert.deepEqual(await tappable(page), [], "step 2");
+  for (const i of [0, 1]) { await page.fill(`[data-su="pay.${i}"]`, "2000"); await page.check(`input[name="sufreq${i}"][value="fortnightly"]`); await page.fill(`[data-su="payday.${i}"]`, "2026-11-26"); }
+  await page.click('.su-foot [data-sa="next"]'); await page.waitForSelector('.su[data-stage="3"]');
+  for (const [k, a] of [["rent", 900], ["groceries", 300], ["power", 160], ["internet", 80], ["mobile", 60], ["streaming", 25]]) {
+    const chip = page.locator(`.su-chips [data-sa="chip"][data-id="${k}"]`); if (!(await chip.count())) continue;
+    await chip.click(); await page.waitForSelector(".su-sheet"); await page.fill('.su-sheet [data-sh="amount"]', String(a));
+    await page.click('.su-sheet [data-sa="sheet-ok"]'); await page.waitForSelector(".su-sheet", { state: "detached" });
+  }
+  assert.deepEqual(await tappable(page), [], "step 3");
+  await lastRowClear(page, '.su [data-sa="bill"]', "step 3");
   if (w === 390) await page.screenshot({ path: join(SHOTS, "p7d1-step3-end.png") });
-  await page.click('[data-obact="next"]'); await skipAccounts(page);
-  await artClear(page, "done");
-  assert.deepEqual(await tappable(page), [], "done buttons");
+  await page.click('.su-foot [data-sa="next"]'); await page.waitForSelector('.su[data-stage="4"]');
+  for (const k of ["bank", "invest", "debts"]) await page.check(`input[data-su="none.${k}"]`);
+  assert.deepEqual(await tappable(page), [], "step 4");
+  await page.click('.su-foot [data-sa="next"]'); await page.waitForSelector('.su[data-stage="5"]');
+  assert.deepEqual(await tappable(page), [], "step 5");
+  await lastRowClear(page, ".su-body .su-row", "step 5");
+  if (w === 390) await page.screenshot({ path: join(SHOTS, "p7d1-step5-end.png") });
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -189,8 +165,8 @@ for (const w of [320, 390, 430]) test(`welcome at ${w}px: the picture stays insi
 
 test("Goals with no goals: one first-goal card, stacked; a button with a one-line label; other sections stay compact", { skip }, async () => {
   for (const w of [320, 390]) {
-    const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...dev(w), storage: ALL_DONE });
-    await page.click(".ob-later"); await page.waitForSelector("#app .b-income");
+    const { page, errors, ctx } = await open({}, { waitFor: ".su", ...dev(w), storage: ALL_DONE });
+    await completeSetup(page, { mode: "solo", to: "budget" });
     await goTab(page, "goals");
     assert.equal(await page.locator(".gl-first").count(), 1, "one first-goal card");
     assert.equal(await page.locator(".gl-first .gl-ic").count(), 1);

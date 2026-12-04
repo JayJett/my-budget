@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { blankBudget, toStored } from "../../js/model/schema.js";
-import { setup, skip, SHOTS, open, fake, goTab, settle, skipAccounts, afterSetup, addPersonBtn } from "./helpers.js";
+import { setup, skip, SHOTS, open, fake, goTab, settle, completeSetup, addPersonBtn } from "./helpers.js";
 
 setup();
 const ALL_DONE = { "mb-tours-u-me": JSON.stringify({ tabs: Object.fromEntries(["budget", "networth", "spending", "goals", "invest", "progress"].map(t => [t, "done"])) }) };
@@ -13,15 +13,6 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, `p8-${name}.png
 const budgetOf = page => fake(page, () => window.__fake.budget);
 const vals = o => Object.values(o || {});
 
-/** Go through setup, choosing "Just me" or "With someone" on step 1. */
-async function setUp(page, mode, pay = "2000") {
-  await page.click('[data-obact="back"]'); // step 2 → step 1
-  await page.check(`input[name="obmode"][value="${mode}"]`, { force: true });
-  await page.click('[data-obact="next"]');
-  await page.fill('[data-ob="people.0.pay"]', pay); if (Number(pay) > 0) await page.fill('[data-ob="people.0.payday"]', "2026-11-05");
-  await page.click('[data-obact="next"]');
-  await page.waitForSelector(".ob-buckets");
-}
 async function openHousehold(page) {
   await page.click("#hhBtn"); await page.waitForSelector("#hhPop");
   await page.click('#hhPop [data-hp="settings"]');
@@ -29,16 +20,8 @@ async function openHousehold(page) {
 }
 
 test("Just me: a solo plan with one Goals allocation, nothing labelled Joint, and no Undo for the setup", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...phone(), storage: ALL_DONE });
-  await setUp(page, "solo");
-  const names = await page.$$eval(".ob-b-name b", e => e.map(x => x.textContent));
-  assert.deepEqual(names, ["Bills & essentials", "Spending money", "Emergency Fund", "Goals", "Investments"]);
-  assert.deepEqual(await page.$$eval(".ob-pct input", e => e.map(x => x.value)), ["50", "15", "10", "15", "10"]);
-  assert.match(await page.textContent('[data-obk="tot"]'), /^100%$/);
-  assert.doesNotMatch(await page.textContent(".ob-card"), /Joint|Personal Goals|each person/i);
-  await shot(page, "solo-plan");
-  await page.click('[data-obact="next"]'); await skipAccounts(page); await page.click('[data-obact="finish"]');
-  await afterSetup(page); await settle(page);
+  const { page, errors, ctx } = await open({}, { waitFor: ".su", ...phone(), storage: ALL_DONE });
+  await completeSetup(page, { mode: "solo", to: "budget" }); await settle(page);
   const b = await budgetOf(page), acc = vals(b.accounts), me = vals(b.people)[0].id;
   assert.equal(b.mode, "solo");
   assert.equal(acc.filter(a => a.type === "Joint").length, 0, "nothing shared");
@@ -63,17 +46,14 @@ test("Just me: a solo plan with one Goals allocation, nothing labelled Joint, an
 });
 
 test("With someone, before they've joined: a shared plan that stays shared", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...phone(), storage: ALL_DONE });
-  await setUp(page, "with");
-  const names = await page.$$eval(".ob-b-name b", e => e.map(x => x.textContent));
-  assert.deepEqual(names, ["Bills & essentials", "Spending money", "Emergency Fund", "Joint Goals", "Joint Investments", "Personal Goals"]);
-  assert.match(await page.textContent(".ob-shared-hint"), /ready for whoever joins you/);
-  await page.click('[data-obact="next"]'); await skipAccounts(page); await page.click('[data-obact="finish"]');
-  await afterSetup(page); await settle(page);
+  const { page, errors, ctx } = await open({}, { waitFor: ".su", ...phone(), storage: ALL_DONE });
+  await completeSetup(page, { mode: "with", pay: [2000], to: "budget" }); // Alex adds their pay later
+  await settle(page);
   const b = await budgetOf(page), acc = vals(b.accounts);
   assert.equal(b.mode, "shared");
   assert.equal(acc.find(a => a.role === "spending").type, "Joint");
-  assert.equal(acc.filter(a => a.role === "personalGoals").length, 1);
+  assert.equal(acc.filter(a => a.role === "personalGoals").length, 2, "a personal goals pot each");
+  assert.equal(acc.find(a => a.role === "goals").type, "Joint");
   assert.match(await page.getAttribute('[data-edit-acc="js"]', "aria-label"), /shared/);
   await openHousehold(page);
   assert.equal(await page.getAttribute('[data-hh-mode="shared"]', "aria-pressed"), "true", "one member so far, but still shared");
@@ -153,10 +133,8 @@ test("'Not now' hides the offer on this device; it's still in Household settings
 });
 
 test("solo → shared: adding a person keeps every allocation as it was, and explains how to share", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...phone(), storage: ALL_DONE });
-  await setUp(page, "solo");
-  await page.click('[data-obact="next"]'); await skipAccounts(page); await page.click('[data-obact="finish"]');
-  await afterSetup(page); await settle(page);
+  const { page, errors, ctx } = await open({}, { waitFor: ".su", ...phone(), storage: ALL_DONE });
+  await completeSetup(page, { mode: "solo", to: "budget" }); await settle(page);
   const before = vals((await budgetOf(page)).accounts);
   await addPersonBtn(page); await page.waitForSelector('#sheet .bsheet [data-l="pp"][data-f="name"]');
   await page.keyboard.type("Madi"); await settle(page);
@@ -172,10 +150,8 @@ test("solo → shared: adding a person keeps every allocation as it was, and exp
 
 /* ---------------- appearance of allocations, accounts, goals ---------------- */
 test("allocations: pick an icon and a colour; it shows in the list, the sheet and the chart legend; no money changes", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...phone(), storage: ALL_DONE });
-  await setUp(page, "solo");
-  await page.click('[data-obact="next"]'); await skipAccounts(page); await page.click('[data-obact="finish"]');
-  await afterSetup(page); await settle(page);
+  const { page, errors, ctx } = await open({}, { waitFor: ".su", ...phone(), storage: ALL_DONE });
+  await completeSetup(page, { mode: "solo", to: "budget" }); await settle(page);
   await shot(page, "alloc-list");
   const before = await budgetOf(page);
   await page.click('[data-edit-acc="jg"]'); await page.waitForSelector("#sheet .bsheet");
@@ -330,31 +306,8 @@ test("before the database update: households still load, look the same as before
 /* ---------------- your look: setup step 1, Appearance, motion, touch feedback ---------------- */
 const meta = page => fake(page, () => window.__fake.authCalls.filter(c => c.name === "updateUser").map(c => c.data || (c.attrs && c.attrs.data)).filter(Boolean).reduce((a, d) => ({ ...a, ...d }), {}));
 
-test("setup step 1: 'Make it look like yours' is folded away, opens in place, saves to your login (not the budget), no Undo", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...phone(375, 667), storage: ALL_DONE });
-  await page.click('[data-obact="back"]');
-  assert.equal(await page.isVisible("#obLook"), false, "folded away to start");
-  const fits = () => page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1);
-  assert.equal(await fits(), true);
-  await page.click('[data-obact="look"]');
-  assert.equal(await page.isVisible("#obLook"), true);
-  assert.equal(await fits(), true, "still no scrolling once it's open");
-  await page.click('#obLook [data-accent-pick="purple"]');
-  await page.click('#obLook [data-look="theme"][data-v="dark"]');
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), "purple", "shows straight away");
-  await page.waitForFunction(() => window.__fake.authCalls.some(c => c.name === "updateUser"), null, { timeout: 3000 });
-  await page.check('input[name="obmode"][value="solo"]', { force: true });
-  await page.click('[data-obact="next"]'); await page.fill('[data-ob="people.0.pay"]', "1500"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05"); await page.click('[data-obact="next"]');
-  await page.click('[data-obact="next"]'); await skipAccounts(page); await page.click('[data-obact="finish"]');
-  await afterSetup(page); await settle(page);
-  const m = await meta(page);
-  assert.equal(m.accent, "purple"); assert.equal(m.theme, "dark");
-  assert.equal(JSON.stringify(await budgetOf(page)).includes("purple"), false, "not in the household's budget");
-  assert.equal(await page.isVisible("#undoBtn"), false, "and nothing to undo");
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
-  assert.deepEqual(errors, []); await ctx.close();
-});
-
+/* Phase 13C.1: "Make it look like yours" is no longer part of setup (setup is Indigo throughout); the same
+   choices are in Settings → Appearance, tested next. */
 test("Appearance: a live preview, eleven colours plus your own, motion, and a reset to defaults", { skip }, async () => {
   const noVibrate = () => { try { delete Navigator.prototype.vibrate; } catch (_) {} };
   const { page, errors, ctx } = await open(null, { ...phone(), storage: ALL_DONE, init: { ...TWO(), meta: { accent: "rose", theme: "dark", motion: "reduce" } }, initScript: noVibrate });

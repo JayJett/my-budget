@@ -4,6 +4,7 @@
    - Plain facts, no scores or grades, no advice on how much to save.
    - Plans, not money: "planned", "budget", "not yet assigned", never "spare" or "spent".
    - Each finding links to where it can be fixed (and opens the item when there is one). */
+import { saidNone } from "../model/schema.js";
 import { app, readOnly } from "./ctx.js";
 import { esc } from "./dom.js";
 import { money, m0, pct } from "../model/format.js";
@@ -95,6 +96,8 @@ export function primaryFinding(S = app.state, C = app.C) {
   if (cv.state === "even") return { id: "covered", level: "good", t: "Your expenses are covered", s: "Exactly, to the cent", act: null };
   const todo = commitments(S, C).incompleteIds; // Phase 9C.2: named, waiting for an amount (never a $0 bill)
   if (todo.length) return { id: "amounts", level: "review", t: "Add amounts to check your expenses", s: `${todo.length === 1 ? "1 expense needs" : `${todo.length} expenses need`} an amount`, act: { label: "Add amounts", go: "spending", click: `[data-edit-sp="${todo[0]}"]` } };
+  // Phase 13C.1: setup was told truthfully there are no regular bills: not a to-do
+  if (saidNone(S, "bills")) return { id: "nobills", level: "good", t: "No regular bills to plan for", s: "Add them on Spending if that changes", act: null };
   return { id: "bills", level: "review", t: "Add expenses to check they’re covered", s: "", act: { label: "Add expenses", go: "spending", click: "[data-xp-open]" } };
 }
 let pcOpen = false;

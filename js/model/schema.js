@@ -47,6 +47,14 @@ export const roleNote = (role, S) => isShared(S) ? ROLES[role]
 export const MODES = ["solo", "shared"];
 export const isShared = S => !!S && ((S.people || []).length > 1 || S.mode === "shared");
 
+/* ---------- what setup recorded (Phase 13C.1) ----------
+   state.setup (optional; budgets from before 13C.1 have none) = { completed: "YYYY-MM-DD", none: [...] }.
+   none lists the things the person truthfully said they don't have, so the app doesn't keep asking:
+   "bills" (no regular bills), "bank" (no bank account), "invest" (no investments or KiwiSaver) and
+   "debts" (nothing owed). It's only ever an answer they gave; it never changes a number. */
+export const NONE_KEYS = ["bills", "bank", "invest", "debts"];
+export const saidNone = (S, key) => !!(S && S.setup && Array.isArray(S.setup.none) && S.setup.none.includes(key));
+
 /* ---------- order within lists ---------- */
 /** The position number for a new item at the end of a list. */
 export const nextPos = list => list.reduce((m, x) => Math.max(m, typeof x.pos === "number" ? x.pos : 0), 0) + 1;
@@ -168,6 +176,10 @@ export function normalise(s) {
   if (s.note === undefined) s.note = "";
   if (!["week", "fortnight", "month"].includes(s.viewAs)) s.viewAs = "fortnight";
   if (s.mode !== undefined && !MODES.includes(s.mode)) delete s.mode; // (never added: old budgets stay as they are)
+  if (s.setup !== undefined) { // (never added either: only setup writes it)
+    if (!s.setup || typeof s.setup !== "object" || Array.isArray(s.setup)) delete s.setup;
+    else s.setup = { ...s.setup, completed: typeof s.setup.completed === "string" ? s.setup.completed : "", none: Array.isArray(s.setup.none) ? [...new Set(s.setup.none.filter(k => NONE_KEYS.includes(k)))] : [] };
+  }
   s.invest = { rate: 0.07, growth: 0, fee: 0, ...(s.invest || {}) };
   s.people.forEach((p, i) => {
     if (!PERSON_COLOURS[p.colour]) p.colour = COLOUR_KEYS[i % COLOUR_KEYS.length];

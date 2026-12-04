@@ -390,8 +390,10 @@ export function clearDeviceCopies({ discardDraftsFor } = {}) {
     for (const key of Object.keys(localStorage)) {
       if ([CACHE_PREFIX, "mb-snaps-v1-", "mb-snaps-v2-", "mb-rem-v1-", "mb-rem-v2-"].some(prefix => key.startsWith(prefix))
           || (key.startsWith(LEGACY_PREFIX) && !hasChanges(read(localStorage, key)))
-          || (discardPrefix && key.startsWith(discardPrefix))) localStorage.removeItem(key);
+          || (discardPrefix && key.startsWith(discardPrefix))
+          || key.startsWith("mb-setup-v1-")) localStorage.removeItem(key); // Phase 13C.1: unfinished setup, never kept past sign-out
     }
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith("mb-setup-names-v1-")) sessionStorage.removeItem(key);
     if (discardDraftsFor) {
       const setupPrefix = "mb-ob-accounts-v2-" + encodeURIComponent(discardDraftsFor) + ":";
       for (const key of Object.keys(sessionStorage)) {

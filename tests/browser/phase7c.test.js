@@ -1,4 +1,4 @@
-/* Phase 7C: setup fits the phone screen, the menu is a proper bottom sheet, and every tab has its own
+/* Phase 7C: the household screen fits the phone screen, the menu is a proper bottom sheet, and every tab has its own
    optional guided tour. Uses the fake Supabase: no real accounts, households or data. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
 import { toStored } from "../../js/model/schema.js";
-import { setup, skip, SHOTS, open, fake, goTab, skipAccounts } from "./helpers.js";
+import { setup, skip, SHOTS, open, fake, goTab, completeSetup } from "./helpers.js";
 
 setup();
 const RICH = toStored(migrate(RICH_V3));
@@ -15,7 +15,7 @@ const SMALL = { device: { viewport: { width: 320, height: 568 } } };
 const shot = (page, name) => page.screenshot({ path: join(SHOTS, `p7c-${name}.png`) });
 /** Setup and sign-in are a full-screen layer that scrolls by itself (Phase 7C redesign); the page behind never scrolls. */
 const fits = page => page.evaluate(() => {
-  const s = document.querySelector("#auth:not([hidden]), .ob.im"), d = document.documentElement;
+  const s = document.querySelector("#auth:not([hidden]), .ob.im, .su-host"), d = document.documentElement;
   return { h: s.scrollHeight, vh: s.clientHeight, w: Math.max(s.scrollWidth, d.scrollWidth), vw: innerWidth, page: d.scrollHeight <= innerHeight };
 });
 /** Everyone in the older tests has "seen" every tour; these tests start with none seen. */
@@ -25,59 +25,7 @@ const local = page => page.evaluate(() => JSON.parse(localStorage.getItem("mb-to
 const remote = page => fake(page, () => window.__fake.authCalls.filter(c => c.name === "updateUser" && c.data && c.data.tours).map(c => c.data.tours));
 const invite = page => page.waitForSelector(".tinv", { timeout: 4000 });
 
-/* ---------------- setup fits the screen ---------------- */
-test("setup: short steps fit the screen exactly; long ones scroll and every button can be reached", { skip }, async () => {
-  // step 1 (in the sign-in area)
-  let o = await open(null, { init: { households: [] }, waitFor: "#fHousehold", ...PHONE });
-  let f = await fits(o.page);
-  assert.ok(f.h <= f.vh, `step 1 fits (${f.h} ≤ ${f.vh})`);
-  assert.ok(f.w <= f.vw, "nothing sideways");
-  await shot(o.page, "1-household");
-  assert.deepEqual(o.errors, []); await o.ctx.close();
-
-  o = await open({}, { waitFor: ".ob", ...PHONE });
-  const { page, errors, ctx } = o;
-  f = await fits(page); assert.ok(f.h <= f.vh, `step 2 fits (${f.h} ≤ ${f.vh})`);
-  assert.ok(await page.isVisible(".ob-pay-label"), "the take-home pay field has a visible label");
-  await shot(page, "2-income");
-  // the progress bar is kept between steps (so it can glide), not redrawn
-  await page.evaluate(() => { window.__bar = document.querySelector(".ob-prog span"); });
-  await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05");
-  await page.click('[data-obact="next"]');
-  assert.equal(await page.evaluate(() => window.__bar === document.querySelector(".ob-prog span")), true, "same progress bar");
-  assert.match(await page.textContent(".ob-stage"), /Step 3 of 4/);
-  f = await fits(page); assert.ok(f.h > f.vh, "the plan is longer than the screen, so it scrolls");
-  // the plan's status and button stay on screen while scrolling the list
-  for (const y of [0, 300, 99999]) {
-    await page.evaluate(v => { document.querySelector(".ob.im").scrollTop = v; }, y);
-    const r = await page.$eval('[data-obact="next"]', el => el.getBoundingClientRect().bottom);
-    assert.ok(r <= 664, `"Use this plan" on screen at scroll ${y}`);
-  }
-  await page.evaluate(() => { document.querySelector(".ob.im").scrollTop = 0; });
-  assert.equal((await fits(page)).page, true, "the page behind doesn't scroll");
-  await shot(page, "3-plan");
-  await page.fill('[data-ob="split.0"]', "45");
-  assert.match(await page.textContent('[data-obk="status"]'), /5% left to plan/, "percent logic unchanged");
-  await page.fill('[data-ob="split.0"]', "50");
-  await page.click('[data-obact="next"]');
-  await skipAccounts(page);
-  f = await fits(page); assert.ok(f.h <= f.vh, `the ready screen fits (${f.h} ≤ ${f.vh})`);
-  assert.equal(await page.getAttribute(".ob-prog", "aria-valuenow"), "4");
-  await shot(page, "4-ready");
-  assert.deepEqual(errors, []); await ctx.close();
-});
-
-test("setup on a small phone: the payday box (Phase 9C.2: always shown) can be reached", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...SMALL });
-  await page.locator('[data-ob="people.0.payday"]').scrollIntoViewIfNeeded();
-  assert.equal(await page.isVisible('[data-ob="people.0.payday"]'), true);
-  await page.locator('[data-obact="next"]').scrollIntoViewIfNeeded();
-  await page.click('[data-obact="next"]');
-  assert.match(await page.textContent(".ob-stage"), /Step 3 of 4/);
-  assert.ok((await fits(page)).w <= 320, "nothing sideways at 320px");
-  assert.deepEqual(errors, []); await ctx.close();
-});
-
+/* Setup fitting the screen (steps 2–5) is checked by phase13c1.test.js ("screens at 320, 390, 768 and 1440"). */
 test("sign-in: the tagline wraps instead of being cut off", { skip }, async () => {
   const { page, ctx } = await open(null, { init: { signedOut: true }, waitFor: "#fSignin", ...SMALL });
   const t = await page.$eval(".auth-brand small", el => ({ vis: getComputedStyle(el).display !== "none", cut: el.scrollWidth > el.clientWidth + 1 }));
@@ -150,9 +98,8 @@ test("a tour: spotlight steps for the tab, then done; nothing in the budget chan
 });
 
 test("tours on empty tabs make sense, skip what isn't there, and replay from the menu", { skip }, async () => {
-  const { page, errors, ctx } = await open({}, { ...PHONE, storage: { ...fresh, "mb-ob-mode-u-me": "solo" }, waitFor: ".ob" });
-  await page.click(".ob-later");
-  await page.waitForSelector("#app .viewas, #app .b-income");
+  const { page, errors, ctx } = await open({}, { ...PHONE, storage: fresh, waitFor: ".su" });
+  await completeSetup(page, { to: "budget" }); // no accounts, no goals
   // replay Net worth from the menu while on Budget
   await page.click("#menuBtn"); await page.click('#drawer [data-act="tours"]');
   assert.equal(await page.locator("#drawer [data-tour-replay]").count(), 6, "all six tabs");
@@ -218,23 +165,8 @@ test("progress saved on your login counts on this device too, and invitations wa
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("after setup: 'Open my budget' doesn't ask about the Budget tour again; 'Show me around' starts it", { skip }, async () => {
-  for (const choice of ["finish", "tour"]) {
-    const { page, errors, ctx } = await open({}, { waitFor: ".ob", ...PHONE, storage: fresh });
-    await page.fill('[data-ob="people.0.pay"]', "2000"); await page.fill('[data-ob="people.0.payday"]', "2026-11-05");
-    await page.click('[data-obact="next"]'); await page.click('[data-obact="next"]');
-    await skipAccounts(page);
-    await page.click(`[data-obact="${choice}"]`);
-    if (choice === "tour") {
-      await page.waitForSelector(".tour:not([hidden])");
-      assert.match(await page.textContent(".tour-n"), /Budget · 1 of/);
-    } else {
-      await page.waitForTimeout(1800);
-      assert.equal(await page.locator(".tinv").count(), 0);
-    }
-    assert.deepEqual(errors, []); await ctx.close();
-  }
-});
+/* Phase 13C.1: the end of setup offers the Payday Playbook or Home (no tour there); each tab still offers
+   its own tour on a first visit (above). */
 
 /* ---------------- Phase 7C redesign: the dark welcome and setup ---------------- */
 test("welcome: three swipeable slides, buttons always there, shown once per device; sign-in has a way back", { skip }, async () => {
@@ -267,20 +199,22 @@ test("welcome: three swipeable slides, buttons always there, shown once per devi
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("step 1: picking an option never makes the screen taller; 'joining' swaps the button, not the layout", { skip }, async () => {
+test("step 1: whatever's picked, Continue (or 'Check again' when joining) stays on screen; nothing sideways", { skip }, async () => {
+  // Phase 13C.1: the names are asked on this screen now, so it can grow and scroll; the button stays put
   for (const size of [PHONE, SMALL]) {
     const { page, errors, ctx } = await open(null, { init: { households: [] }, waitFor: "#fHousehold", ...size });
-    const h0 = (await fits(page)).h;
+    const vh = size.device.viewport.height;
     for (const v of ["solo", "with", "join", "solo"]) {
       await page.check(`input[name="obmode"][value="${v}"]`);
       const f = await fits(page);
-      assert.ok(f.h <= h0 + 1, `${v}: no taller than before (${f.h} vs ${h0})`);
+      assert.ok(f.w <= f.vw, `${v}: nothing sideways`);
       assert.equal(f.page, true, "the page behind never scrolls");
-      if (size === PHONE) assert.ok(f.h <= f.vh, `${v}: fits a 390×664 screen (${f.h})`);
-      assert.equal(await page.isVisible('#fHousehold button[type="submit"]'), v !== "join");
-      assert.equal(await page.isVisible(".ob-join-act"), v === "join");
+      const btn = v === "join" ? ".ob-join-act" : '#fHousehold button[type="submit"]';
+      assert.equal(await page.isVisible(btn), true, `${v}: the right button`);
+      const r = await page.$eval(btn, e => e.getBoundingClientRect());
+      assert.ok(r.bottom <= vh + 1 && r.top >= 0, `${v}: its button is on screen (${Math.round(r.top)}–${Math.round(r.bottom)} of ${vh})`);
     }
-    if (size === PHONE) await shot(page, "step1-dark");
+    if (size === PHONE) await shot(page, "step1");
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
