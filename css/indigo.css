@@ -665,6 +665,13 @@ dialog.sheet::backdrop { background:rgba(14,19,38,.45); }
 
 /* ---------- Phase 13C.1: setup (five steps). Indigo light/dark, no logo, one main button per screen ---------- */
 .su-host{ --su-r:18px; font-family:var(--ind-font); color:var(--ind-ink); background:var(--ind-canvas); }
+/* Phase 13C.1.1: the setup screen's one scroll container, stated in full so nothing else can resize it.
+   (13C.1 bug: the step animation added the class "su-in", which was also the text-box class, so the whole
+   screen became a 52px-tall box after every Continue.) Pinned to the screen edges, never given a height,
+   padding or border of its own; the page inside scrolls; the footer sticks to its bottom. */
+.ob.im.su-host{ position:fixed; inset:0; width:auto; height:auto; max-height:none; min-height:0; margin:0; padding:0; border:0; border-radius:0;
+  box-sizing:border-box; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+.ob.im.su-host > .su{ min-height:100%; }
 .su{ min-height:100%; display:flex; flex-direction:column; color:var(--ind-ink); background:var(--ind-canvas); font-size:15px; line-height:1.45; }
 #auth.im:has(.su){ background:var(--ind-canvas); }
 #auth.im > form.ob-auth{ min-height:100%; display:flex; flex-direction:column; }
@@ -700,18 +707,18 @@ dialog.sheet::backdrop { background:rgba(14,19,38,.45); }
 .su-field{ display:block; margin:0 0 14px; border:0; padding:0; min-width:0; }
 .su-field > label, .su-field > legend, .su-field > .lbl{ display:block; font-size:13px; font-weight:600; color:var(--ind-muted); margin-bottom:6px; padding:0; }
 .su-field small{ font-weight:400; }
-.su-in{ box-sizing:border-box; width:100%; height:52px; border-radius:14px; background:var(--ind-surface); border:1.5px solid var(--ind-line); padding:0 14px; font:inherit; font-size:17px; color:var(--ind-ink); }
-select.su-in{ appearance:auto; }
-.su-in:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
-.su-field.bad .su-in, .su-in[aria-invalid="true"]{ border-color:var(--ind-warn); }
+.su-input{ box-sizing:border-box; width:100%; height:52px; border-radius:14px; background:var(--ind-surface); border:1.5px solid var(--ind-line); padding:0 14px; font:inherit; font-size:17px; color:var(--ind-ink); }
+select.su-input{ appearance:auto; }
+.su-input:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.su-field.bad .su-input, .su-input[aria-invalid="true"]{ border-color:var(--ind-warn); }
 .su-money{ display:flex; align-items:center; gap:6px; position:relative; }
 .su-money > span{ color:var(--ind-muted); font-size:17px; }
 .su-money > span:first-child{ position:absolute; left:14px; pointer-events:none; }
-.su-money > .su-in{ padding-left:28px; }
+.su-money > .su-input{ padding-left:28px; }
 .su-money.big > span:first-child{ font-size:28px; font-weight:650; }
-.su-money.big > .su-in{ height:64px; font-size:28px; font-weight:650; letter-spacing:-.02em; padding-left:34px; }
+.su-money.big > .su-input{ height:64px; font-size:28px; font-weight:650; letter-spacing:-.02em; padding-left:34px; }
 .su-date{ position:relative; } .su-date > svg{ position:absolute; left:14px; top:17px; width:18px; height:18px; color:var(--ind-muted); pointer-events:none; }
-.su-date > .su-in{ padding-left:42px; }
+.su-date > .su-input{ padding-left:42px; }
 .su-seg{ display:flex; background:var(--ind-soft); border-radius:14px; padding:4px; gap:4px; }
 .su-seg label{ flex:1; position:relative; cursor:pointer; }
 .su-seg input{ position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer; z-index:1; }
@@ -782,7 +789,7 @@ div.su-row-main{ cursor:default; }
 .su-split .bad b, .su-split .bad small{ color:var(--ind-warn); }
 .su-conv{ font-size:14px; color:var(--ind-muted); margin:6px 0 14px; } .su-conv b{ color:var(--ind-ink); }
 .su-step{ display:flex; gap:10px; align-items:center; }
-.su-step .su-money{ flex:1; } .su-step .su-money > .su-in{ padding-left:14px; text-align:center; font-size:22px; font-weight:650; }
+.su-step .su-money{ flex:1; } .su-step .su-money > .su-input{ padding-left:14px; text-align:center; font-size:22px; font-weight:650; }
 .su-step .su-money > span{ position:absolute; right:14px; }
 .su-stepb{ width:52px; height:52px; border-radius:14px; border:1.5px solid var(--ind-line); background:var(--ind-surface); color:var(--accent); font:600 22px var(--ind-font); cursor:pointer; flex:none; }
 /* footer: one main button, above the home bar and the keyboard; never covers the last entry (it's in the flow) */
@@ -803,7 +810,7 @@ div.su-row-main{ cursor:default; }
 .su-grab{ width:40px; height:5px; border-radius:3px; background:var(--ind-line); margin:0 auto 8px; }
 .su-sheet-h{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
 .su-sheet-h h2{ font-size:20px; margin:0; font-weight:700; overflow-wrap:anywhere; }
-.su-sheet .su-in, .su-sheet .su-chip:not(.on), .su-sheet .su-stepb{ background:var(--ind-canvas); }
+.su-sheet .su-input, .su-sheet .su-chip:not(.on), .su-sheet .su-stepb{ background:var(--ind-canvas); }
 .su-sheet-acts{ display:flex; align-items:center; gap:10px; margin-top:6px; }
 .su-sheet-acts .su-btn{ flex:1; }
 /* done, resume and waiting */
@@ -814,10 +821,10 @@ div.su-row-main{ cursor:default; }
 .su-tick.soft{ background:var(--accent-soft); color:var(--accent); }
 .su-wait{ padding-top:15vh; }
 /* motion: a small rise on a new step, never with Reduced Motion */
-.su-host.su-in .su-body{ animation:suIn .28s ease-out both; }
+.su-host[data-enter] .su-body{ animation:suIn .28s ease-out both; } /* opacity and a small slide only: never size or position */
 @keyframes suIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
-@media (prefers-reduced-motion: reduce){ .su-host.su-in .su-body{ animation:none; } .su-steps i{ transition:none; } }
-:root[data-motion="reduce"] .su-host.su-in .su-body{ animation:none; }
+@media (prefers-reduced-motion: reduce){ .su-host[data-enter] .su-body{ animation:none; } .su-steps i{ transition:none; } }
+:root[data-motion="reduce"] .su-host[data-enter] .su-body{ animation:none; }
 /* desktop: the five steps in a rail on the left */
 .su-rail{ display:none; }
 @media (min-width:900px){
@@ -835,3 +842,33 @@ div.su-row-main{ cursor:default; }
   .su.su-solo{ display:flex; }
 }
 @media (max-width:359px){ .su h1{ font-size:24px; } .su-split{ flex-wrap:wrap; } .su-split > div{ flex-basis:calc(50% - 4px); } .su-wrap{ padding:0 16px; } .su-foot{ margin:auto -16px 0; padding-left:16px; padding-right:16px; } .su-hero .n{ font-size:30px; } }
+
+/* ---------- Phase 13C.1.1: loading skeletons (js/ui/skeleton.js) ----------
+   The shape of the coming screen in soft blocks: tokens only, light and dark. The pulse changes opacity
+   only (drawn by the compositor, so it costs almost nothing) and stops for Reduce Motion. */
+.sk{ --sk-tone:var(--ind-soft); box-sizing:border-box; min-height:100%; width:100%; max-width:560px; margin:0 auto;
+  padding:calc(14px + env(safe-area-inset-top,0px)) var(--ind-gutter) calc(18px + env(safe-area-inset-bottom,0px));
+  display:flex; flex-direction:column; color:var(--ind-ink); font-family:var(--ind-font); }
+#auth.im:has(> .sk){ background:var(--ind-canvas); }
+.sk-in{ flex:1; display:flex; flex-direction:column; gap:14px; animation:skPulse 1.8s ease-in-out infinite; }
+@keyframes skPulse{ 0%,100%{ opacity:1; } 50%{ opacity:.55; } }
+.sk-b{ display:block; flex:none; width:var(--w); max-width:100%; height:var(--h); border-radius:9px; background:var(--sk-tone); }
+.sk-b.sk-c{ border-radius:50%; }
+.sk-b.sk-pill{ border-radius:999px; }
+.sk-b.sk-box{ border-radius:14px; }
+.sk-b.sk-btn{ border-radius:16px; background:color-mix(in srgb, var(--accent) 22%, var(--ind-canvas)); }
+.sk-top, .sk-row{ display:flex; align-items:center; gap:12px; }
+.sk-col{ flex:1; min-width:0; display:flex; flex-direction:column; gap:7px; }
+.sk-hero{ display:flex; flex-direction:column; gap:12px; padding:18px; border-radius:var(--ind-radius); background:var(--ind-hero); }
+.sk-hero .sk-b{ background:color-mix(in srgb, var(--ind-ink) 10%, var(--ind-hero)); }
+.sk-split{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.sk-card{ display:flex; flex-direction:column; gap:14px; padding:16px; border-radius:var(--ind-radius); background:var(--ind-surface); }
+.sk-nav{ margin-top:auto; display:flex; justify-content:space-around; padding:10px 4px 0; }
+.sk-steps{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin:6px 0 6px; }
+.sk-field{ display:flex; flex-direction:column; gap:8px; }
+.sk-foot{ margin-top:auto; }
+.sk-slow{ padding-top:14px; text-align:center; }
+.sk-slow-t{ margin:0 auto 12px; max-width:34ch; color:var(--ind-muted); font-size:15px; line-height:1.45; }
+.sk.stalled .sk-in{ animation:none; opacity:.6; }
+@media (prefers-reduced-motion: reduce){ .sk-in{ animation:none; } }
+:root[data-motion="reduce"] .sk-in{ animation:none; }
