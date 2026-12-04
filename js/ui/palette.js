@@ -30,8 +30,8 @@ export function fit(hex, bgs, min, towards) {
 
 /* ---------- the app's own surfaces (from css/app.css) ---------- */
 export const SURFACES = {
-  light: { bg: "#F3F4F1", surface: "#FFFFFF", hero: "#2D3C3F" },
-  dark: { bg: "#121614", surface: "#1A1F1C", hero: "#243433" },
+  light: { bg: "#F2F4FB", surface: "#FFFFFF", hero: "#1E2748" },
+  dark: { bg: "#101626", surface: "#192238", hero: "#232E56" },
 };
 
 /** Accent tokens for any colour (a custom accent): readable text and buttons in light and dark mode. */

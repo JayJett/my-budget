@@ -85,7 +85,7 @@ export function view() {
       ${ro ? "" : `<p class="sp-more"><button class="ind-link" type="button" data-xp-open>Choose suggested expenses</button></p>`}
     </section>`;
   }
-  return `<div class="ind-finance sp-page"><div class="ind-page-head"><h2 class="ind-title">Expenses</h2>${ro || ui.reorder ? "" : '<button class="ind-link" type="button" data-sp-new="Flexible">+ Add expense</button>'}</div><div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}</div></div>`;
+  return `<div class="ind-finance sp-page"><div class="ind-page-head"><h2 class="sr-only">Expenses</h2>${ro || ui.reorder ? "" : '<button class="ind-link" type="button" data-sp-new="Flexible">+ Add expense</button>'}</div><div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}</div></div>`;
 }
 
 /** "over", "under", "even" (matches to the cent shown) or "nopool". */

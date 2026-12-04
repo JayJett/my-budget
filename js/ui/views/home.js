@@ -2,6 +2,7 @@
    displayed values come from the existing Home model and expense coverage model. */
 import { app, readOnly, TAB_HASH } from "../ctx.js";
 import { esc } from "../dom.js";
+import { myName } from "../profile.js";
 import { money } from "../../model/format.js";
 import { WORDS } from "../../model/periods.js";
 import { parseDate } from "../../model/util.js";
@@ -21,7 +22,8 @@ const FORWARD = icon('<path d="m9 6 6 6-6 6"/>');
 const fullDate = new Intl.DateTimeFormat("en-NZ", { weekday:"long", day:"numeric", month:"long" });
 const shortDate = new Intl.DateTimeFormat("en-NZ", { weekday:"short", day:"numeric", month:"short" });
 const when = d => d === 0 ? "Today" : d === 1 ? "Tomorrow" : "In " + d + " days";
-const amount = v => { const formatted = money(v); return formatted.includes(".") ? formatted : formatted + ".00"; };
+// Phase 13A: amounts as the rest of the app shows them (cents only when there are some)
+const amount = v => money(v);
 const per = (C, annual) => amount(C.v(annual)) + " " + WORDS[app.state.viewAs].per;
 const label = person => person.name || "Unnamed person";
 
@@ -51,9 +53,10 @@ function payCard(S, next, same) {
     statusIcon(CAL, "ind-pastel") + '<span class="ind-row-copy"><strong>' + esc(label(person)) + '</strong><small>Also paid on this date</small></span>' +
     '<b class="ind-row-amount">' + amount(person.pay) + '</b></button>').join("");
   return '<section class="ind-card ho-pay" aria-labelledby="hoPayT">' +
-    '<div class="ho-pay-top"><h2 class="ind-kicker" id="hoPayT">Next payday</h2><span class="ho-count">' + CAL + esc(when(next.inDays)) + '</span></div>' +
+    // Phase 13A: no "Name · Take-home pay" line; in a shared budget the name is part of the label instead
+    '<div class="ho-pay-top"><h2 class="ind-kicker" id="hoPayT">Next payday' + (S.people.length > 1 ? ' · ' + esc(label(next)) : '') + '</h2><span class="ho-count">' + CAL + esc(when(next.inDays)) + '</span></div>' +
     '<p class="ind-amount ho-big">' + amount(next.pay) + '</p><p class="ho-date"><time datetime="' + esc(next.date) + '">' +
-    esc(fullDate.format(parseDate(next.date))) + '</time></p><p class="ho-person">' + esc(label(next)) + ' · Take-home pay</p>' +
+    esc(fullDate.format(parseDate(next.date))) + '</time></p>' +
     '<button class="ind-primary ho-pb" type="button" data-pb-open="' + esc(next.id) + '">Open Payday Playbook ' + ARROW + '</button>' +
     (peers ? '<div class="ho-peers">' + peers + '</div>' : "") + '</section>';
 }
@@ -102,7 +105,9 @@ function otherPaydays(people) {
 function homeHTML() {
   const S = app.state, C = app.C, [next, ...rest] = paydays(S, C, app.today);
   const same = next?.date ? rest.filter(p => p.date === next.date) : [];
-  return '<div class="home" id="homeRoot"><h2 class="ind-title">Home</h2>' + payCard(S, next, same) +
+  // Phase 13A: a greeting instead of the page title
+  const first = (myName() || "").split(/\s+/)[0];
+  return '<div class="home" id="homeRoot"><h2 class="ind-title ho-greet">Kia ora' + (first ? ', ' + esc(first) : '') + '</h2>' + payCard(S, next, same) +
     '<section class="ho-group"><h2>Budget status</h2><div class="ind-card ind-list">' + coverageRow(S, C) + allocationRow(C) + '</div></section>' +
     otherPaydays(rest.filter(p => !same.includes(p))) + '</div>';
 }

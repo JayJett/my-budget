@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const OUT = fileURLToPath(new URL("../icons/", import.meta.url));
 
-const GREEN = "#2F6B4F", SAGE = "#F2F4EE", BLUE = "#8AB7EA", GOLD = "#E5B85E";
+const GREEN = "#414CC5", SAGE = "#F2F4FB", BLUE = "#8AB7EA", GOLD = "#E5B85E"; // Phase 13A: Indigo (was #2F6B4F)
 /** A donut split blue / gold, centred at (c,c) with outer radius r. */
 function donut(c, r) {
   const w = r * 0.36, rr = r - w / 2, circ = 2 * Math.PI * rr, gap = circ * 0.025;

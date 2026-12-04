@@ -77,7 +77,7 @@ test("sparse history: no snapshots, then one: no trend line is drawn from a sing
   o = await pgTab([past(1, 11760, 6200, 100)], { width: 390 });
   assert.equal(await o.page.locator("#pgNet").count(), 0);
   assert.match(await o.page.textContent(".pg-two"), /\$45,060[\s\S]*Today[\s\S]*\$45,500/);
-  assert.match(await o.page.textContent(".pg-sparse"), /Nothing is filled in between/);
+  assert.match(await o.page.textContent(".pg-sparse"), /starts with your second monthly snapshot/);
   assert.equal(await o.page.locator("#pgMixBox").count(), 0, "no mix chart from one snapshot");
   assert.deepEqual(o.errors, []); await o.ctx.close();
 });

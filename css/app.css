@@ -1,8 +1,10 @@
 /* ============ tokens ============ */
 :root{
-  --bg:#F3F4F1; --surface:#FFFFFF; --surface-2:#F5F6F3; --ink:#1D2523; --muted:#5D6662; --faint:#949C97;
-  --line:#E6E9E4; --line-strong:#D0D5CE;
-  --accent:#2F6B4F; --accent-hover:#245840; --accent-soft:#E2EFE6; --on-accent:#FFFFFF;
+  /* Phase 13A: the base palette is Indigo (it was the original green-slate one, which showed through
+     wherever Indigo hadn't been applied screen by screen). Mint is an accent you can still choose. */
+  --bg:#F2F4FB; --surface:#FFFFFF; --surface-2:#F5F7FC; --ink:#18213B; --muted:#4B5871; --faint:#8790A6;
+  --line:#DCE2EE; --line-strong:#C7CFE0;
+  --accent:#414CC5; --accent-hover:#343EAE; --accent-soft:#E7EBFF; --on-accent:#FFFFFF;
   --c-blue:#2F6DB5; --c-blue-tint:#EDF4FC; --c-blue-edge:#C3D7EE;
   --c-gold:#8F6007; --c-gold-tint:#FCF5E6; --c-gold-edge:#EAD3A3;   /* darkened in phase 6 for AA text contrast */
   --c-coral:#AC4F2C; --c-coral-tint:#FCEFEA; --c-coral-edge:#EDC7B8;
@@ -11,14 +13,14 @@
   --c-teal:#1E7A72; --c-teal-tint:#E8F4F2; --c-teal-edge:#B9DDD8;
   --c-purple:#7A4AAE; --c-purple-tint:#F3ECFA; --c-purple-edge:#D9C6EF;
   --c-green:#4A7A24; --c-green-tint:#EEF5E6; --c-green-edge:#CADFB5;
-  --joint:#2C846B; --invest:#7A5AB0;
+  --joint:#4C56C9; --invest:#7A5AB0;
   --cat-fixed:#3E5A63; --cat-flex:var(--joint); --cat-sink:var(--invest);   /* expense types (never the accent) */
   --nw-op:var(--c-blue); --nw-sav:var(--joint); --nw-inv:var(--invest); --nw-sup:var(--c-gold); --nw-debt:var(--c-coral);   /* account types (never the accent) */
-  --ok:#2E7A4B; --ok-soft:#E3F2E8; --warn:#95580A; --warn-soft:#FBEEDA; --bad:#BE3A2C; --bad-soft:#FBE5E1;
-  --attn:#E2672C; --unalloc:#D7DCD2;
-  --shadow:0 1px 2px rgba(29,37,35,.04), 0 10px 28px -18px rgba(29,37,35,.22);
+  --ok:var(--accent); --ok-soft:var(--accent-soft); --warn:#95580A; --warn-soft:#FBEEDA; --bad:#BE3A2C; --bad-soft:#FBE5E1;
+  --attn:#E2672C; --unalloc:#D9DEEA;
+  --shadow:0 1px 2px rgba(24,33,59,.04), 0 10px 28px -18px rgba(24,33,59,.22);
   /* Phase 7C redesign: the dark "hero" card at the top of each tab, a warm highlight, and soft pastel tiles */
-  --hero:#2D3C3F; --hl:#F2C14E; --p-mint:#DDEBE5; --p-sky:#DCE7EF; --p-mauve:#ECE5EA; --p-sand:#F5EEDB;
+  --hero:#1E2748; --hl:#F2C14E; --p-mint:#E7EBFF; --p-sky:#E2ECFA; --p-mauve:#EEE8F7; --p-sand:#F6EEE1;
   --r-lg:16px; --r:12px; --r-sm:9px;
   --display:ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --body:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -28,42 +30,42 @@
   --r-xl:20px; --tap:44px;
   --fs-xs:.75rem; --fs-sm:.84rem; --fs-md:.95rem; --fs-lg:1.1rem; --fs-xl:1.45rem; --fs-hero:2.35rem;
   --ease:cubic-bezier(.2,.8,.2,1); --dur:.18s;
-  --surface-3:#ECEEEA;                     /* pressed / inset */
+  --surface-3:#E9EDF8;                     /* pressed / inset */
   --glass:rgba(255,255,255,.82);           /* header and tab bar, over content */
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#121614; --surface:#1A1F1C; --surface-2:#1F2521; --ink:#E9EEE9; --muted:#A3ADA4; --faint:#6F7A71;
-    --line:#2A322D; --line-strong:#3B453E;
-    --accent:#86C69F; --accent-hover:#9DD4B2; --accent-soft:#1D3127; --on-accent:#0F1412;
+    --bg:#101626; --surface:#192238; --surface-2:#1E2840; --ink:#F0F3FF; --muted:#B9C5DC; --faint:#7D89A3;
+    --line:#34415B; --line-strong:#45536F;
+    --accent:#A6B5FF; --accent-hover:#C1CBFF; --accent-soft:#2A365C; --on-accent:#111722;
     --c-blue:#8AB7EA; --c-blue-tint:#18222E; --c-blue-edge:#2D4058;
     --c-gold:#E5B85E; --c-gold-tint:#241E12; --c-gold-edge:#4C3D1C;
     --c-coral:#EC9A7A; --c-coral-tint:#2A1B15; --c-coral-edge:#57362A;
     --c-rose:#E592BC; --c-rose-tint:#2A1821; --c-rose-edge:#573248;
     --c-slate:#9BB6C4; --c-slate-tint:#1B2226; --c-slate-edge:#374851;
     --c-teal:#74CFC5; --c-teal-tint:#172624; --c-teal-edge:#2E4A47; --c-purple:#C9A6EE; --c-purple-tint:#241C2E; --c-purple-edge:#46365A; --c-green:#A7D17E; --c-green-tint:#1C2416; --c-green-edge:#3A4A2C;
-    --joint:#6CC4A6; --invest:#B59EE0; --cat-fixed:#8FB0BD;
-    --ok:#8FD3A6; --ok-soft:#18291F; --warn:#E9B86A; --warn-soft:#2B2314; --bad:#F2998C; --bad-soft:#2E1B18;
-    --attn:#F08A55; --unalloc:#323A35; --shadow:none; color-scheme:dark;
-    --surface-3:#242B27; --glass:rgba(22,27,24,.86);
-    --hero:#243433; --p-mint:#1B2A25; --p-sky:#1A242C; --p-mauve:#272127; --p-sand:#2A2517;
+    --joint:#A6ACE8; --invest:#B59EE0; --cat-fixed:#8FB0BD;
+    --ok:var(--accent); --ok-soft:var(--accent-soft); --warn:#E9B86A; --warn-soft:#2B2314; --bad:#F2998C; --bad-soft:#2E1B18;
+    --attn:#F08A55; --unalloc:#2C3753; --shadow:none; color-scheme:dark;
+    --surface-3:#243049; --glass:rgba(21,30,50,.86);
+    --hero:#232E56; --p-mint:#232F4F; --p-sky:#1C2944; --p-mauve:#28243F; --p-sand:#3C332D;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#121614; --surface:#1A1F1C; --surface-2:#1F2521; --ink:#E9EEE9; --muted:#A3ADA4; --faint:#6F7A71;
-  --line:#2A322D; --line-strong:#3B453E;
-  --accent:#86C69F; --accent-hover:#9DD4B2; --accent-soft:#1D3127; --on-accent:#0F1412;
+  --bg:#101626; --surface:#192238; --surface-2:#1E2840; --ink:#F0F3FF; --muted:#B9C5DC; --faint:#7D89A3;
+  --line:#34415B; --line-strong:#45536F;
+  --accent:#A6B5FF; --accent-hover:#C1CBFF; --accent-soft:#2A365C; --on-accent:#111722;
   --c-blue:#8AB7EA; --c-blue-tint:#18222E; --c-blue-edge:#2D4058;
   --c-gold:#E5B85E; --c-gold-tint:#241E12; --c-gold-edge:#4C3D1C;
   --c-coral:#EC9A7A; --c-coral-tint:#2A1B15; --c-coral-edge:#57362A;
   --c-rose:#E592BC; --c-rose-tint:#2A1821; --c-rose-edge:#573248;
   --c-slate:#9BB6C4; --c-slate-tint:#1B2226; --c-slate-edge:#374851;
   --c-teal:#74CFC5; --c-teal-tint:#172624; --c-teal-edge:#2E4A47; --c-purple:#C9A6EE; --c-purple-tint:#241C2E; --c-purple-edge:#46365A; --c-green:#A7D17E; --c-green-tint:#1C2416; --c-green-edge:#3A4A2C;
-  --joint:#6CC4A6; --invest:#B59EE0; --cat-fixed:#8FB0BD;
-  --ok:#8FD3A6; --ok-soft:#18291F; --warn:#E9B86A; --warn-soft:#2B2314; --bad:#F2998C; --bad-soft:#2E1B18;
-  --attn:#F08A55; --unalloc:#323A35; --shadow:none; color-scheme:dark;
-  --surface-3:#242B27; --glass:rgba(22,27,24,.86);
-  --hero:#243433; --p-mint:#1B2A25; --p-sky:#1A242C; --p-mauve:#272127; --p-sand:#2A2517;
+  --joint:#A6ACE8; --invest:#B59EE0; --cat-fixed:#8FB0BD;
+  --ok:var(--accent); --ok-soft:var(--accent-soft); --warn:#E9B86A; --warn-soft:#2B2314; --bad:#F2998C; --bad-soft:#2E1B18;
+  --attn:#F08A55; --unalloc:#2C3753; --shadow:none; color-scheme:dark;
+  --surface-3:#243049; --glass:rgba(21,30,50,.86);
+  --hero:#232E56; --p-mint:#232F4F; --p-sky:#1C2944; --p-mauve:#28243F; --p-sand:#3C332D;
 }
 
 /* ============ accent colours (each person picks one; js/ui/accent.js) ============
@@ -89,7 +91,7 @@
 :root[data-theme="dark"][data-accent="rose"]{ --accent:#F29CC3; --accent-hover:#F6B6D3; --accent-soft:#3A1D2B; --on-accent:#1F0E16; }
 :root[data-theme="dark"][data-accent="amber"]{ --accent:#F2C46B; --accent-hover:#F6D28E; --accent-soft:#352912; --on-accent:#1C1508; }
 /* each accent's light version, for the dark hero cards (Phase 7C redesign): the same in light and dark mode */
-:root{ --acc-d:#86C69F; --on-acc-d:#0F1412; }
+:root{ --acc-d:#A6B5FF; --on-acc-d:#111722; }
 :root[data-accent="mint"]{ --acc-d:#7FD4A8; --on-acc-d:#0D1611; } :root[data-accent="ocean"]{ --acc-d:#7FB9F2; --on-acc-d:#0B1420; } :root[data-accent="lavender"]{ --acc-d:#B9A6F5; --on-acc-d:#14101F; }
 :root[data-accent="coral"]{ --acc-d:#F4A285; --on-acc-d:#1E110C; } :root[data-accent="rose"]{ --acc-d:#F29CC3; --on-acc-d:#1F0E16; } :root[data-accent="amber"]{ --acc-d:#F2C46B; --on-acc-d:#1C1508; }
 .acc-sw[data-accent-pick="mint"]{ --sw:#2E7553; } .acc-sw[data-accent-pick="ocean"]{ --sw:#2766AE; } .acc-sw[data-accent-pick="lavender"]{ --sw:#6A4FBF; } .acc-sw[data-accent-pick="coral"]{ --sw:#A9472A; } .acc-sw[data-accent-pick="rose"]{ --sw:#AE3D6E; } .acc-sw[data-accent-pick="amber"]{ --sw:#875A00; }
@@ -1915,16 +1917,16 @@ body.setting-up::before, body.signed-out::before{ background:transparent; }
 
 /* the hero card: a dark slate card, whatever the theme; everything inside it reads the dark colours */
 :is(.b-income, .nw-hero, .sp-sum, .gl-sum, .iv-hero, .pg-hero).card{
-  --bg:var(--hero); --surface:var(--hero); --surface-2:#38494C; --surface-3:#405256; --ink:#F3F7F5; --muted:#BAC7C3; --faint:#8C9A96;
-  --line:#435559; --line-strong:#56696D;
+  --bg:var(--hero); --surface:var(--hero); --surface-2:#2C3866; --surface-3:#344172; --ink:#F3F5FF; --muted:#C0C8E2; --faint:#8E98B8;
+  --line:#3A4675; --line-strong:#4A5688;
   --accent:var(--acc-d); --accent-hover:var(--acc-d); --accent-soft:color-mix(in srgb, var(--acc-d) 20%, var(--hero)); --on-accent:var(--on-acc-d);
-  --ok:#8FD3A6; --ok-soft:#2D4A3F; --warn:#F0C27A; --warn-soft:#4A4130; --bad:#F6A396; --bad-soft:#553B39;
+  --ok:var(--acc-d); --ok-soft:color-mix(in srgb, var(--acc-d) 20%, var(--hero)); --warn:#F0C27A; --warn-soft:#4A4130; --bad:#F6A396; --bad-soft:#553B39;
   --c-blue:#8AB7EA; --c-blue-tint:#34475A; --c-gold:#E9C06A; --c-gold-tint:#4A4430; --c-coral:#EFA185; --c-coral-tint:#4F3B34;
   --c-rose:#E99AC2; --c-rose-tint:#4D3545; --c-slate:#A9C3D0; --c-slate-tint:#37494F;
   --c-teal:#7AD3C9; --c-teal-tint:#31494A; --c-purple:#CDAEF0; --c-purple-tint:#433A52; --c-green:#ADD585; --c-green-tint:#3B4A36;
-  --joint:#72CBAD; --invest:#BBA6E6; --cat-fixed:#9BBAC6; --unalloc:#4A5B5E;
-  --p-mint:#38494C; --p-sky:#38494C; --p-mauve:#38494C; --p-sand:#38494C;
-  color-scheme:dark; color:var(--ink); background:var(--hero); border-color:transparent; box-shadow:0 22px 44px -26px rgba(16,26,26,.6);
+  --joint:#A6ACE8; --invest:#BBA6E6; --cat-fixed:#9BBAC6; --unalloc:#3D4878;
+  --p-mint:#2C3866; --p-sky:#2C3866; --p-mauve:#2C3866; --p-sand:#2C3866;
+  color-scheme:dark; color:var(--ink); background:var(--hero); border-color:transparent; box-shadow:0 22px 44px -26px rgba(16,22,48,.6);
 }
 .gl-sum .gl-bar span{ background:var(--hl); }
 :is(.b-income, .nw-hero, .sp-sum, .gl-sum, .iv-hero, .pg-hero) .seg{ background:rgba(255,255,255,.08); }
@@ -2268,7 +2270,7 @@ dialog.sheet::backdrop{ animation:fade-in .24s var(--ease); }
 .acc-mini::-webkit-scrollbar{ display:none; }
 .acc-mini-sw{ flex:none; width:34px; height:34px; border-radius:50%; border:0; padding:0; background:var(--sw); color:transparent; display:grid; place-items:center; cursor:pointer; }
 .acc-mini-sw svg{ width:16px; height:16px; }
-.acc-mini-sw[aria-checked="true"]{ color:#0E1412; box-shadow:0 0 0 3px var(--hero, #2D3C3F), 0 0 0 5px var(--sw); }
+.acc-mini-sw[aria-checked="true"]{ color:#0E1412; box-shadow:0 0 0 3px var(--hero, #1E2748), 0 0 0 5px var(--sw); }
 .acc-mini-sw:focus-visible{ outline:2px solid var(--ink); outline-offset:3px; }
 .ob-look .seg-look{ max-width:320px; }
 /* opening it on a short screen: the picture steps aside so nothing needs scrolling */

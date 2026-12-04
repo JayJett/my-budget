@@ -14,7 +14,9 @@ const lum = hex => {
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const vars = block => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3})(?![0-9A-Fa-f])/g)].map(m => [m[1], m[2]]));
 const tokens = sel => { const text = sel.includes('data-accent="indigo"') ? indigo : css; const i = Math.max(text.indexOf(sel + "{"), text.indexOf(sel + " {")); assert.ok(i >= 0, `missing ${sel}`); return vars(text.slice(i, text.indexOf("}", i))); };
-const base = { light: tokens(":root"), dark: tokens(':root[data-theme="dark"]') };
+// Phase 13A: "good news" is the accent (it was green), so --ok and --ok-soft point at --accent and --accent-soft
+const withOk = t => ({ ...t, ok: t.ok || t.accent, "ok-soft": t["ok-soft"] || t["accent-soft"] });
+const base = { light: withOk(tokens(":root")), dark: withOk(tokens(':root[data-theme="dark"]')) };
 
 for (const { key, label } of ACCENTS) {
   test(`${label}: readable in light and dark mode`, () => {
@@ -29,9 +31,9 @@ for (const { key, label } of ACCENTS) {
   });
 }
 
-test("eleven named accents, Indigo for new users and Mint for existing users without a choice", () => {
+test("eleven named accents, Indigo for everyone by default (Phase 13A); Mint is still a choice", () => {
   assert.deepEqual(ACCENTS.map(a => a.key), ["indigo", "mint", "emerald", "teal", "ocean", "sky", "lavender", "purple", "rose", "coral", "amber"]);
-  assert.equal(DEFAULT_ACCENT, "mint");
+  assert.equal(DEFAULT_ACCENT, "indigo");
   assert.equal(NEW_USER_ACCENT, "indigo");
 });
 
@@ -49,6 +51,7 @@ test("legacy dark hero card tokens remain readable", () => {
   const block = sel => { const i = css.indexOf(sel); assert.ok(i >= 0, `missing ${sel}`); return vars(css.slice(i, css.indexOf("}", css.indexOf("{", i)))); };
   for (const mode of ["light", "dark"]) {
     const hero = base[mode].hero, h = block(":is(.b-income, .nw-hero, .sp-sum, .gl-sum, .iv-hero, .pg-hero).card{");
+    h.ok = h.ok || css.match(/:root\{ --acc-d:(#[0-9A-Fa-f]{6})/)[1]; // good news on the hero card: the accent's light version
     for (const k of ["ink", "muted", "ok", "warn", "bad", "c-blue", "c-gold", "c-coral", "c-rose", "c-slate", "c-teal", "c-purple", "c-green", "joint", "invest"])
       assert.ok(ratio(h[k], hero) >= 4.5, `${mode}: ${k} on the hero card is ${ratio(h[k], hero).toFixed(2)}:1`);
     assert.ok(ratio(h.muted, h["surface-2"]) >= 4.5, `${mode}: muted text on a hero tile`);
@@ -66,6 +69,9 @@ test("Indigo setup surfaces keep text, status and all accents readable in both t
   const light = vars(indigo.slice(indigo.indexOf("{"), indigo.indexOf("}")));
   const darkStart = indigo.indexOf("--ind-dark-canvas");
   const dark = vars(indigo.slice(darkStart, indigo.indexOf("}", darkStart)));
+  // Phase 13A: "good" is the accent; check it with Indigo's own accent in each theme
+  light["ind-good"] = light["ind-good"] || tokens(':root[data-accent="indigo"]').accent;
+  dark["ind-dark-good"] = dark["ind-dark-good"] || tokens(':root[data-theme="dark"][data-accent="indigo"]').accent;
   for (const [mode, palette, prefix] of [["light", light, "ind-"], ["dark", dark, "ind-dark-"]]) {
     const backgrounds = ["canvas", "surface", "soft"].map(k => palette[prefix + k]);
     const foregrounds = ["ink", "muted", "warn", "good"].map(k => palette[prefix + k]);

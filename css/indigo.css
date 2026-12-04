@@ -4,7 +4,7 @@
   --ind-canvas:#f2f4fb; --ind-surface:#fff; --ind-ink:#18213b; --ind-muted:#4b5871;
   --ind-line:#dce2ee; --ind-soft:#e9edf8; --ind-nav:#fbfcff;
   --ind-hero:#e5ebff; --ind-hero-end:#f0f4ff;
-  --ind-good:#216448; --ind-good-bg:#e0f0e9; --ind-warn:#87361d; --ind-warn-bg:#fbe9de;
+  --ind-good:var(--accent); --ind-good-bg:var(--accent-soft); --ind-warn:#87361d; --ind-warn-bg:#fbe9de;
   --ind-warm:#f6eee1;
   --ind-space:4px; --ind-gutter:calc(5 * var(--ind-space)); --ind-radius:22px; --ind-target:44px;
   --ind-font:Inter,"Segoe UI",system-ui,sans-serif;
@@ -13,7 +13,7 @@
   --ind-dark-canvas:#101626; --ind-dark-surface:#192238; --ind-dark-ink:#f0f3ff; --ind-dark-muted:#b9c5dc;
   --ind-dark-line:#34415b; --ind-dark-soft:#232f49; --ind-dark-nav:#151e32;
   --ind-dark-hero:#232e56; --ind-dark-hero-end:#1b2443;
-  --ind-dark-good:#abdcc3; --ind-dark-good-bg:#1a3a32; --ind-dark-warn:#ffc3a9; --ind-dark-warn-bg:#482e2b;
+  --ind-dark-good:var(--accent); --ind-dark-good-bg:var(--accent-soft); --ind-dark-warn:#ffc3a9; --ind-dark-warn-bg:#482e2b;
   --ind-dark-warm:#3c332d;
 }
 :root[data-theme="dark"] {
@@ -48,7 +48,7 @@
 .top .hh-trigger { display:grid; grid-template-columns:auto minmax(0,1fr) auto; min-height:var(--ind-target); margin:0 0 0 -4px; padding:4px; gap:8px; }
 .top .hh-av { width:34px; height:34px; border-radius:10px; box-shadow:none; }
 .top .brand-product { display:block; color:var(--ind-ink); font-size:.9375rem; font-weight:760; letter-spacing:-.025em; }
-.top .brand-t { color:var(--ind-muted); font-size:.8125rem; font-weight:600; }
+.top .brand-t { color:var(--ind-ink); font-size:.9375rem; font-weight:760; letter-spacing:-.02em; }
 .top .hh-caret { width:12px; align-self:end; margin-bottom:3px; color:var(--ind-muted); }
 .top .brand small { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%); }
 .top .save-area { flex:none; gap:0; }
@@ -71,10 +71,14 @@ body.signed-out #tabs { display:none; }
 #tabs .tab .ti svg { width:19px; height:19px; }
 #tabs .tab .tl { display:block; white-space:nowrap; }
 #tabs .tab .ts, #tabs .tab .mark { display:none; }
+/* Phase 13A: the selected tab is shown by colour and weight only (no box behind it) */
+#tabs .tab, #tabs .tab .ti { transition:color var(--m-std) var(--m-ease); }
+#tabs .tab .ti, #tabs .tab:hover .ti, #tabs .tab[aria-selected="true"] .ti { background:none !important; }
+#tabs .tab .ti svg { transition:transform var(--m-fast) var(--m-ease); }
+#tabs .tab:hover { color:var(--ind-ink); }
 #tabs .tab[aria-selected="true"] { color:var(--accent); font-weight:800; }
-#tabs .tab[aria-selected="true"] .ti { background:var(--accent-soft); }
-#tabs .tab:hover .ti { background:var(--ind-soft); }
-#tabs .tab[aria-selected="true"]:hover .ti { background:var(--accent-soft); }
+#tabs .tab[aria-selected="true"] .ti svg { stroke-width:2.1; }
+#tabs .tab:active .ti svg { transform:scale(.9); }
 #tabs .tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 body:not(.signed-out,.setting-up) :is(.toast,.update-bar,.tinv) { bottom:calc(52px + 2rem + env(safe-area-inset-bottom, 0px)); }
 body:has(#app .home)::before { background:var(--ind-canvas); }
@@ -524,3 +528,87 @@ html:has(#app .ind-wealth) { scroll-padding-block:68px calc(58px + 1.875rem + en
 #app .welcome p { color:var(--ind-muted); }
 #app .ro-note { background:var(--ind-soft); }
 .toast { color:var(--ind-ink); background:var(--ind-surface); border:1px solid var(--ind-line); }
+
+/* ============ Phase 13A: polish ============ */
+/* One set of motion values for the whole app */
+:root { --m-fast:120ms; --m-std:200ms; --m-enter:280ms; --m-ease:cubic-bezier(.22,.8,.24,1); --m-exit:cubic-bezier(.4,0,.8,.4); }
+:root[data-motion="reduce"] { --m-fast:0ms; --m-std:0ms; --m-enter:0ms; }
+@media (prefers-reduced-motion: reduce) { :root { --m-fast:0ms; --m-std:0ms; --m-enter:0ms; } }
+
+/* Header: the save status only appears when there's something to say (saving, offline, paused, view only, a problem) */
+.top .save-state:not(.wait,.off,.offline,.paused,.dirty,.ro) { display:none; }
+
+/* Disclosures: one style everywhere (padding inside the card, a chevron, the same height) */
+details.ind-detail { padding:0 16px !important; transition:background-color var(--m-std) var(--m-ease); }
+details.ind-detail[open] { padding-bottom:16px !important; }
+details.ind-detail > summary { list-style:none; display:flex !important; align-items:center; gap:12px; min-height:52px; padding:14px 0 !important; margin:0;
+  font:720 .9375rem/1.3 var(--ind-font); color:var(--ind-ink); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+details.ind-detail > summary::-webkit-details-marker { display:none; }
+details.ind-detail > summary::marker { content:""; }
+details.ind-detail > summary::after { content:""; flex:none; margin-left:auto; width:7px; height:7px; border-right:2px solid var(--ind-muted); border-bottom:2px solid var(--ind-muted);
+  transform:translateY(-2px) rotate(45deg); transition:transform var(--m-std) var(--m-ease); }
+details.ind-detail[open] > summary::after { transform:translateY(2px) rotate(-135deg); }
+details.ind-detail > summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:10px; }
+details.ind-detail[open] > :not(summary) { animation:ind-reveal var(--m-enter) var(--m-ease) both; }
+@keyframes ind-reveal { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+
+/* Page actions sit on the right now the big titles have gone */
+.ind-page-head { justify-content:flex-end !important; min-height:36px !important; }
+.top .hh-caret { align-self:center; margin:0; }
+
+/* Empty states: centred, one primary action */
+.sp-empty, .gl-first, .pg-empty { text-align:center; }
+:is(.sp-empty, .gl-first, .pg-empty) :is(.btn, .ind-primary, button.primary) { margin-inline:auto; }
+.ind-wealth .sp-empty .btn { display:flex; justify-content:center; }
+
+/* Amounts: "$1,200/fn" on one line, not stacked */
+.ex-amt { flex-direction:row !important; align-items:baseline !important; justify-content:flex-end; gap:1px; }
+
+/* Tours and tour invitations: Indigo surfaces, softer dimming, one shape and shadow */
+.tour-spot { border-radius:16px; box-shadow:0 0 0 9999px rgba(14,19,38,.52); outline-offset:2px; }
+.tour-card { border:0; border-radius:20px; background:var(--ind-surface); color:var(--ind-ink); font-family:var(--ind-font);
+  box-shadow:0 24px 48px -20px rgba(16,22,48,.5), 0 0 0 1px var(--ind-line); animation:ind-pop var(--m-enter) var(--m-ease) both; }
+.tour-card h3 { font:760 1.0625rem/1.3 var(--ind-font); letter-spacing:-.01em; }
+.tour-card p { color:var(--ind-muted); }
+.tour-n { color:var(--accent); font-weight:700; }
+.tour-x:hover, .tour-x:focus-visible { background:var(--ind-soft); }
+.tinv { border:0; border-radius:20px; background:var(--ind-surface); color:var(--ind-ink); font-family:var(--ind-font);
+  box-shadow:0 20px 44px -20px rgba(16,22,48,.5), 0 0 0 1px var(--ind-line); }
+.tinv-ic { border-radius:12px; }
+.tinv-t b { font:740 .9375rem/1.3 var(--ind-font); }
+.tinv-t p { color:var(--ind-muted); }
+@keyframes ind-pop { from { opacity:0; transform:translateY(6px) scale(.98); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .tour-card { animation:none; } }
+:root[data-motion="reduce"] .tour-card { animation:none; }
+
+/* Rows in a list card: edge to edge, with a quiet hover and press (no floating pill inside the card) */
+.ind-list { padding:0; }
+.ind-list :is(> .ind-row, > details > summary.ind-row) { border-radius:0; padding:10px 14px; transition:background-color var(--m-fast) var(--m-ease); }
+.ind-list > :first-child :is(summary.ind-row), .ind-list > .ind-row:first-child { border-radius:var(--ind-radius) var(--ind-radius) 0 0; }
+.ind-list > :last-child :is(summary.ind-row), .ind-list > .ind-row:last-child { border-radius:0 0 var(--ind-radius) var(--ind-radius); }
+.ind-list > :only-child :is(summary.ind-row), .ind-list > .ind-row:only-child { border-radius:var(--ind-radius); }
+.ind-row:hover { background:color-mix(in srgb, var(--ind-ink) 4%, transparent); }
+.ind-row:active { background:color-mix(in srgb, var(--ind-ink) 8%, transparent); }
+@media (hover:none) { .ind-row:hover { background:none; } .ind-row:active { background:color-mix(in srgb, var(--ind-ink) 8%, transparent); } }
+.ind-list > .ind-row:focus-visible { outline-offset:-3px; border-radius:inherit; }
+/* a good state is shown by its icon; the words stay ink, so a calm card doesn't shout */
+.ind-positive + .ind-row-copy strong { color:inherit; }
+.ind-row { box-sizing:border-box; }
+
+/* Motion: the older timing names now point at the shared values above, so every drawer, sheet, menu,
+   toggle and tour uses the same speeds and easing (and all of them go still with Reduced motion) */
+:root { --dur:var(--m-std); --m-sel:var(--m-std); --m-step:var(--m-enter); --m-sheet:var(--m-enter); --m-spring:var(--m-enter);
+  --ease:var(--m-ease); --ease-out:var(--m-ease); --ease-spring:var(--m-ease); }
+.drawer.dr-leave, .pop.as-sheet.closing { transition-duration:var(--m-std); transition-timing-function:var(--m-exit); }
+.hh-pop { transform-origin:top left; transition:opacity var(--m-std) var(--m-ease), transform var(--m-std) var(--m-ease); }
+.hh-pop.out { transition-duration:var(--m-fast); transition-timing-function:var(--m-exit); }
+/* dimmed backgrounds: a deep indigo tint, not the old green-black */
+.dr-back, .pop-back { background:rgba(14,19,38,.45); }
+dialog.sheet::backdrop { background:rgba(14,19,38,.45); }
+/* the new tab fades in (opacity only, so nothing shifts under your finger) */
+#app.tab-in > * { animation:ind-fade var(--m-enter) var(--m-ease) both; }
+@keyframes ind-fade { from { opacity:0; } to { opacity:1; } }
+/* pressed states: a small, consistent give on anything you tap */
+:is(.ind-primary, .btn, .ind-link, .wl-t, .seg button):active:not(:disabled) { transform:scale(.98); transition:transform var(--m-fast) var(--m-ease); }
+/* focus rings: one style */
+:is(.ind-primary, .btn, .ind-link, .wl-t, .seg button, .hh-trigger, .me-btn, .bell-btn):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }

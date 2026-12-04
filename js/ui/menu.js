@@ -65,7 +65,7 @@ const toursView = () => `${subHead("Guided tours")}<div class="dr-sec dr-tours">
 
 export function openMenu(trigger) {
   closeHouseholdMenu();
-  openDrawer({ html: mainMenu(), label: "Account menu", from: "left", trigger, onAction: menuAct, className: "dr-menu" });
+  openDrawer({ html: mainMenu(), label: "Account menu", from: "right", /* Phase 13A: same side as its button */ trigger, onAction: menuAct, className: "dr-menu" });
 }
 
 export function menuAct(b) {

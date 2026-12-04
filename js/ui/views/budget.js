@@ -156,7 +156,7 @@ export function view() {
 
   // Phones: one column in this order. Wide screens: income, status and fair split on the left; allocations on the right.
   const canRebalance = !ro && S.accounts.length > 1 && app.C?.incTotal > 0;
-  return `<div class="ind-finance budget"><div class="ind-page-head"><h2 class="ind-title">Budget</h2>${canRebalance ? '<button class="ind-link" data-rb-open type="button">Rebalance</button>' : ""}</div>
+  return `<div class="ind-finance budget"><div class="ind-page-head"><h2 class="sr-only">Budget</h2>${canRebalance ? '<button class="ind-link" data-rb-open type="button">Rebalance</button>' : ""}</div>
     <div class="b-col">${income}${status}</div><div class="b-col">${allocs}${!ro && !ui.reorder ? '<button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder allocations</button>' : ""}${payday}${multi ? fair : `<div id="fairSec" hidden></div>`}${insights.replace(/<\/section>$/, note + "</section>")}</div></div>`;
 }
 

@@ -1,4 +1,5 @@
-/* A side drawer (Phase 7D.2): the account menu slides in from the left, notifications from the right.
+/* A side drawer (Phase 7D.2): the account menu and notifications slide in from the right, the side their
+   buttons are on (Phase 13A; the account menu used to come from the left).
 
    - The page behind dims, can't scroll (the shared lockScroll from dom.js), can't be tapped or reached
      with the keyboard (inert), and is exactly where it was when the drawer closes.

@@ -8,7 +8,7 @@ import { $, esc, trunc } from "./dom.js";
 
 /* Same colour = same account everywhere. Personal accounts take shades of their owner's colour. */
 const FAM = {
-  joint: ["#2C846B", "#55A88A", "#86C5AC", "#1D654F", "#B2DCCA"],
+  joint: ["#4C56C9", "#7A82DA", "#A6ACE8", "#363FA0", "#CDD0F3"], // Phase 13A: Indigo shades (were green)
   invest: ["#7A5AB0", "#9A7DC9", "#5C4287", "#C0AEE0"],
   other: ["#8A6D55", "#A88B72", "#6B5240", "#C9B19C"],
 };
