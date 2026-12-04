@@ -395,7 +395,13 @@
             return { data: {}, error: null };
           },
           async signInWithOAuth(c) { fake.authCalls.push({ name: "oauth", provider: c.provider, redirectTo: c.options && c.options.redirectTo }); return { data: { url: "about:blank" }, error: null }; },
-          async signInWithPassword(c) { fake.authCalls.push({ name: "signIn", email: c.email }); setTimeout(() => emitAuth("SIGNED_IN", signIn()), 0); return { error: null }; },
+          async signInWithPassword(c) {
+            fake.authCalls.push({ name: "signIn", email: c.email });
+            if (offline()) return { data: {}, error: { message: "Failed to fetch" } };
+            if (c.password === "wrong-password") return { data: {}, error: { message: "Invalid login credentials", status: 400 } }; // (Phase 13C.1.2)
+            setTimeout(() => emitAuth("SIGNED_IN", signIn()), 0); return { error: null };
+          },
+          async resetPasswordForEmail(email, o) { fake.authCalls.push({ name: "resetPassword", email, redirect: o && o.redirectTo }); return { data: {}, error: null }; },
           async updateUser(c) {
             fake.authCalls.push({ name: "updateUser", ...copy(c) });
             if (c.data) Object.assign(user.user_metadata, c.data);

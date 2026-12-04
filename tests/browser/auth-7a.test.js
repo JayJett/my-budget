@@ -110,8 +110,8 @@ test("sign up → 'check your email' with the address and a link to open (no cod
   await page.fill('#fSignup [name="name"]', "Sam"); await page.fill('#fSignup [name="email"]', "sam@example.com"); await page.fill('#fSignup [name="password"]', "longenough1");
   await page.click('#fSignup button[type="submit"]');
   await page.waitForSelector("#vWait");
-  assert.match(await page.textContent(".auth-card"), /sam@example\.com/);
-  assert.match(await page.textContent(".auth-card"), /Tap the link in it/);
+  assert.match(await page.textContent("#auth .au"), /sam@example\.com/);
+  assert.match(await page.textContent("#auth .au"), /Tap the link in it/);
   assert.equal(await page.locator("#fVerify, .otp").count(), 0, "no code to type");
   assert.equal((await auth(page, "signUp"))[0].data.accent, "indigo", "only new registrations are seeded with Indigo");
   assert.equal((await auth(page, "signUp"))[0].redirect.endsWith("/"), true, "the confirmation link comes back to the app");
@@ -129,7 +129,7 @@ test("refreshing while waiting keeps the 'check your email' screen; 'send a new 
   assert.equal(await page.isDisabled('[data-auth="resend"]'), true);
   assert.deepEqual((await auth(page, "resend")).map(c => c.type), ["signup"]);
   await page.reload(); await page.waitForSelector("#vWait");
-  assert.match(await page.textContent(".auth-card"), /sam@example\.com/);
+  assert.match(await page.textContent("#auth .au"), /sam@example\.com/);
   assert.match(await page.textContent('[data-auth="resend"]'), /\(\d+s\)/, "the wait carries on after a refresh");
   assert.equal((await auth(page, "resend")).length, 0, "refreshing never sends another email by itself");
   await page.click('[data-auth="signup"][data-forget]');
