@@ -115,7 +115,7 @@ test("Continue shows the next step every time, at 320, 375, 390, 402 and 430 wid
       await page.click('.su-foot [data-sa="confirm"]'); await page.waitForSelector(".su-done");
       await assertWhole(page, `${tag} finished`);
       assert.match(await page.textContent(".su-body"), /You’re ready for payday[\s\S]*Your plan is saved/);
-      if (snap) await shot(page, `done-${tag}`);
+      if (snap) { await page.waitForTimeout(400); await shot(page, `done-${tag}`); }
       assert.equal(await writes(page), 1, "saved once");
       assert.deepEqual(errors, []); await ctx.close();
     }
@@ -225,7 +225,7 @@ test("finishing offline: says it's only on this phone, keeps the setup until the
   assert.match(body, /hasn’t reached your household yet/);
   assert.doesNotMatch(body, /Your plan is saved|ready for payday/, "never says it's saved when it's only queued");
   await assertWhole(page, "done, offline");
-  await shot(page, "done-offline-390");
+  await page.waitForTimeout(400); await shot(page, "done-offline-390");
   const draftKeys = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("mb-setup-v1-")));
   assert.equal((await draftKeys()).length, 1, "the setup is kept on this phone until the server confirms");
   assert.equal(await fake(page, () => Object.keys(window.__fake.households[0].budget || {}).length), 0, "nothing reached the server");
@@ -267,6 +267,8 @@ test("skeletons: light and dark, every kind; one short line for screen readers; 
       assert.doesNotMatch(a.said, /\$|\d/);
       assert.equal(a.anim, "skPulse"); assert.equal(a.wide, true);
       assert.equal(a.bg, scheme === "dark" ? "rgb(16, 22, 38)" : "rgb(242, 244, 251)", "the Indigo canvas, light or dark");
+      await page.evaluate(() => document.querySelector("#toast")?.classList.remove("on")); // (the test data's "upgraded" note)
+      await page.waitForTimeout(250);
       await page.screenshot({ path: join(SHOTS, `p13c11-skeleton-${kind}-390-${scheme}.png`) });
     }
     // Reduce Motion: the device setting, then the app's own setting
@@ -286,6 +288,7 @@ test("a skeleton never hides a problem for ever: after a while it says so and of
   await page.waitForSelector("#auth .sk-slow:not([hidden])");
   assert.match(await page.textContent("#auth .sk-slow"), /taking longer than usual/);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#auth .sk-in")).animationName), "none", "it stops pulsing");
+  await page.evaluate(() => document.querySelector("#toast")?.classList.remove("on")); await page.waitForTimeout(250);
   await page.screenshot({ path: join(SHOTS, "p13c11-skeleton-stalled-390-light.png") });
   await page.click("#auth [data-sk-retry]");
   assert.equal(await page.evaluate(() => window.__retried), true);

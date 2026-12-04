@@ -133,7 +133,7 @@ They cover:
 **Results on this branch:**
 - Unit: `npm test`, 367 passing, in both Pacific/Auckland and UTC time.
 - Database (disposable local Postgres): `npm run test:sql`, 113 passing.
-- Browser: `npm run test:browser`, full suite. The result is in the PR description.
+- Browser: `npm run test:browser`, full suite (Chromium), **372 passing, 0 failing**.
 
 The household isolation, permissions and money-maths suites are part of those runs and are unchanged.
 
