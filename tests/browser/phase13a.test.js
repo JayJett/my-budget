@@ -148,3 +148,37 @@ test("Wealth: the over-earmark note and badge are amber warnings; Edit assumptio
   assert.ok(Math.abs(b[0] - b[1]) < 2, `Edit assumptions fills its column (${b})`);
   assert.deepEqual(errors, []); await ctx.close();
 });
+
+test("motion: one set of timings, all zero under Reduced Motion (the phone's setting or the app's) (13A.2)", { skip }, async () => {
+  const read = page => page.evaluate(() => { const r = getComputedStyle(document.documentElement), d = document.querySelector(".drawer"); return { std: r.getPropertyValue("--m-std").trim(), enter: r.getPropertyValue("--m-enter").trim(), sheet: r.getPropertyValue("--m-sheet").trim() }; });
+  const a = await open(rich(), { ...phone, storage: ALL_DONE, hash: "home", waitFor: "#app .home", motion: "no-preference" });
+  const m = await read(a.page);
+  assert.deepEqual([m.std, m.enter], ["200ms", "280ms"]);
+  assert.match(m.sheet, /var\(--m-enter\)|280ms/, "older timing names follow the shared ones");
+  // the app's own Reduced motion setting
+  await a.page.evaluate(() => { document.documentElement.dataset.motion = "reduce"; });
+  assert.deepEqual(Object.values(await read(a.page)).slice(0, 2), ["0ms", "0ms"]);
+  assert.deepEqual(a.errors, []); await a.ctx.close();
+  // the phone's Reduce Motion
+  const b = await open(rich(), { ...phone, storage: ALL_DONE, hash: "home", waitFor: "#app .home", motion: "reduce" });
+  assert.deepEqual(Object.values(await read(b.page)).slice(0, 2), ["0ms", "0ms"]);
+  assert.deepEqual(b.errors, []); await b.ctx.close();
+});
+
+test("320px: account details wrap between words and debts read '$6,000 owed' (13A.2)", { skip }, async () => {
+  const { page, errors, ctx } = await open(rich(), { device: { viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true }, storage: ALL_DONE, hash: "wealth/accounts", waitFor: "#app .nw-page" });
+  await settle(page);
+  const r = await page.evaluate(() => {
+    const owed = [...document.querySelectorAll(".ex-amt.owed")].map(e => e.innerText.replace(/\s+/g, " ").trim());
+    return { owed, sideways: document.documentElement.scrollWidth > innerWidth + 1 };
+  });
+  assert.equal(r.sideways, false);
+  assert.ok(r.owed.every(t => /\$[\d,]+ owed$/.test(t)), JSON.stringify(r.owed));
+  // the word "Investments" sits on one line (it used to split into "Investme" + "nts")
+  const lines = await page.evaluate(() => {
+    const el = [...document.querySelectorAll('.ex-row .ex-sub [data-k$=".sub"]')].find(s => s.textContent === "Investments"), r = document.createRange();
+    r.selectNodeContents(el.firstChild); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size;
+  });
+  assert.equal(lines, 1, "a whole word");
+  assert.deepEqual(errors, []); await ctx.close();
+});

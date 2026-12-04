@@ -358,7 +358,7 @@ html:has(#app .ind-wealth) { scroll-padding-block:68px calc(58px + 1.875rem + en
 .ind-wealth .nw-over { margin:0; }
 .ind-wealth .nw-owner { color:var(--ind-muted); font-weight:650; }
 .ind-wealth .ex-sub > :is(.nw-owner,[data-k$=".sub"]) { display:inline; }
-.ind-wealth .nw-owner::after { content:" · "; white-space:pre; }
+.ind-wealth .nw-owner::after { content:" · "; white-space:pre-wrap; } /* (pre-wrap: the line can wrap after the dot, never inside a word) */
 .ind-wealth .ex-row .ex-sub { display:block; }
 .ind-wealth .nw-manual { font-size:.8125rem; margin-bottom:0; }
 .ind-wealth .sp-list { margin:0; }
@@ -370,7 +370,7 @@ html:has(#app .ind-wealth) { scroll-padding-block:68px calc(58px + 1.875rem + en
 .ind-wealth .ex-gh .ex-gt { display:none; }
 .ind-wealth .ex-row { color:var(--ind-ink); min-height:54px; }
 .ind-wealth .ex-row .ex-name { color:var(--ind-ink); white-space:normal; overflow-wrap:anywhere; }
-.ind-wealth .ex-row .ex-sub { color:var(--ind-muted); white-space:normal; overflow-wrap:anywhere; }
+.ind-wealth .ex-row .ex-sub { color:var(--ind-muted); white-space:normal; overflow-wrap:break-word; }
 .ind-wealth .ex-row .ex-amt { max-width:12ch; text-align:right; white-space:normal; overflow-wrap:anywhere; }
 .ind-wealth .icon-add { min-width:44px; min-height:44px; margin-inline-start:auto; }
 .ind-wealth .ex-prog.nw-em { display:none; }
@@ -618,3 +618,8 @@ dialog.sheet::backdrop { background:rgba(14,19,38,.45); }
 .ind-wealth .iv-edit { align-self:stretch; width:100%; justify-content:center; text-align:center; }
 /* ...and the same amber on account rows (e.g. "Over-earmarked by $1,200"), so the note and the row agree */
 .ind-wealth .ex-row .chip.bad { background:var(--warn-soft); color:var(--warn); }
+
+/* Phase 13A.2: a row's details wrap between words, never inside one ("Investme-nts" at 320px), and a
+   debt reads "$6,000 owed" with a space */
+:is(.ind-finance, .ind-wealth) .ex-row :is(.ex-sub, .a-meta), .ind-finance .alloc-row .a-meta { overflow-wrap:break-word; word-break:normal; }
+.ex-amt.owed small:not(:empty) { margin-left:.3em; }
