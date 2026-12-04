@@ -102,7 +102,7 @@ const iconFor = (parts) => { const a = app.state.accounts.find(x => x.id === par
 
 function rowHTML(g, done, busy, ticking, choose) {
   const multi = g.parts.length > 1;
-  const sub = g.kind === "aside" ? "No destination yet" : "";
+  const sub = ""; // Phase 13A.2: "No destination yet" repeated what the "Set aside" heading above these rows says
   const check = ticking && tickable(g) ? `<button type="button" class="pb-check" role="checkbox" aria-checked="${done}" data-pb-tick="${esc(g.key)}"${busy ? ' aria-busy="true" aria-disabled="true"' : ""} aria-label="${esc(`${VERB[g.kind]} ${g.name}: ${$c(g.cents)}`)}"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>` : "";
   return `<li class="pb-row ${g.kind}${done ? " done" : ""}">
     ${check || `<span class="pb-static ind-row-icon ind-pastel" aria-hidden="true">${iconFor(g.parts)}</span>`}
