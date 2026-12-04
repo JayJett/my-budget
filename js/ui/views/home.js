@@ -91,8 +91,8 @@ function allocationRow(C) {
   const status = planStatus(C);
   if (status.k === "none") return "";
   const title = status.k === "ok" ? "Pay fully allocated" : status.k === "over" ? "Pay is overallocated" : "Pay still to allocate";
-  const sub = status.k === "ok" ? C.people.filter(p => p.annual > 0).map(label).join(" · ") :
-    per(C, status.k === "over" ? status.over : status.left);
+  // Phase 13A.2: a finished plan needs no line underneath (it listed everyone's names); what's left or over still shows
+  const sub = status.k === "ok" ? "" : per(C, status.k === "over" ? status.over : status.left);
   return '<button class="ind-row" type="button" data-home-go="budget">' +
     statusRow(title, sub, status.k === "over" ? WARN : CARD, status.k === "over" ? "ind-warning" : "ind-pastel") + '</button>';
 }

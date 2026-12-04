@@ -1,4 +1,4 @@
-/* Gentle reminders: the bell 🔔 in the header, the inbox, and Reminder settings.
+/* Gentle reminders: the bell in the header, the inbox, and Reminder settings.
    Reminders are worked out each morning by the database and the send-reminders function (see
    supabase/migrations/..._reminders.sql); this file shows them and saves each person's switches.
    The rules and wording live in js/model/reminders.js. */
@@ -169,7 +169,7 @@ function drawSettings() {
     review: `<label class="rem-opt">Day of the month <select class="cell" data-pref-n="review_day" aria-label="Day of the month">${days}</select></label>`,
     sink_due: `<label class="rem-opt">Warn me <select class="cell" data-pref-n="due_weeks" aria-label="How many weeks ahead">${DUE_WEEKS.map(w => `<option value="${w}"${P.due_weeks === w ? " selected" : ""}>${w} weeks</option>`).join("")}</select> before</label>`,
   };
-  sheet("Reminder settings", `<p class="set-note">Choose the reminders you’d like for <b>${esc(app.household.name)}</b>. They’re just for you: everyone in the household chooses their own. Each morning at about 8:30, new ones appear under the bell 🔔.</p>
+  sheet("Reminder settings", `<p class="set-note">Choose the reminders you’d like for <b>${esc(app.household.name)}</b>. They’re just for you: everyone in the household chooses their own. Each morning at about 8:30, new ones appear under the bell at the top of the screen.</p>
     <ul class="rem-switches">${REMINDER_TYPES.filter(t => !t.needsPerson || paydayOK()).map(t => `<li><label class="switch-row"><span><b>${esc(t.title)}</b><small>${esc(t.help)}</small></span>
       <input type="checkbox" role="switch" data-pref="${t.pref}"${P[t.pref] ? " checked" : ""}></label>${P[t.pref] && extra[t.pref] ? extra[t.pref] : ""}</li>`).join("")}</ul>
     <div class="msg" id="mRem"></div>

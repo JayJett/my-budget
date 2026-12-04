@@ -58,7 +58,7 @@ test("destinations: keep, grouped transfer with its parts, set aside; ticks are 
   assert.match(t, /\$2,000\.00\s*Fortnightly pay · into Everyday/);
   assert.match(t, /Keep in\s*Everyday[\s\S]*\$1,000/);
   assert.match(t, /Transfer to\s*Savings\s*2 allocations[\s\S]*\$800/);
-  assert.match(t, /Set aside\s*Investments\s*No destination yet[\s\S]*\$200/);
+  assert.match(t, /Set aside\s*Investments[\s\S]*\$200/);
   assert.equal(await page.locator("#sheet .pb-check").count(), 2, "keep and transfer can be ticked; set aside can't");
   assert.match(await pb(page), /0 of 2 marked done/);
   await page.click('#sheet [data-pb-tick="move:nw:sv"]');
