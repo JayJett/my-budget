@@ -12,6 +12,8 @@
      for an ECDSA P-256 key pair, made by tools/make-push-keys.html. It also contains the public half.
    - The matching public key goes in js/config.js (VAPID_PUBLIC_KEY), so browsers can subscribe. */
 
+import { pushEndpoint } from "./push-policy.js";
+
 const enc = new TextEncoder();
 const subtle = globalThis.crypto.subtle;
 
@@ -80,11 +82,14 @@ export async function vapidHeader(endpoint, jwk, subject, now = Date.now()) {
 /** Send one notification. Returns { ok, gone, status }: `gone` means the device has unsubscribed
     (or the app was removed), so its subscription should be forgotten. */
 export async function sendPush(sub, message, { jwk, subject, fetchFn = fetch, ttl = 86400 }) {
+  const endpoint = pushEndpoint(sub.endpoint);
+  if (!endpoint) return { ok: false, gone: false, status: null };
   const body = await encrypt(JSON.stringify(message), sub);
-  const res = await fetchFn(sub.endpoint, {
+  const res = await fetchFn(endpoint, {
     method: "POST",
+    redirect: "error",
     headers: {
-      Authorization: await vapidHeader(sub.endpoint, jwk, subject),
+      Authorization: await vapidHeader(endpoint, jwk, subject),
       "Content-Encoding": "aes128gcm",
       "Content-Type": "application/octet-stream",
       TTL: String(ttl),
@@ -92,5 +97,6 @@ export async function sendPush(sub, message, { jwk, subject, fetchFn = fetch, tt
     },
     body,
   });
+  if (res.redirected) return { ok: false, gone: false, status: res.status };
   return { ok: res.status >= 200 && res.status < 300, gone: res.status === 404 || res.status === 410, status: res.status };
 }
