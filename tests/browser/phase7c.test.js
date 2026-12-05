@@ -26,10 +26,10 @@ const remote = page => fake(page, () => window.__fake.authCalls.filter(c => c.na
 const invite = page => page.waitForSelector(".tinv", { timeout: 4000 });
 
 /* Setup fitting the screen (steps 2–5) is checked by phase13c1.test.js ("screens at 320, 390, 768 and 1440"). */
-test("sign-in: the tagline wraps instead of being cut off", { skip }, async () => {
+test("sign-in at a small width: nothing cut off or sideways", { skip }, async () => {
   const { page, ctx } = await open(null, { init: { signedOut: true }, waitFor: "#fSignin", ...SMALL });
-  const t = await page.$eval(".auth-brand small", el => ({ vis: getComputedStyle(el).display !== "none", cut: el.scrollWidth > el.clientWidth + 1 }));
-  assert.deepEqual(t, { vis: true, cut: false });
+  const t = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth, cut: [...document.querySelectorAll("#auth .au h1, #auth .au-btn, #auth .au-link")].some(el => el.scrollWidth > el.clientWidth + 1) }));
+  assert.deepEqual(t, { wide: false, cut: false });
   await shot(page, "signin-320");
   await ctx.close();
 });
@@ -169,33 +169,28 @@ test("progress saved on your login counts on this device too, and invitations wa
    its own tour on a first visit (above). */
 
 /* ---------------- Phase 7C redesign: the dark welcome and setup ---------------- */
-test("welcome: three swipeable slides, buttons always there, shown once per device; sign-in has a way back", { skip }, async () => {
-  const { page, errors, ctx } = await open(null, { init: { signedOut: true }, waitFor: ".wl", welcome: true, ...PHONE });
-  assert.equal(await page.locator(".wl-slide").count(), 3);
-  assert.equal(await page.isVisible('.wl-acts [data-auth="signup"]'), true);
-  assert.equal(await page.isVisible('.wl-acts [data-auth="signin"]'), true);
+test("welcome: one screen (headline, a sentence, an example plan, two actions), shown once per device; Back works", { skip }, async () => {
+  const { page, errors, ctx } = await open(null, { init: { signedOut: true }, waitFor: '.au[data-au="welcome"]', welcome: true, ...PHONE });
+  assert.equal(await page.locator(".au-demo").count(), 1, "an example of a planned payday");
+  assert.equal(await page.locator('.au-acts [data-auth="signup"]').textContent(), "Get started");
+  assert.equal(await page.isVisible('.au-acts [data-auth="signin"]'), true);
+  assert.equal(await page.locator("#auth .logo, #auth .auth-brand, #auth .hart, #auth .wl-dots").count(), 0, "no logo, wordmark, 3D art or carousel");
   let f = await fits(page); assert.ok(f.h <= f.vh && f.page, `the welcome fits (${f.h} ≤ ${f.vh})`);
   assert.equal(await page.getAttribute('meta[name="theme-color"]', "content"), "#F2F4FB", "Safari's toolbar matches Indigo light");
   await shot(page, "welcome-1");
-  // swipe (scroll the track) and the dots follow; the dots also move the slides
-  await page.$eval("#wlTrack", el => el.scrollTo({ left: el.clientWidth * 2 }));
-  await page.waitForFunction(() => document.querySelector('[data-wl="2"]').getAttribute("aria-current") === "true");
-  await page.click('[data-wl="1"]');
-  await page.waitForFunction(() => document.querySelector('[data-wl="1"]').getAttribute("aria-current") === "true");
-  await shot(page, "welcome-2");
-  // keyboard
-  await page.focus("#wlTrack"); await page.keyboard.press("ArrowLeft");
-  await page.waitForFunction(() => document.querySelector('[data-wl="0"]').getAttribute("aria-current") === "true");
   // Sign in → the form, with a back arrow; the welcome isn't shown again on this device
-  await page.click('.wl-acts [data-auth="signin"]');
+  await page.click('.au-acts [data-auth="signin"]');
   await page.waitForSelector("#fSignin");
   f = await fits(page); assert.ok(f.h <= f.vh, "the sign-in form fits");
   await shot(page, "signin-dark");
-  await page.click(".im-back"); await page.waitForSelector(".wl");
-  await page.click('.wl-acts [data-auth="signup"]'); await page.waitForSelector("#fSignup");
+  await page.click(".au-back"); await page.waitForSelector('.au[data-au="welcome"]');
+  await page.click('.au-acts [data-auth="signup"]'); await page.waitForSelector("#fSignup");
+  // the browser's Back button returns to the welcome, and Forward to create account
+  await page.goBack(); await page.waitForSelector('.au[data-au="welcome"]');
+  await page.goForward(); await page.waitForSelector("#fSignup");
   assert.equal(await page.evaluate(() => localStorage.getItem("mb-welcome-seen")), "1");
   await page.reload(); await page.waitForSelector("#fSignin");
-  assert.equal(await page.locator(".wl").count(), 0, "straight to sign-in next time");
+  assert.equal(await page.locator('.au[data-au="welcome"]').count(), 0, "straight to sign-in next time");
   assert.deepEqual(errors, []); await ctx.close();
 });
 

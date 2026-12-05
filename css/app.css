@@ -1726,25 +1726,6 @@ body.setting-up::before, body.signed-out::before{ background:transparent; }
 .im-back{ position:absolute; left:8px; top:calc(env(safe-area-inset-top,0px) + 6px); width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:14px; background:none; color:var(--ink); cursor:pointer; }
 .im-back:active{ background:rgba(255,255,255,.08); }
 
-/* the welcome slides */
-.im-welcome .ob-top-row{ justify-content:center; }
-.wl{ flex:1; display:flex; flex-direction:column; min-height:0; }
-.wl-track{ flex:1; display:flex; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scrollbar-width:none; margin:0 -20px; overscroll-behavior-x:contain; outline:none; }
-.wl-track::-webkit-scrollbar{ display:none; }
-.wl-track:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; border-radius:20px; }
-.wl-slide{ flex:0 0 100%; box-sizing:border-box; scroll-snap-align:center; scroll-snap-stop:always; display:flex; flex-direction:column; padding:6px 28px 0; text-align:center; }
-.wl-text h2{ font-size:2rem; margin:10px 0 8px; }
-.wl-text p{ margin:0 auto; color:var(--muted); font-size:1.02rem; max-width:30ch; line-height:1.45; }
-.wl-art{ display:grid; place-items:center; }
-.wl-art .hart{ width:100%; max-width:340px; height:clamp(150px, calc(var(--svh) - var(--safe-y) - 410px), 300px); }
-.wl-dots{ display:flex; justify-content:center; gap:4px; padding:4px 0 14px; }
-.wl-dots button{ width:24px; height:24px; padding:0; border:0; background:none; display:grid; place-items:center; cursor:pointer; transition:width var(--m-sel) var(--ease-out); }
-.wl-dots button::before{ content:""; width:7px; height:7px; border-radius:4px; background:rgba(255,255,255,.32); transition:width var(--m-sel) var(--ease-out), background-color var(--m-sel); }
-.wl-dots button[aria-current="true"]{ width:40px; }
-.wl-dots button[aria-current="true"]::before{ width:30px; background:#fff; }
-.wl-acts .btn{ margin:0; }
-.wl-acts .btn + .btn{ margin-top:10px; }
-
 /* one-off entrances for the pictures (nothing loops) */
 .hart .hp-pop{ transform-box:fill-box; transform-origin:center; animation:ar-pop .5s var(--ease-out) .15s both; }
 .hart .hp-a{ animation:ar-rise .7s var(--ease-out) .1s both; } .hart .hp-b{ animation:ar-rise .7s var(--ease-out) .25s both; }

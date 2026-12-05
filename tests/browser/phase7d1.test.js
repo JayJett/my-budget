@@ -153,11 +153,12 @@ for (const [w, h] of [[320, 568], [375, 667], [390, 664], [430, 932]]) test(`set
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-for (const w of [320, 390, 430]) test(`welcome at ${w}px: the picture stays inside its slide; the dots and buttons are clear`, { skip }, async () => {
-  const { page, ctx } = await open(null, { init: { signedOut: true }, waitFor: ".wl", welcome: true, ...dev(w, w === 320 ? 568 : 700) });
-  const art = await page.locator(".wl-slide:first-child .hart").boundingBox(), dots = await rect(page, ".wl-dots"), title = await rect(page, ".wl-slide:first-child h2");
-  assert.ok(art.y >= title.bottom - 0.5 && art.y + art.height <= dots.top + 0.5, "the picture sits between the words and the dots");
-  for (const b of ['.wl-acts [data-auth="signup"]', '.wl-acts [data-auth="signin"]']) {
+for (const w of [320, 390, 430]) test(`welcome at ${w}px: the example sits between the words and the buttons; both buttons on screen`, { skip }, async () => {
+  const { page, ctx } = await open(null, { init: { signedOut: true }, waitFor: '.au[data-au="welcome"]', welcome: true, ...dev(w, w === 320 ? 568 : 700) });
+  const demo = await rect(page, ".au-demo"), lead = await rect(page, ".au-wl .au-lead"), acts = await rect(page, ".au-acts");
+  assert.ok(demo.top >= lead.bottom - 0.5 && demo.bottom <= acts.top + 0.5, "the example sits between the words and the buttons");
+  assert.ok(demo.right <= w + 0.5 && demo.left >= -0.5, "inside the screen");
+  for (const b of ['.au-acts [data-auth="signup"]', '.au-acts [data-auth="signin"]']) {
     const r = await rect(page, b); assert.ok(r.bottom <= (await page.evaluate(() => innerHeight)) + 0.5, `${b} on screen`);
   }
   await ctx.close();

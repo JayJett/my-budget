@@ -30,7 +30,7 @@ test("Moni Money: the name in the tab, the Home Screen and sign-in", { skip }, a
   const { page, ctx } = await open(null, { init: { signedOut: true }, waitFor: "#fSignin" });
   assert.equal(await page.title(), "Moni Money");
   assert.equal(await page.getAttribute('meta[name="apple-mobile-web-app-title"]', "content"), "Moni Money");
-  assert.match(await page.textContent(".auth-brand"), /Moni Money/);
+  assert.equal(await page.locator("#auth .auth-brand, #auth .logo").count(), 0, "(Phase 13C.1.2) no logo or wordmark on sign-in; the name is in the title and Home Screen");
   const manifest = JSON.parse(readFileSync(new URL("../../manifest.webmanifest", import.meta.url), "utf8"));
   assert.deepEqual([manifest.name, manifest.short_name], ["Moni Money", "Moni Money"]);
   await ctx.close();

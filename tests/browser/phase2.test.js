@@ -157,12 +157,12 @@ test("account settings: name, password, download my data, delete account", { ski
 test("'Welcome back, Jarden' on a device you've used before", { skip }, async () => {
   const { page, errors, ctx } = await open(null, { init: { signedOut: true }, waitFor: "#fSignin",
     storage: { "mb-welcome": JSON.stringify({ name: "Jarden", email: "jarden@example.com" }) } });
-  assert.equal(await page.textContent("#auth h2"), "Welcome back, Jarden");
+  assert.equal(await page.textContent("#auth h1"), "Welcome back, Jarden");
   assert.ok(await page.isVisible("text=jarden@example.com"));
   assert.equal(await page.evaluate(() => document.activeElement.name), "password", "straight to the password box");
   await page.screenshot({ path: join(SHOTS, "welcome-back.png") });
   await page.click('[data-auth="notme"]');
-  assert.equal(await page.textContent("#auth h2"), "Welcome to Moni Money");
+  assert.equal(await page.textContent("#auth h1"), "Welcome back", "(Phase 13C.1.2) no repeated brand heading");
   assert.ok(await page.isVisible('#fSignin input[name="email"]'));
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -172,7 +172,7 @@ test("signing in remembers you for next time", { skip }, async () => {
   const { page, errors, ctx } = await open(null, { init: { signedOut: true, budget: RICH_V3 }, waitFor: "#fSignin" });
   await page.fill('#fSignin input[name="email"]', "jarden@example.com");
   await page.fill('#fSignin input[name="password"]', "secret123");
-  await page.click("#fSignin button");
+  await page.click('#fSignin button[type="submit"]');
   await page.waitForSelector("#app .viewas");
   assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("mb-welcome"))), { name: "Jarden", email: "jarden@example.com" });
   assert.deepEqual(errors, []);

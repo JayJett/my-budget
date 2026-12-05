@@ -8,7 +8,6 @@ import { updateApp, updateTriedRecently } from "./app-update.js";
 import { showSkeleton, armStall } from "./skeleton.js";
 import { startSetup, startWaiting, endSetup, hasLegacyAccountDraft, suFrame, suFoot, suOpt, suField, ICONS, setupSaved } from "./onboarding.js";
 import { keepNames, purgeDrafts, clearDraft, loadDraft } from "../sync/setup-draft.js";
-import { HERO } from "./hero-art.js";
 import { loadSnapshots, ensureMonthly } from "./views/progress.js";
 import { rememberChange, resetUndo, updateUndo, historyNoticeRemote } from "./history.js";
 import { loadReminders, resetReminders, openFromHash } from "./reminders.js";
@@ -27,26 +26,32 @@ const here = () => location.origin + location.pathname;
 export const EMAIL_CODES = false;
 const what = () => EMAIL_CODES ? "code" : "link";
 
-const brand = `<div class="auth-brand"><div class="logo" aria-hidden="true">$</div><div class="brand">Moni Money<small>Give every dollar a purpose, on your own or together</small></div></div>`;
-/* The welcome (Phase 7C redesign): three slides you can swipe through, with the two buttons always
-   underneath. Shown to someone new on this device; after they tap either button it isn't shown again
-   here (anyone already remembered on this device gets "Welcome back" instead). */
+/* Phase 13C.1.2: one quiet layout for every signed-out screen (the same Indigo look as setup).
+   No logo or wordmark on these screens: the name appears once, in the welcome's sentence, and in the
+   page title and app metadata. The welcome (shown once per device, as before) is a single screen with
+   a small example of the product itself: a payday split into bills, savings and spending. */
 const WELCOME_KEY = "mb-welcome-seen";
 const welcomeSeen = () => { try { return localStorage.getItem(WELCOME_KEY) === "1"; } catch (_) { return true; } };
 const markWelcome = () => { try { localStorage.setItem(WELCOME_KEY, "1"); } catch (_) {} };
-const SLIDES = [
-  ["plan", "Give every dollar a job", "Plan your pay in minutes, and see exactly where it goes."],
-  ["together", "Better together", "Share one budget with a partner, each with your own login."],
-  ["grow", "Watch it grow", "Goals, net worth and progress, all in one calm place."],
-];
-const welcomeHTML = () => `<div class="wl">
-  <div class="wl-track" id="wlTrack" tabindex="0" role="region" aria-roledescription="carousel" aria-label="About Moni Money">
-    ${SLIDES.map(([art, h, t], i) => `<section class="wl-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${SLIDES.length}"><div class="wl-text">${i === 0 ? `<h2 id="obTitle" tabindex="-1">${h}</h2>` : `<h2>${h}</h2>`}<p>${t}</p></div><div class="wl-art">${HERO[art]()}</div></section>`).join("")}
-  </div>
-  <div class="wl-dots" role="group" aria-label="Choose a slide">${SLIDES.map((_, i) => `<button type="button" data-wl="${i}" aria-label="Slide ${i + 1} of ${SLIDES.length}" aria-current="${i === 0}"></button>`).join("")}</div>
-  <div class="wl-acts"><button class="btn primary block" type="button" data-auth="signup" data-welcome-done>Create account</button><button class="btn block im-outline" type="button" data-auth="signin" data-welcome-done>Sign in</button></div>
+const CHEV = `<svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>`;
+const EYE = `<svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.2 7.4A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+const MAIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.8 6.2 12 12.5l8.2-6.3"/></svg>`;
+const auBack = to => `<button class="au-back" type="button" data-auth="${to}" aria-label="Back">${CHEV}</button>`;
+const auField = (id, label, input, help = "") => `<div class="au-field"><label class="au-label" for="${id}">${label}</label>${input}${help ? `<small class="au-help" id="${id}Help">${help}</small>` : ""}</div>`;
+const auEmail = (id, val = "") => `<input class="au-input" id="${id}" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" value="${esc(val)}" required>`;
+const auPass = (id, ac, help = false) => `<div class="au-pw"><input class="au-input" id="${id}" type="password" name="password" autocomplete="${ac}"${ac === "new-password" ? ' minlength="8"' : ""}${help ? ` aria-describedby="${id}Help"` : ""} required><button class="au-eye" type="button" data-pw aria-label="Show password" aria-pressed="false">${EYE}</button></div>`;
+/** The welcome's example: what a planned payday looks like (example figures, not anyone's data). */
+const DEMO = [["Bills", "Rent, power, phone", "$1,120", 47], ["Savings", "Emergency fund and goals", "$480", 20], ["Spending money", "Yours to spend", "$800", 33]];
+const welcomeHTML = () => `<div class="au-wl">
+  <h1 id="obTitle" tabindex="-1">Know what every dollar is for, before payday.</h1>
+  <p class="au-lead">Moni Money turns your pay into a simple plan: bills covered, savings set aside, and spending money you can actually spend. On your own or with a partner.</p>
+  <figure class="au-demo" aria-label="An example payday plan: $2,400 of pay split into bills $1,120, savings $480 and spending money $800.">
+    <div class="au-demo-h" aria-hidden="true"><span>Example payday plan</span><b>$2,400</b></div>
+    <div class="au-demo-bar" aria-hidden="true">${DEMO.map(([, , , f], i) => `<i class="c${i}" style="--f:${f}"></i>`).join("")}</div>
+    <ul class="au-demo-rows" aria-hidden="true">${DEMO.map(([h, t, v], i) => `<li><i class="c${i}"></i><span><b>${h}</b><small>${t}</small></span><em>${v}</em></li>`).join("")}</ul>
+  </figure>
 </div>`;
-const backToWelcome = `<button class="im-back" type="button" data-auth="welcome" aria-label="Back"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>`;
+let lastAuMode = null;
 
 /* ---------- "Welcome back, Jarden": remembered on this device only ---------- */
 const WELCOME = "mb-welcome";
@@ -110,7 +115,7 @@ const ICON = {
   apple: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M11.2 8.5c0-1.6 1.3-2.3 1.4-2.4-.8-1.1-1.9-1.3-2.3-1.3-1-.1-1.9.6-2.4.6-.5 0-1.3-.6-2.1-.5-1.1 0-2.1.6-2.6 1.6-1.1 2-.3 4.9.8 6.5.5.8 1.2 1.6 2 1.6s1.1-.5 2.1-.5 1.2.5 2.1.5c.9 0 1.4-.8 1.9-1.6.6-.9.8-1.7.8-1.8 0 0-1.6-.6-1.7-2.7zM9.6 3.6c.4-.5.7-1.2.6-1.9-.6 0-1.4.4-1.8.9-.4.4-.7 1.1-.6 1.8.7.1 1.4-.3 1.8-.8z"/></svg>',
   google: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#4285F4" d="M15.4 8.2c0-.5 0-1-.1-1.5H8v2.8h4.2c-.2 1-.7 1.8-1.5 2.3v1.9h2.4c1.4-1.3 2.3-3.2 2.3-5.5z"/><path fill="#34A853" d="M8 15.6c2 0 3.7-.7 5-1.8l-2.4-1.9c-.7.5-1.5.7-2.6.7-2 0-3.6-1.3-4.2-3.1H1.3v1.9C2.5 13.9 5 15.6 8 15.6z"/><path fill="#FBBC05" d="M3.8 9.5c-.3-.9-.3-1.9 0-2.8V4.8H1.3a7.6 7.6 0 0 0 0 6.6z"/><path fill="#EA4335" d="M8 3.4c1.1 0 2.1.4 2.9 1.1l2.1-2.1A7.3 7.3 0 0 0 1.3 4.8l2.5 1.9C4.4 4.8 6 3.4 8 3.4z"/></svg>',
 };
-const oauthButtons = () => `<div class="auth-alt" data-oauth-slot>${providers.length ? `<div class="auth-or"><span>or</span></div>${providers.map(p => `<button class="btn block oauth" type="button" data-oauth="${p}">${ICON[p]}Continue with ${PROVIDERS[p]}</button>`).join("")}` : ""}</div>`;
+const oauthButtons = () => `<div class="au-alt" data-oauth-slot>${providers.length ? `<div class="au-or"><span>or</span></div>${providers.map(p => `<button class="au-btn alt" type="button" data-oauth="${p}">${ICON[p]}<span>Continue with ${PROVIDERS[p]}</span></button>`).join("")}` : ""}</div>`;
 
 /* ---------- coming back from an email link or Google/Apple with an error ---------- */
 function callbackError() {
@@ -179,58 +184,10 @@ export function showAuth(mode, msg, kind) {
   if (mode === "loading") return showLoading();
   document.body.classList.add("signed-out"); const el = $("#auth"); el.hidden = false; el.classList.add("im");
   if (mode === "signin" && !msg && !remembered() && !welcomeSeen()) mode = "welcome";
-  const m = `<div class="msg ${kind || "err"}" id="authMsg">${msg ? esc(msg) : ""}</div>`;
-  const tabs = `<div class="auth-tabs"><button type="button" data-auth="signin" aria-pressed="${mode === "signin"}">Sign in</button><button type="button" data-auth="signup" aria-pressed="${mode === "signup"}">Create account</button></div>`;
+  const m = `<div class="msg ${kind || "err"}" id="authMsg" role="${kind === "info" || kind === "ok" ? "status" : "alert"}">${msg ? esc(msg) : ""}</div>`;
   const me = remembered();
   let body = "";
-  if (mode === "setup") body = `<h2>Almost there</h2><p class="lead">This app isn’t connected to its database yet. Open <code class="k">js/config.js</code>, paste your Supabase project URL and anon key, and upload it again.</p>`;
-  else if (mode === "signin" && me && me.email) body = `<h2>Welcome back${me.name ? ", " + esc(me.name) : ""}</h2><p class="lead">Enter your password to see your budget.</p>${m}
-    <form id="fSignin"><input type="hidden" name="email" value="${esc(me.email)}">
-    <div class="who-chip"><span>${esc(me.email)}</span><button class="linkish" type="button" data-auth="notme">Not ${me.name ? esc(me.name) : "you"}?</button></div>
-    <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
-    <input type="text" name="username" value="${esc(me.email)}" autocomplete="username" hidden>
-    <button class="btn primary block" type="submit">Sign in</button></form>${oauthButtons()}
-    <div class="auth-foot"><button class="linkish" type="button" data-auth="forgot">Forgot your password?</button><button class="linkish" type="button" data-auth="codein">Email me a sign-in ${what()} instead</button></div>`;
-  else if (mode === "signin") body = `<h2>Welcome to Moni Money</h2><p class="lead">Sign in to see your budget.</p>${tabs}${m}
-    <form id="fSignin"><label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
-    <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
-    <button class="btn primary block" type="submit">Sign in</button></form>${oauthButtons()}
-    <div class="auth-foot"><button class="linkish" type="button" data-auth="forgot">Forgot your password?</button><button class="linkish" type="button" data-auth="codein">Email me a sign-in ${what()} instead</button></div>`;
-  else if (mode === "signup") body = `<h2>Create your account</h2><p class="lead">One account each. You can share a budget once you’re in the same household.</p>${tabs}${m}
-    <form id="fSignup"><label class="field"><span>Your first name</span><input type="text" name="name" autocomplete="given-name" required></label>
-    <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
-    <label class="field"><span>Password</span><input type="password" name="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters.</small></label>
-    <button class="btn primary block" type="submit">Create account</button></form>${oauthButtons()}`;
-  else if (mode === "codein") body = `<h2>Sign in with ${EMAIL_CODES ? "a code" : "an email link"}</h2><p class="lead">We’ll email you a ${what()}. No password needed.</p>${m}
-    <form id="fCodeIn"><label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" inputmode="email" value="${esc((pending() && pending().email) || (me && me.email) || "")}" required></label>
-    <button class="btn primary block" type="submit">Email me a ${what()}</button></form>
-    <div class="auth-foot"><button class="linkish" type="button" data-auth="signin">Sign in with a password</button></div>`;
-  else if (mode === "verify") {
-    const p = pending() || {}, wait = Math.max(0, Math.ceil(((p.until || 0) - Date.now()) / 1000));
-    body = EMAIL_CODES ? `<h2>Check your email</h2><p class="lead">We sent an email to <b>${esc(p.email || "")}</b>. Enter the code from it here, or open the link in it. It can take a minute to arrive.</p>${m}
-    <form id="fVerify" novalidate><label class="field"><span>Code from the email</span>
-      <input class="otp" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" required aria-describedby="otpHelp" spellcheck="false"></label>
-      <small class="field-help" id="otpHelp">Numbers only. You can paste the whole code.</small>
-      <button class="btn primary block" type="submit">Verify</button></form>`
-    : `<h2>Check your email</h2><p class="lead">We sent an email to <b>${esc(p.email || "")}</b>. Tap the link in it to ${p.kind === "signup" ? "confirm your email and carry on" : "sign in"}. It can take a minute to arrive, so check your spam folder too.</p>${m}
-    <div id="vWait" class="v-wait"><span class="v-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.8 6.2 12 12.5l8.2-6.3"/></svg></span><p>Open it on this device for the quickest way back in.</p></div>`;
-    body += `
-    <div class="auth-foot"><button class="linkish" type="button" data-auth="resend"${wait ? " disabled" : ""}>${wait ? `Send a new ${what()} (${wait}s)` : `Send a new ${what()}`}</button>
-      <button class="linkish" type="button" data-auth="${p.kind === "email" ? "codein" : "signup"}" data-forget="1">Use a different email</button>
-      <button class="linkish" type="button" data-auth="signin" data-forget="1">${p.kind === "signup" ? "Already confirmed? Sign in" : "Back to sign in"}</button></div>`;
-  }
-  else if (mode === "loadfail") body = `<h2>Something went wrong</h2>${m}
-    <button class="btn primary block" type="button" data-auth="recheck">Try again</button>
-    <div class="auth-foot"><button class="linkish" type="button" data-auth="signout">Sign out</button></div>`;
-  else if (mode === "forgot") body = `<h2>Reset your password</h2><p class="lead">We’ll email you a link to choose a new one.</p>${m}
-    <form id="fForgot"><label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" value="${esc((me && me.email) || "")}" required></label>
-    <button class="btn primary block" type="submit">Send reset link</button></form>
-    <div class="auth-foot"><button class="linkish" type="button" data-auth="signin">Back to sign in</button></div>`;
-  else if (mode === "check") body = `<h2>Check your email</h2><p class="lead">${esc(msg || "")}</p><div class="auth-foot"><button class="linkish" type="button" data-auth="signin">Back to sign in</button></div>`;
-  else if (mode === "newpass") body = `<h2>Choose a new password</h2><p class="lead">Then you’ll go straight to your budget.</p>${m}
-    <form id="fNewpass"><label class="field"><span>New password</span><input type="password" name="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters.</small></label>
-    <button class="btn primary block" type="submit">Save password</button></form>`;
-  else if (mode === "household") {
+  if (mode === "household") {
     // Setup step 1 (Phase 13C.1): who it's for, first names and the household's name. Creating it is the
     // same reliable createHousehold() as Phase 7A (it can't make two). The names wait in this tab only
     // (sync/setup-draft.js) until the household exists and step 2 opens. Nothing is chosen for you.
@@ -249,28 +206,101 @@ export function showAuth(mode, msg, kind) {
         ${suField("Household name <small>(you can change it later)</small>", inp("name", "hhName", nm ? nm + "’s budget" : "My budget", "off"), "", "hhName")}</div>
       <div class="ob-join" hidden><p class="su-note"><span>Ask the household owner to invite <b>${esc(email)}</b> from Household settings. Then check here.</span></p></div>`;
   }
+  if (mode === "household") {
+    el.innerHTML = `<form id="fHousehold" class="ob-auth" novalidate data-suggest="${esc(((app.session && app.session.user.user_metadata) || {}).name ? app.session.user.user_metadata.name + "’s budget" : "My budget")}">${suFrame({ stage: 1, done: 0, back: false, body,
+      foot: `<div class="su-foot"><p class="su-sub" id="suWhy" aria-live="polite" hidden></p><button class="su-btn" type="submit" disabled>Continue</button><button class="su-btn ob-join-act" type="button" data-auth="recheck" hidden>Check for my invitation</button><button class="su-link" type="button" data-auth="signout">Sign out</button></div>` })}</form>`;
+    lastAuMode = mode;
+    const t = el.querySelector("#obTitle"); if (t) t.focus({ preventScroll: true });
+    return;
+  }
+  /* Everything else: one layout. Top: Back where there's somewhere to go back to. Then a heading, a line
+     only where it helps, the form with one main button, and the other routes as quiet links underneath. */
+  const signinLinks = `<div class="au-links"><button class="au-link" type="button" data-auth="codein">Email me a sign-in ${what()} instead</button></div>`;
+  let back = "", foot = "";
+  if (mode === "setup") body = `<h1>Almost there</h1><p class="au-lead">This app isn’t connected to its database yet. Open <code class="k">js/config.js</code>, paste your Supabase project URL and anon key, and upload it again.</p>`;
+  else if (mode === "welcome") {
+    body = welcomeHTML();
+    foot = `<div class="au-acts"><button class="au-btn" type="button" data-auth="signup" data-welcome-done>Get started</button><button class="au-btn quiet" type="button" data-auth="signin" data-welcome-done>Sign in</button></div>`;
+  }
+  else if (mode === "signin" && me && me.email) {
+    const ini = esc(((me.name || me.email || "?").trim()[0] || "?").toUpperCase());
+    body = `<h1>Welcome back${me.name ? ", " + esc(me.name) : ""}</h1>${m}
+    <form id="fSignin" class="au-form"><input type="hidden" name="email" value="${esc(me.email)}">
+    <div class="au-who"><span class="au-ini" aria-hidden="true">${ini}</span><span class="au-who-t">${esc(me.email)}</span><button class="au-link sm" type="button" data-auth="notme">Not ${me.name ? esc(me.name) : "you"}?</button></div>
+    <input type="text" name="username" value="${esc(me.email)}" autocomplete="username" hidden>
+    ${auField("siPw", "Password", auPass("siPw", "current-password"))}
+    <div class="au-row-end"><button class="au-link sm" type="button" data-auth="forgot">Forgot password?</button></div>
+    <button class="au-btn" type="submit">Sign in</button></form>${oauthButtons()}${signinLinks}`;
+  }
+  else if (mode === "signin") {
+    back = auBack("welcome");
+    body = `<h1>Welcome back</h1>${m}
+    <form id="fSignin" class="au-form">${auField("siEmail", "Email", auEmail("siEmail"))}
+    ${auField("siPw", "Password", auPass("siPw", "current-password"))}
+    <div class="au-row-end"><button class="au-link sm" type="button" data-auth="forgot">Forgot password?</button></div>
+    <button class="au-btn" type="submit">Sign in</button></form>${oauthButtons()}${signinLinks}`;
+    foot = `<p class="au-switch">New to Moni Money? <button class="au-link" type="button" data-auth="signup">Create an account</button></p>`;
+  }
+  else if (mode === "signup") {
+    back = me ? "" : auBack("welcome");
+    body = `<h1>Create your account</h1><p class="au-lead">Then we’ll set up your budget together. It takes about three minutes.</p>${m}
+    <form id="fSignup" class="au-form">${auField("suName", "First name", `<input class="au-input" id="suName" type="text" name="name" autocomplete="given-name" autocapitalize="words" required>`)}
+    ${auField("suEmail", "Email", auEmail("suEmail"))}
+    ${auField("suPw", "Password", auPass("suPw", "new-password", true), "At least 8 characters.")}
+    <button class="au-btn" type="submit">Create account</button></form>${oauthButtons()}`;
+    foot = `<p class="au-switch">Already have an account? <button class="au-link" type="button" data-auth="signin">Sign in</button></p>`;
+  }
+  else if (mode === "codein") {
+    back = auBack("signin");
+    body = `<h1>Sign in with ${EMAIL_CODES ? "a code" : "an email link"}</h1><p class="au-lead">We’ll email you a ${what()}. No password needed.</p>${m}
+    <form id="fCodeIn" class="au-form">${auField("ciEmail", "Email", auEmail("ciEmail", (pending() && pending().email) || (me && me.email) || ""))}
+    <button class="au-btn" type="submit">Email me a ${what()}</button></form>`;
+    foot = `<div class="au-links"><button class="au-link" type="button" data-auth="signin">Sign in with a password</button></div>`;
+  }
+  else if (mode === "verify") {
+    const p = pending() || {}, wait = Math.max(0, Math.ceil(((p.until || 0) - Date.now()) / 1000));
+    body = `<span class="au-mark" aria-hidden="true">${MAIL}</span>` + (EMAIL_CODES ? `<h1>Check your email</h1><p class="au-lead">We sent an email to <b>${esc(p.email || "")}</b>. Enter the code from it here, or open the link in it. It can take a minute to arrive.</p>${m}
+    <form id="fVerify" class="au-form" novalidate>${auField("vCode", "Code from the email", `<input class="au-input otp" id="vCode" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" required aria-describedby="otpHelp" spellcheck="false">`)}
+      <small class="au-help" id="otpHelp">Numbers only. You can paste the whole code.</small>
+      <button class="au-btn" type="submit">Verify</button></form>`
+    : `<h1>Check your email</h1><p class="au-lead">We sent an email to <b>${esc(p.email || "")}</b>. Tap the link in it to ${p.kind === "signup" ? "confirm your email and carry on" : "sign in"}. It can take a minute to arrive, so check your spam folder too.</p>${m}
+    <p id="vWait" class="au-note">Open it on this device for the quickest way back in.</p>`);
+    foot = `<div class="au-links"><button class="au-link" type="button" data-auth="resend"${wait ? " disabled" : ""}>${wait ? `Send a new ${what()} (${wait}s)` : `Send a new ${what()}`}</button>
+      <button class="au-link" type="button" data-auth="${p.kind === "email" ? "codein" : "signup"}" data-forget="1">Use a different email</button>
+      <button class="au-link" type="button" data-auth="signin" data-forget="1">${p.kind === "signup" ? "Already confirmed? Sign in" : "Back to sign in"}</button></div>`;
+  }
+  else if (mode === "loadfail") {
+    body = `<h1>Something went wrong</h1>${m}<button class="au-btn" type="button" data-auth="recheck">Try again</button>`;
+    foot = `<div class="au-links"><button class="au-link" type="button" data-auth="signout">Sign out</button></div>`;
+  }
+  else if (mode === "forgot") {
+    back = auBack("signin");
+    body = `<h1>Reset your password</h1><p class="au-lead">We’ll email you a link to choose a new one.</p>${m}
+    <form id="fForgot" class="au-form">${auField("fpEmail", "Email", auEmail("fpEmail", (me && me.email) || ""))}
+    <button class="au-btn" type="submit">Send reset link</button></form>`;
+  }
+  else if (mode === "check") {
+    body = `<span class="au-mark" aria-hidden="true">${MAIL}</span><h1>Check your email</h1><p class="au-lead">${esc(msg || "")}</p>`;
+    foot = `<div class="au-links"><button class="au-link" type="button" data-auth="signin">Back to sign in</button></div>`;
+  }
+  else if (mode === "newpass") body = `<h1>Choose a new password</h1><p class="au-lead">Then you’ll go straight to your budget.</p>${m}
+    <form id="fNewpass" class="au-form">${auField("npPw", "New password", auPass("npPw", "new-password", true), "At least 8 characters.")}
+    <button class="au-btn" type="submit">Save password</button></form>`;
   else if (mode === "outdated") body = outdatedHTML();
-  if (mode === "welcome") body = welcomeHTML();
-  const back = ["signin", "signup", "codein", "forgot"].includes(mode) && !remembered() ? backToWelcome : "";
-  el.innerHTML = mode === "household" ? `<form id="fHousehold" class="ob-auth" novalidate data-suggest="${esc(((app.session && app.session.user.user_metadata) || {}).name ? app.session.user.user_metadata.name + "’s budget" : "My budget")}">${suFrame({ stage: 1, done: 0, back: false, body,
-      foot: `<div class="su-foot"><p class="su-sub" id="suWhy" aria-live="polite" hidden></p><button class="su-btn" type="submit" disabled>Continue</button><button class="su-btn ob-join-act" type="button" data-auth="recheck" hidden>Check for my invitation</button><button class="su-link" type="button" data-auth="signout">Sign out</button></div>` })}</form>`
-    : mode === "welcome" ? `<div class="auth-card im-welcome"><div class="ob-top-row"><span class="ob-brand"><span class="logo sm" aria-hidden="true">$</span>Moni Money</span></div>${body}</div>`
-    : `<div class="auth-card im-form">${back}${brand}${body}</div>`;
-  if (mode === "welcome") initWelcome(el);
-  const first = mode === "household" || mode === "welcome" ? el.querySelector("#obTitle") : el.querySelector('form input:not([type="hidden"]):not([hidden])'); if (first) first.focus({ preventScroll: true });
+  // a gentle entrance when moving between these screens (not on a re-render of the same one, and never with Reduce Motion)
+  const enter = lastAuMode && lastAuMode !== mode && !calm();
+  lastAuMode = mode;
+  el.innerHTML = `<div class="au" data-au="${mode}"${enter ? " data-enter" : ""}><div class="au-top">${back}</div><div class="au-body">${body}</div>${foot ? `<div class="au-foot">${foot}</div>` : ""}</div>`;
+  const first = mode === "welcome" ? el.querySelector("#obTitle") : el.querySelector('form input:not([type="hidden"]):not([hidden])') || el.querySelector(".au-body h1");
+  if (first) { if (first.tagName === "H1") first.tabIndex = -1; first.focus({ preventScroll: true }); }
   if (mode === "verify") tickResend(); // a wait from an earlier "send a new code" carries on after a refresh
+  if (AU_NAV.includes(mode) && !(history.state && history.state.au)) try { history.replaceState({ ...(history.state || {}), au: mode }, ""); } catch (_) {}
 }
-/** Safari's toolbar colour matches the dark screens while they're showing. */
-/** The welcome slides: swipe (or use the dots, or the arrow keys); the dots follow along. */
-function initWelcome(el) {
-  const track = el.querySelector("#wlTrack"), dots = [...el.querySelectorAll("[data-wl]")];
-  if (!track) return;
-  const at = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-  const show = i => { const k = Math.max(0, Math.min(dots.length - 1, i)); track.scrollTo({ left: k * track.clientWidth, behavior: calm() ? "auto" : "smooth" }); };
-  let raf = 0;
-  track.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const i = at(); dots.forEach((d, k) => d.setAttribute("aria-current", String(k === i))); }); }, { passive: true });
-  dots.forEach((d, k) => d.addEventListener("click", () => show(k)));
-  track.addEventListener("keydown", e => { if (e.key === "ArrowRight") { e.preventDefault(); show(at() + 1); } if (e.key === "ArrowLeft") { e.preventDefault(); show(at() - 1); } });
+/* Browser Back moves between the signed-out screens (welcome, sign in, create account, reset, email link). */
+const AU_NAV = ["welcome", "signin", "signup", "forgot", "codein"];
+function auHistory(mode) {
+  if (!AU_NAV.includes(mode)) return;
+  try { history.pushState({ au: mode }, "", location.pathname + location.search); } catch (_) {}
 }
 
 const authMsg = (text, kind) => { const m = $("#authMsg"); if (m) { m.className = "msg " + (kind || "err"); m.textContent = text; } };
@@ -351,14 +381,14 @@ const legacyWarnings = new Set();
 let outdatedHH = null;
 function outdatedHTML() {
   const hh = outdatedHH || {}, others = (app.households || []).filter(h => h.id !== hh.id);
-  const kept = hh.kept ? "<p class=\"lead\">Changes on this device that hadn’t saved yet are kept here. They weren’t sent, so the budget isn’t affected.</p>" : "";
+  const kept = hh.kept ? "<p class=\"au-lead\">Changes on this device that hadn’t saved yet are kept here. They weren’t sent, so the budget isn’t affected.</p>" : "";
   const tried = updateTriedRecently() ? `<div class="msg info" id="authMsg" role="status">A newer version hasn’t reached this device yet. It can take a few minutes to be published. Check your connection and try again shortly.</div>` : "";
-  return `<h2 id="outdatedTitle">Time to update Moni Money</h2>
-    <p class="lead"><b>${esc(hh.name || "This budget")}</b> was saved by a newer version of Moni Money. To keep it safe, this version won’t open or change it. Nothing has been lost.</p>
+  return `<h1 id="outdatedTitle">Time to update Moni Money</h1>
+    <p class="au-lead"><b>${esc(hh.name || "This budget")}</b> was saved by a newer version of Moni Money. To keep it safe, this version won’t open or change it. Nothing has been lost.</p>
     ${kept}${tried}
-    <button class="btn primary block" type="button" data-auth="update">Update now</button>
-    ${others.length ? `<div class="auth-foot">${others.map(h => `<button class="linkish" type="button" data-auth="openhh" data-id="${esc(h.id)}">Open ${esc(h.name)} instead</button>`).join("")}</div>` : ""}
-    <div class="auth-foot"><button class="linkish" type="button" data-auth="signout">Sign out</button></div>`;
+    <button class="au-btn" type="button" data-auth="update">Update now</button>
+    <div class="au-links">${others.map(h => `<button class="au-link" type="button" data-auth="openhh" data-id="${esc(h.id)}">Open ${esc(h.name)} instead</button>`).join("")}
+    <button class="au-link" type="button" data-auth="signout">Sign out</button></div>`;
 }
 function showOutdated(hh, kept) {
   outdatedHH = { id: hh.id, name: hh.name, kept: !!kept || hasDeviceBudgetDrafts(app.meId, hh.id) };
@@ -769,7 +799,21 @@ export function initAuth(sb) {
     else if (m === "openhh") switchHousehold(a.dataset.id);
     else if (m === "recheck") enterApp();
     else if (m === "notme") { forgetMe(); showAuth("signin"); }
-    else showAuth(m);
+    else { showAuth(m); auHistory(m); }
+  });
+  // Browser Back between the signed-out screens (only while signed out: it never reaches into the app)
+  window.addEventListener("popstate", e => {
+    const to = e.state && e.state.au;
+    if (!to || app.session || $("#auth").hidden || !$("#auth .au")) return;
+    showAuth(to);
+  });
+  // Show / hide password (the field keeps its value, its place and the keyboard)
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-pw]"); if (!b) return;
+    const inp = b.parentElement.querySelector("input"); if (!inp) return;
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    b.setAttribute("aria-pressed", String(show)); b.setAttribute("aria-label", show ? "Hide password" : "Show password");
   });
   // Setup step 1: show the name box for "just me" / "with someone", the invitation note for "joining"
   document.addEventListener("change", e => {
