@@ -54,6 +54,9 @@ const I = {
 };
 const ACC_ICON = { Operating: I.card, Savings: I.piggy, Investment: I.trend, Super: I.leaf, Debt: I.owe };
 const ACC_LABEL = { Operating: "Everyday", Savings: "Savings", Investment: "Investments", Super: "KiwiSaver", Debt: "Debt" };
+/** Phase 13C.3 (D5): what kind of debt. null = plain "Other" (no kind stored). */
+const DEBT_KINDS = [["mortgage", "Mortgage"], ["student", "Student loan"], ["card", "Credit card"], ["vehicleFinance", "Car loan"], [null, "Other"]];
+const debtLabel = a => (DEBT_KINDS.find(([k]) => k && k === a.kind) || [null, ACC_LABEL[a.type]])[1];
 const COL = { essentials: "#414cc5", fun: "#c0603c", emergency: "#4f6b7a", goals: "#a9720a", invest: "#1e7a72", personalGoals: "#8a5aa8" };
 
 /* ---------- the frame every setup screen shares (also the create-household screen) ---------- */
@@ -237,7 +240,7 @@ function step4(e) {
       const src = D.people.some(p => p.src && p.src.nw === a.id) ? " · pay goes in here" : "";
       return `<li class="su-row${e[`acc.${a.id}`] ? " bad" : ""}"><button type="button" class="su-row-main" data-sa="acc" data-id="${a.id}" aria-label="Edit ${esc(a.name)}">
         <span class="su-ic${a.type === "Debt" ? " owe" : ""}" aria-hidden="true">${ACC_ICON[a.type]}</span>
-        <span class="t"><b>${esc(a.name)}</b><small>${esc(ACC_LABEL[a.type])}${own ? ` · ${esc(own)}` : ""}${src}${e[`acc.${a.id}`] ? ` · <span class="warn-t">${esc(e[`acc.${a.id}`])}</span>` : ""}</small></span>
+        <span class="t"><b>${esc(a.name)}</b><small>${esc(a.type === "Debt" ? debtLabel(a) : ACC_LABEL[a.type])}${a.kind === "mortgage" && !blank(a.home) ? ` · home ${m2(a.home)} (est.)` : ""}${own ? ` · ${esc(own)}` : ""}${src}${e[`acc.${a.id}`] ? ` · <span class="warn-t">${esc(e[`acc.${a.id}`])}</span>` : ""}</small></span>
         <span class="v${blank(a.balance) ? " miss" : ""}">${blank(a.balance) ? "Balance not added" : m2(a.balance)}${a.type === "Debt" && !blank(a.balance) ? "<small>owed</small>" : ""}</span></button></li>`;
     }).join("");
     return `<section class="su-sec" aria-labelledby="suSec${k}"><div class="su-sh"><h2 id="suSec${k}">${title}</h2>${ok ? `<span class="ok">${ok}</span>` : ""}</div>
@@ -355,10 +358,13 @@ function sheetHTML() {
   if (s.kind === "acc") {
     const types = M.SECTION_TYPES[s.sec];
     title = s.id ? "Edit account" : s.sec === "debts" ? "Add a debt" : "Add an account";
-    inner = `${types.length > 1 ? `<fieldset class="su-field"><legend>What kind</legend><div class="su-chips">${types.map(t => `<label class="su-chip${f.type === t ? " on" : ""}"><input type="radio" name="shtype" value="${t}" data-sh="type"${f.type === t ? " checked" : ""}>${ACC_ICON[t]}${ACC_LABEL[t]}</label>`).join("")}</div></fieldset>` : ""}
+    const kinds = s.sec === "debts" ? `<fieldset class="su-field"><legend>What kind?</legend><div class="su-chips">${DEBT_KINDS.map(([k, l]) => `<label class="su-chip${(f.kind || null) === k ? " on" : ""}"><input type="radio" name="shkind" value="${k || ""}" data-sh="kind"${(f.kind || null) === k ? " checked" : ""}>${l}</label>`).join("")}</div></fieldset>` : "";
+    inner = `${kinds}${types.length > 1 ? `<fieldset class="su-field"><legend>What kind</legend><div class="su-chips">${types.map(t => `<label class="su-chip${f.type === t ? " on" : ""}"><input type="radio" name="shtype" value="${t}" data-sh="type"${f.type === t ? " checked" : ""}>${ACC_ICON[t]}${ACC_LABEL[t]}</label>`).join("")}</div></fieldset>` : ""}
       ${suField("Name", `<input class="su-input" id="shN" type="text" data-sh="name" value="${esc(f.name)}" maxlength="60" autocomplete="off" placeholder="${s.sec === "debts" ? "e.g. Credit card" : s.sec === "invest" ? "e.g. KiwiSaver" : "e.g. Everyday"}" data-focus${errAttr(bad.name, "shN")}>`, bad.name, "shN")}
       ${suField(`${f.type === "Debt" ? "Amount owed" : "Balance"} <small>(optional)</small>`, `<div class="su-money"><span aria-hidden="true">$</span><input class="su-input" id="shB" type="text" inputmode="decimal" data-sh="balance" value="${esc(f.balance)}" placeholder="Leave blank if you’re not sure" autocomplete="off"${errAttr(bad.balance, "shB")}></div>`, bad.balance, "shB")}
       ${D.mode === "with" ? `<fieldset class="su-field"><legend>Whose is it?</legend><div class="su-seg">${D.people.map(p => `<label><input type="radio" name="showner" value="${p.id}" data-sh="owner"${f.owner === p.id ? " checked" : ""}><span>${esc(first(p.name) || "Them")}</span></label>`).join("")}<label><input type="radio" name="showner" value="" data-sh="owner"${!f.owner ? " checked" : ""}><span>Shared</span></label></div></fieldset>` : ""}
+      ${f.kind === "mortgage" ? `${suField("Your home’s estimated value <small>(optional)</small>", `<div class="su-money"><span aria-hidden="true">$</span><input class="su-input" id="shH" type="text" inputmode="decimal" data-sh="home" value="${esc(f.home ?? "")}" placeholder="Leave blank to skip" autocomplete="off"${errAttr(bad.home, "shH")}></div>`, bad.home, "shH")}
+        <p class="su-hint">We’ll add your home as an estimate, linked to this mortgage, so you can see your equity. You can change it later.</p>` : ""}
       ${f.type === "Super" ? `<p class="su-hint">KiwiSaver comes out of your pay before it reaches you, so it isn’t part of your payday plan.</p>` : ""}`;
     act = s.id ? "Save" : "Add account";
   }
@@ -502,6 +508,13 @@ function readSheet(key, el) {
   if (key === "dest") { f.dest = v === "" ? null : v === "label" ? { label: (f.dest && f.dest.label) || "" } : { nw: v.slice(3) }; return true; }
   if (key === "label") { f.dest = { label: v }; return false; }
   if (key === "period" || key === "type" || key === "owner") { f[key] = v; return true; }
+  if (key === "kind") { // a kind also names an unnamed debt ("Credit card"), which you can change
+    const was = (DEBT_KINDS.find(([k]) => k && k === f.kind) || [])[1];
+    f.kind = v || null; const l = (DEBT_KINDS.find(([k]) => k && k === f.kind) || [])[1];
+    if (l && (!first(f.name) || f.name === was)) f.name = l;
+    if (f.kind !== "mortgage") f.home = "";
+    return true;
+  }
   f[key] = v; return key === "amount" || key === "pct" ? "conv" : false;
 }
 function sheetOk() {
@@ -518,8 +531,10 @@ function sheetOk() {
   if (s.kind === "acc") {
     const bal = blank(String(f.balance).trim()) ? null : num(f.balance);
     const a = { id: s.id || "a" + uid().slice(1), name: first(f.name).slice(0, 60), type: f.type, balance: bal === null && !blank(String(f.balance).trim()) ? NaN : bal, owner: D.mode === "with" ? (f.owner || null) : undefined };
+    if (a.type === "Debt" && f.kind) a.kind = f.kind;
+    if (a.kind === "mortgage" && !blank(String(f.home ?? "").trim())) { const h = num(f.home); a.home = h === null ? NaN : h; }
     const others = { ...D, accounts: D.accounts.filter(x => x.id !== a.id) }, m = M.accountError(others, a);
-    if (m) { s.err = /balance|owe/i.test(m) ? { balance: m } : { name: m }; draw(); const x = document.querySelector('.su-sheet [aria-invalid="true"]'); if (x) x.focus(); return; }
+    if (m) { s.err = /home/i.test(m) ? { home: m } : /balance|owe/i.test(m) ? { balance: m } : { name: m }; draw(); const x = document.querySelector('.su-sheet [aria-invalid="true"]'); if (x) x.focus(); return; }
     if (D.mode !== "with") delete a.owner;
     if (s.id) D.accounts = D.accounts.map(x => x.id === s.id ? a : x); else D.accounts.push(a);
     D.none[s.sec] = false;

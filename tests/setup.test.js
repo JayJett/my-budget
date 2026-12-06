@@ -283,3 +283,33 @@ describe("the 'none' answers, remembered without a new budget version", () => {
     assert.ok(insights(S, C).some(i => i.id === "accounts"));
   });
 });
+
+describe("Phase 13C.3 (D5): what kind of debt, and a mortgage's home", () => {
+  test("a debt's kind is kept; without one nothing changes and the budget stays format 4", () => {
+    const D = sam(); let S = M.buildFromDraft(D, TODAY);
+    assert.equal(S.nw.accounts.find(a => a.id === "a4").kind, undefined);
+    assert.equal(toStored(S).version, FORMAT_BASE);
+    D.accounts[3].kind = "card"; S = M.buildFromDraft(D, TODAY);
+    assert.equal(S.nw.accounts.find(a => a.id === "a4").kind, "card");
+    assert.equal(toStored(S).version, 5);
+    D.accounts[3].kind = "made-up"; S = M.buildFromDraft(D, TODAY);
+    assert.equal(S.nw.accounts.find(a => a.id === "a4").kind, undefined, "an unknown kind is never stored");
+  });
+  test("a mortgage with the home's estimated value adds the home, estimated, dated and linked; without it, no home", () => {
+    const D = sam(); D.accounts.push({ id: "a5", name: "Home loan", type: "Debt", kind: "mortgage", balance: 412000.5, home: 690000 });
+    const S = M.buildFromDraft(D, TODAY), m = S.nw.accounts.find(a => a.id === "a5"), h = S.nw.accounts.find(a => a.id === m.property);
+    assert.deepEqual([h.type, h.kind, h.balance, h.est, h.valued, h.name], ["Property", "home", 690000, true, T, "Our home"]);
+    const C = compute(S, TODAY);
+    assert.equal(C.nw.equity[h.id].equity, 277999.5);
+    delete D.accounts[4].home;
+    const S2 = M.buildFromDraft(D, TODAY);
+    assert.equal(S2.nw.accounts.some(a => a.type === "Property"), false, "never an invented home");
+    assert.equal(S2.nw.accounts.find(a => a.id === "a5").property, undefined);
+  });
+  test("a home value that isn't a number is caught before it's kept", () => {
+    const D = sam();
+    assert.match(M.accountError(D, { id: "x", name: "Loan", type: "Debt", kind: "mortgage", balance: 1, home: NaN }), /home’s value/);
+    assert.match(M.accountError(D, { id: "x", name: "Loan", type: "Debt", kind: "mortgage", balance: 1, home: -5 }), /home’s value/);
+    assert.equal(M.accountError(D, { id: "x", name: "Loan", type: "Debt", kind: "mortgage", balance: 1, home: 500000 }), "");
+  });
+});

@@ -22,6 +22,8 @@ const MIX = [
   { key: "cash", name: "Cash", color: "var(--joint)" },
   { key: "investments", name: "Investments", color: "var(--invest)" },
   { key: "super", name: "KiwiSaver / super", color: "#3E5A63" },
+  { key: "property", name: "Property", color: "var(--nw-prop)", opt: true },
+  { key: "otherAssets", name: "Other assets", color: "var(--nw-other)", opt: true },
   { key: "debt", name: "Debt", color: "var(--bad)", below: true },
 ];
 /** The goal's icon as chosen on the Goals tab (today's goal with the same id), or its first letter. */
@@ -29,6 +31,8 @@ function goalIcon(g) {
   const G = app.state.goals, cur = [G.ef, ...G.joint, ...Object.values(G.personal).flat()].find(x => x.id === g.id);
   return `<span class="gl-ic${g.id === "ef" ? " ef" : ""}" aria-hidden="true">${itemIcon(cur && cur.icon) || esc(String(g.name || "?").trim().charAt(0).toUpperCase())}</span>`;
 }
+/** Phase 13C.3: Property and Other assets show only where there's (or was) something in them. */
+const mixFor = pts => MIX.filter(q => !q.opt || pts.some(p => Math.abs(p[q.key] || 0) >= 0.005));
 const CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
 
 /* ---------- data ---------- */
@@ -141,11 +145,15 @@ export function view() {
       <p class="sr-only">Recorded net worth: ${shown.map(p => `${p.now ? "today" : p.label} ${m0(p.netWorth)}`).join(", ")}.</p>
     </section>`;
 
-  const cats = [["cash", "Cash", "Everyday and savings"], ["investments", "Investments", ""], ["super", "KiwiSaver / super", ""], ["debt", "Debt", ""]];
+  const mix = mixFor(pts);
+  const cats = [["cash", "Cash", "Everyday and savings"], ["investments", "Investments", ""], ["super", "KiwiSaver / super", ""], ["property", "Property", ""], ["otherAssets", "Other assets", ""], ["debt", "Debt", ""]]
+    .filter(([k]) => mix.some(q => q.key === k));
   const assets = `<section class="card pg-ad">
     <div class="b-row"><h2>Assets & debt</h2>${prev ? `<small class="dim">Change since ${esc(monthYear(prev.date))}</small>` : ""}</div>
-    <ul class="pg-rows">${cats.map(([k, label, sub]) => `<li><i class="dot" style="background:${MIX.find(q => q.key === k).color}"></i><span class="pg-rl">${label}${sub ? `<small>${sub}</small>` : ""}</span><b>${money(now[k])}</b>${prev ? changeChip(now[k] - prev[k], k === "debt" ? "debt" : "total") : ""}</li>`).join("")}</ul>
-    ${rec.length >= 2 ? `<details class="more" id="pgMixBox"${app.pgMixOpen ? " open" : ""}><summary>Show the mix over time</summary><div class="line-wrap" id="pgMix"></div><div class="split-key">${MIX.map(q => `<span><i style="background:${q.color}"></i>${q.name}</span>`).join("")}</div></details>` : ""}
+    <ul class="pg-rows">${cats.map(([k, label, sub]) => `<li><i class="dot" style="background:${MIX.find(q => q.key === k).color}"></i><span class="pg-rl">${label}${sub ? `<small>${sub}</small>` : ""}</span><b>${money(now[k] || 0)}</b>${prev ? changeChip((now[k] || 0) - (prev[k] || 0), k === "debt" ? "debt" : "total") : ""}</li>`).join("")}</ul>
+    ${now.complete === false ? `<p class="ind-sub pg-inc">Today’s figures leave out ${now.missing === 1 ? "1 item" : `${now.missing} items`} with no value yet (or a type this version doesn’t recognise).</p>` : ""}
+    ${now.estimated > 0.004 ? `<p class="ind-sub">Today includes ${money(now.estimated, true)} of estimated values.</p>` : ""}
+    ${rec.length >= 2 ? `<details class="more" id="pgMixBox"${app.pgMixOpen ? " open" : ""}><summary>Show the mix over time</summary><div class="line-wrap" id="pgMix"></div><div class="split-key">${mix.map(q => `<span><i style="background:${q.color}"></i>${q.name}</span>`).join("")}</div></details>` : ""}
   </section>`;
 
   const goals = `<section class="pg-gl"><div class="b-row sec"><h2>Savings progress</h2></div>
@@ -219,7 +227,7 @@ export function draw() {
     const pick = i => { app.pgSel = i; drawHistory(el, shown, shown.map(p => p.netWorth), i, pick); readout(shown[i]); };
     pick(sel);
   }
-  if ($("#pgMix") && $("#pgMixBox").open) drawMixChart($("#pgMix"), pts, MIX);
+  if ($("#pgMix") && $("#pgMixBox").open) drawMixChart($("#pgMix"), pts, mixFor(pts));
 }
 
 /* ---------- clicks ---------- */

@@ -179,9 +179,11 @@ export async function completeSetup(page, { mode = "solo", me = "Sam", them = "A
     await page.click('.su-sheet [data-sa="sheet-ok"]'); await page.waitForSelector(".su-sheet", { state: "detached" });
   }
   await nx(); await stage(4);
-  for (const [sec, accName, type, balance] of accounts) {
+  for (const [sec, accName, type, balance, more = {}] of accounts) {
     await page.click(`.su [data-sa="acc-add"][data-id="${sec}"]`); await page.waitForSelector(".su-sheet");
     if (type && await page.locator('.su-sheet input[name="shtype"]').count()) await page.check(`.su-sheet input[name="shtype"][value="${type}"]`);
+    if (more.kind !== undefined) await page.check(`.su-sheet input[name="shkind"][value="${more.kind || ""}"]`); // Phase 13C.3: what kind of debt
+    if (more.home != null) await page.fill('.su-sheet [data-sh="home"]', String(more.home));
     await page.fill('.su-sheet [data-sh="name"]', accName);
     if (balance != null) await page.fill('.su-sheet [data-sh="balance"]', String(balance));
     await page.click('.su-sheet [data-sa="sheet-ok"]'); await page.waitForSelector(".su-sheet", { state: "detached" });
