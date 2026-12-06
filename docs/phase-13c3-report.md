@@ -40,9 +40,9 @@ All runs used synthetic households (`tests/wealth-fixtures.js`), with totals wor
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit, NZ time | `TZ=Pacific/Auckland npm test` | **409 passed, 0 failed** |
-| Unit, UTC | `TZ=UTC npm test` | **409 passed, 0 failed** |
-| Database (local Postgres) | `npm run test:sql` | **122 passed, 0 failed** |
+| Unit, NZ time | `TZ=Pacific/Auckland npm test` | **410 passed, 0 failed** |
+| Unit, UTC | `TZ=UTC npm test` | **410 passed, 0 failed** |
+| Database (local Postgres) | `npm run test:sql` | **124 passed, 0 failed** |
 | Browser (Chromium), whole suite | `npm run test:browser` | **FINAL_BROWSER** |
 
 ### Calculation tests (`tests/wealth.test.js`)
@@ -145,21 +145,131 @@ These are in `docs/phase-13c3/impl/`. All use synthetic households, rendered in 
   - Setup's mortgage sheet: `wealth-setup-mortgage-390.png`.
   - Progress: `wealth-progress-390.png`.
 
-## 4. Before release: blockers and limitations
+## 4. Release readiness review
+
+Everything in this section was checked **read-only** against production (project `my-budget`) on 6 December 2026. Nothing in production was changed.
+
+What production has today:
+- Migrations up to and including `20261204215518 budget_format_guard` (the 13C.2 format check is live).
+- 3 households, 3 budgets, **all format 4**. No budget is format 5 yet.
+- RLS is on for `budgets`, `budget_changes`, `budget_backups` and `budget_snapshots`. None of them has an insert, update or delete policy, so apps can't write these tables directly.
+- The only functions that write a budget are `apply_budget_ops` (format-checked), `undo_budget_change` and `restore_budget_version` (not format-checked), and the internal `_save_budget`, which apps can't call.
+- `send-reminders` is **version 8** (not v6), active, with `verify_jwt` off. Its files are byte-for-byte the same as `main`'s `supabase/functions/send-reminders/`.
+
+### 4.1 The `undo_keeps_format` migration: independent review
+
+**File:** `supabase/migrations/20261207001300_undo_keeps_format.sql` (not applied).
+
+**How it was reviewed:** a separate reviewer, given only the files and not my conclusions, plus my own diff against production's live function definitions.
+
+| Area | Finding |
+|---|---|
+| Security | `_keep_format` is a pure helper: no table access, not SECURITY DEFINER, `search_path` pinned. Execute is revoked from public, anon and authenticated. Undo and Restore keep exactly today's grants: authenticated yes, anon no. These match production's live ACL. The owner/editor check is unchanged. No dynamic SQL. |
+| Behaviour | Each function differs from production by **one added line** (`_keep_format(...)` just before the save). Error messages, the "skipped" list, `undone_at`, and history entries are all identical. Format-4 budgets behave exactly as before. **One visible difference:** an Undo of a change that *only* raised the format now does nothing (there's nothing else to undo). The app already hides that Undo. |
+| Edge cases | Tested directly: missing, string, null or unreadable versions. In every case the format is kept or the save is treated as "too new", which fails safe. |
+| Concurrency | No new race. The budget row stays locked (`FOR UPDATE`) and `_keep_format` works on the locked copy. Undo/Restore and normal saves still queue on that same lock. A double Undo of one change behaves as today: the second finds nothing left to undo and writes nothing. |
+| Re-running | Safe: `create or replace` plus the same grants. Function signatures are unchanged. |
+| Order dependency | The reviewer's main point: it needs the 13C.2 function `_budget_format`. That **is** live in production. **Change made:** the migration now starts with a check that stops, changing nothing, if `_budget_format` is missing. A SQL test covers this. |
+
+**Rollback (prepared, not applied):** `supabase/rollback/20261207001300_undo_keeps_format_rollback.sql`.
+- It re-creates both functions as production has them now, with the same grants, in one transaction. `_keep_format` is left in place, unused, because dropping it first would break Undo and Restore.
+- A SQL test applies the migration, runs the rollback twice, and checks two things: the definitions and permissions equal production's, and the old behaviour is back.
+- Production's live Restore differs from the repo copy only by one missing comment line, so the two behave identically.
+
+**Verdict:** safe to apply as written, once the backup prerequisites in 4.5 are met.
+
+### 4.2 Can format 5 be released without an unsafe window?
+
+**Yes, but only in this order: database migration → Edge Function → Pages.**
+
+**What older apps can do once a budget is format 5:**
+
+| Older app | Normal save | Undo / Restore |
+|---|---|---|
+| 13C.2 (today's) | Refused by the live guard (`mb_newer_format`), including edits queued while offline | Allowed (see below) |
+| Pre-13C.2 (no format sent) | Refused (tested in SQL) | Allowed (see below) |
+
+Undo and Restore are computed by the database from history, so an older app can't use them to write new data. The only harm they can do is lower the format, which is exactly what the migration stops.
+
+**Why the migration must come before Pages:**
+- Today's live 13C.2 app still offers Undo on every history entry.
+- If 13C.3 went live first, someone on an older cached copy could Undo the save that added the first property. That sets the budget back to format 4 while a later mortgage or property is still there.
+- The older app could then open and save that budget, and data it doesn't understand would be at risk.
+- With the migration applied first, that Undo keeps format 5, so older apps stay locked out.
+
+**Before Pages, nothing can create format 5:** the live app never writes it, and the migration has no effect on format-4 budgets. So applying the migration early is harmless.
+
+**Remaining gap:**
+- An older app can still Undo or Restore on a format-5 budget, for example undoing someone's "add property".
+- That puts the budget back to an earlier state from its own history, still marked format 5.
+- A 13C.3 app does exactly the same today, and the 13C.3 model copes with a mortgage whose property was removed (it simply shows as unlinked).
+
+### 4.3 `send-reminders`: verified against production v8
+
+**What changes on the branch:**
+- The function's own code (`index.ts`, `run.js`, `reminders.js`, `push-policy.js`, `webpush.js`) is unchanged.
+- Only its copy of the model changes: `migrate.js` (formats 4 and 5), `schema.js`, `calc.js` (net worth now from the shared engine), plus the new `wealth.js`.
+- The function only **reads** budgets. It never writes state. Reminders use only `nw.reviewed` from the Wealth data.
+
+**Comparison test:** the production v8 source and the branch source were run side by side on synthetic budgets, covering every reminder type, each person, and 60 days:
+
+| Synthetic budget | Format | v8 (production) | Branch |
+|---|---|---|---|
+| rich (raw, old) | 3 | 189 reminders | identical |
+| rich | 4 | 189 reminders | identical |
+| everyday only | 4 | 120 reminders | identical |
+| savings + KiwiSaver | 4 | 120 reminders | identical |
+| student, homeowner, investor, couple, blank | 5 | **skipped** ("saved by a newer version") | reminders produced |
+
+So redeploying changes nothing for today's three (format-4) budgets. It only matters once a budget becomes format 5. If Pages went first, that household's reminders would be skipped, safely (nothing wrong is sent), until the redeploy.
+
+**Deployment plan (not done; needs your OK):**
+1. Keep a record of v8: the files equal `main`'s `supabase/functions/send-reminders/`, and an extracted copy was kept during this review.
+2. Deploy the branch's `supabase/functions/send-reminders/` folder unchanged (run `node tools/sync-function.mjs` first; it is already in sync). **Keep `verify_jwt` off**, as v8 has it.
+3. Check: the function shows version 9, ACTIVE. The next scheduled run's log shows no errors. Optionally, one manual run where you confirm a reminder arrives as before.
+
+**Rollback:** redeploy `main`'s `supabase/functions/send-reminders/` folder (identical to v8), again with `verify_jwt` off. Nothing is stored by the function, so there is nothing else to undo.
+
+### 4.4 GO / NO-GO, in order
+
+| Step | What | Status now | Condition for GO |
+|---|---|---|---|
+| 0 | Backup and recovery evidence (4.5) | **NO-GO**: not yet provided | You complete items 1–4 in 4.5 |
+| 1 | Database: apply `20261207001300_undo_keeps_format.sql` | **NO-GO** until step 0; then **GO** with your explicit OK | Step 0 done. Before/after checks in 4.5 item 5. Rollback file ready. |
+| 2 | Edge Function: redeploy `send-reminders` (v8 → v9) | **GO** with your explicit OK (independent of the database, but do it before step 3) | `verify_jwt` off. v8 source kept for rollback. |
+| 3 | Pages: merge this PR (13C.3 app) | **NO-GO** until steps 1 and 2 are done; then **GO** on your "go" | Migration live (checked with `select count(*) from pg_proc where proname = '_keep_format'` = 1). Function v9 live. CI green. |
+| 4 | After release | — | Open the app on your phone, reload once (service worker update), and check Wealth. A real-phone check has **not** been done by me. |
+
+Rolling back Pages (reverting the merge) is safe at any point. Budgets already at format 5 stay locked to 13C.3+ apps, so after a revert those households would be asked to update until 13C.3 is re-released. Plan to roll back by fixing forward, not by reverting, once anyone has added a property.
+
+### 4.5 Backup and recovery evidence needed before any database change
+
+Production recovery has not been independently verified. As far as I can see, the free plan has **no point-in-time recovery and no downloadable daily backups**. You can confirm this in the dashboard under Database → Backups. Before step 1:
+
+1. **A fresh full backup taken by you.**
+   - Run `supabase db dump` three times, for roles, schema and data. The Supabase CLI asks for your database password on your computer; never paste it in chat.
+   - Or use the dashboard's database connection with `pg_dump`.
+   - Keep the files off the project.
+2. **A restore drill.**
+   - Load those files into a throwaway database: a local Postgres, or a second free project you delete afterwards.
+   - Show that the row counts match production: households (3), budgets (3), budget_changes (63 as of this review), members, snapshots, backups.
+   - Show that each restored budget's `md5(state::text)` matches production's.
+3. **App-level backups as a second copy:** in the app, download a JSON backup of each household (menu → Data & backups → Download a backup).
+4. **The rollback pieces in hand:**
+   - the rollback SQL file (above)
+   - the migration list (ends at `20261204215518 budget_format_guard`)
+   - today's function fingerprints: `undo_budget_change` md5 `22ffe11d…`, `restore_budget_version` md5 `afc6833b…`
+5. **Before/after checks on the day:**
+   - Record each budget's `md5(state::text)` and the row counts just before applying, then again after. The migration changes no data, so they must be identical.
+   - Confirm `has_function_privilege` for anon (false) and authenticated (true) on both functions.
+
+## 5. Before release: blockers and limitations
 
 **Blockers. Each needs your separate approval; none has been done:**
-
-1. **Undo and Restore can lower the format (database migration not applied).**
-   - **The gap:** today's `undo_budget_change` and `restore_budget_version` don't go through the format guard. So an Undo of the save that added the first property sets the budget back to format 4, while format-5 data from later edits is still there.
-   - **Already handled in the app:**
-     - It never offers Undo for that save. Undo on the history list is hidden, and a toast explains why.
-     - It re-marks such a budget as 5 when it loads.
-   - **Not covered until the migration is applied:** an older app could open that budget in the meantime. That hasn't been tested.
-   - **The full fix** is `supabase/migrations/20261207001300_undo_keeps_format.sql`, written and tested locally (see the SQL tests above) but **not applied**. As the brief requires, it stays blocked until production recovery has been independently verified and you approve it.
-2. **The reminders function needs redeploying.**
-   - The deployed `send-reminders` Edge Function has the old model. For a household on format 5 it stops at the format check, so reminders for that household are **skipped** (safely: nothing is sent wrongly, other households are unaffected).
-   - The updated copy is in the repo (`supabase/functions/send-reminders/model/`). Redeploying it is a production change that needs your OK.
-3. **Releasing the app** (merging, then the GitHub Pages deploy) needs your "go". The app itself needs no database migration.
+1. **Recovery evidence** (4.5): needed before any database change.
+2. **Database migration** `undo_keeps_format` (4.1): it must be applied **before** the Pages release (4.2). Until then, the 13C.3 app never offers the risky Undo and re-marks such budgets as format 5 on load, but older cached apps still could offer it.
+3. **Edge Function redeploy** (4.3): without it, format-5 households' reminders are skipped, safely.
+4. **Pages release** (merge): on your "go", after 1–3.
 
 **Limitations:**
 - **Not tested on a real iPhone or Android phone.** Screenshots and layout checks were in desktop Chromium at phone sizes.
@@ -169,6 +279,6 @@ These are in `docs/phase-13c3/impl/`. All use synthetic households, rendered in 
 - **Dates use the device's own format** (for example 15/10/2026 on an NZ phone). The screenshots show US order because the test browser is set to US English.
 - **Backups:** a JSON backup is the in-memory budget, as before. Backups from this version are named `_v5_` when the budget is format 5. Older versions of the app refuse to import them, with a clear message.
 
-## 5. Draft PR
+## 6. Draft PR
 
 PR_LINK

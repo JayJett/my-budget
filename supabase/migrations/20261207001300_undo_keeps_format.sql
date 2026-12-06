@@ -14,6 +14,9 @@
    (js/model/history.js raisesFormat); this closes the same gap for any other caller.
    No data is changed by running this file. Running it again is harmless. */
 
+-- Stop here, changing nothing, if the 13C.2 format check isn't in this database (_keep_format needs it).
+do $$ begin perform 'public._budget_format(jsonb)'::regprocedure; end $$;
+
 /** The format to save: the new one, unless that's lower than (or missing compared with) the old one. */
 create or replace function public._keep_format(old_s jsonb, new_s jsonb) returns jsonb
 language plpgsql immutable set search_path = public as $$

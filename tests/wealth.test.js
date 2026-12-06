@@ -262,3 +262,11 @@ test("Undo is never offered for the change that raised the format (restore stays
   assert.equal(raisesFormat({ changes: [{ p: ["version"], o: 5, n: 5 }] }), false);
   assert.equal(raisesFormat(null), false);
 });
+
+test("a mortgage whose property is gone (e.g. that property was undone) is simply unlinked and still counted as a debt", () => {
+  const A = [{ id: "m1", name: "Home loan", type: "Debt", kind: "mortgage", property: "h1", balance: 450000 },
+             { id: "s1", name: "Savings", type: "Savings", balance: 1000 }];
+  assert.equal(linkedProperty(A, A[0]), null);
+  assert.deepEqual(equityOf(A), {});
+  assert.equal(netWorth(A).net, -449000);
+});

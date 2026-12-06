@@ -132,3 +132,43 @@ test("snapshots copy property, mortgages and their new fields exactly", { skip }
   const snap = JSON.parse(as(ANA, `select public.save_snapshot_now('${HH}')`));
   assert.deepEqual(snap.data.nw.accounts.h1, HOME); assert.deepEqual(snap.data.nw.accounts.m1, LOAN);
 });
+
+test("the 13C.3 migration refuses to run, changing nothing, in a database without the 13C.2 format check", { skip }, () => {
+  const db = DB + "_no_guard", url = URL0.replace(/\/postgres(\?|$)/, `/${db}$1`);
+  psql(`drop database if exists ${db}; create database ${db};`, URL0);
+  try {
+    psql(readFileSync(new URL("./supabase-shim.sql", import.meta.url), "utf8"), url);
+    for (const f of files().filter(f => f < "20261204001200")) psql(readFileSync(new URL(f, dir), "utf8"), url);
+    assert.throws(() => psql(readFileSync(new URL(KEEP, dir), "utf8"), url), /_budget_format/);
+    assert.equal(psql(`select count(*) from pg_proc where proname = '_keep_format'`, url), "0");
+    assert.equal(psql(`select pg_get_functiondef('public.undo_budget_change'::regproc) ~ '_keep_format'`, url), "f");
+  } finally { psql(`drop database if exists ${db};`, URL0); }
+});
+
+test("the prepared rollback puts Undo and Restore back exactly as production has them, with the same permissions", { skip }, () => {
+  const def = fn => psql(`select pg_get_functiondef('public.${fn}'::regproc)`);
+  const grants = () => psql(`select string_agg(r || ':' || has_function_privilege(r, 'public.undo_budget_change(uuid,bigint)', 'execute') || has_function_privilege(r, 'public.restore_budget_version(uuid,bigint)', 'execute'), ',' order by r) from unnest(array['anon','authenticated']) r`);
+  // production today = the definitions from history.sql (13C.2 didn't touch these two)
+  const db = DB + "_prod", url = URL0.replace(/\/postgres(\?|$)/, `/${db}$1`);
+  psql(`drop database if exists ${db}; create database ${db};`, URL0);
+  let prodUndo, prodRestore, prodGrants;
+  try {
+    psql(readFileSync(new URL("./supabase-shim.sql", import.meta.url), "utf8"), url);
+    for (const f of files().filter(f => f < KEEP)) psql(readFileSync(new URL(f, dir), "utf8"), url);
+    const d = fn => psql(`select pg_get_functiondef('public.${fn}'::regproc)`, url);
+    prodUndo = d("undo_budget_change"); prodRestore = d("restore_budget_version");
+    prodGrants = psql(`select string_agg(r || ':' || has_function_privilege(r, 'public.undo_budget_change(uuid,bigint)', 'execute') || has_function_privilege(r, 'public.restore_budget_version(uuid,bigint)', 'execute'), ',' order by r) from unnest(array['anon','authenticated']) r`, url);
+  } finally { psql(`drop database if exists ${db};`, URL0); }
+  psql(readFileSync(new URL(KEEP, dir), "utf8")); // applied (again: harmless)
+  assert.notEqual(def("undo_budget_change"), prodUndo);
+  const RB = new URL("../../supabase/rollback/20261207001300_undo_keeps_format_rollback.sql", import.meta.url);
+  psql(readFileSync(RB, "utf8")); psql(readFileSync(RB, "utf8")); // twice: harmless
+  assert.equal(def("undo_budget_change"), prodUndo);
+  assert.equal(def("restore_budget_version"), prodRestore);
+  assert.equal(grants(), prodGrants); assert.equal(prodGrants, "anon:falsefalse,authenticated:truetrue");
+  // and the old behaviour (the gap) is back, which is what "rolled back" means
+  put(V4); save(ANA, addHome(), 5); const up = lastChange().id;
+  save(BEN, [{ op: "set", path: ["nw", "accounts", "m1"], value: LOAN }], 5);
+  assert.equal(undo(ANA, up).state.version, 4);
+  psql(readFileSync(new URL(KEEP, dir), "utf8")); // leave the database as the other tests expect
+});
