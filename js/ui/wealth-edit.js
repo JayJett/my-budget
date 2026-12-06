@@ -10,13 +10,14 @@
    lets the app show equity; the property and the mortgage are each still counted once. */
 import { app, changed, readOnly } from "./ctx.js";
 import { esc } from "./dom.js";
-import { K } from "./inputs.js";
+import { K, tipq } from "./inputs.js";
 import { ymd, blank } from "../model/util.js";
 import { CATEGORIES, category, categoryOf, isMortgage, isProperty, valuedByDefault, valuationDue, KNOWN_TYPES } from "../model/wealth.js";
 
 const GROUP_LABEL = { Money: "Cash and savings", Investments: "Investments and KiwiSaver", Property: "Property", Other: "Other assets", Owed: "Owed" };
 /** Which kinds of thing can be an estimate: what you'd value, not read off a statement. */
 export const canEstimate = type => ["Investment", "Super", "Property", "Asset"].includes(type);
+const CAT_HELP = "Everyday: bills come out of it. Savings: where goal money lives. Investments: shares and funds, which feed the Invest tab. KiwiSaver or super: retirement savings. Property and other assets: counted at the value you enter. Owed: debts, entered as positive numbers.";
 const accounts = () => app.state.nw.accounts;
 const nameOf = a => a.name || (isProperty(a) ? "Unnamed property" : "Unnamed account");
 
@@ -25,7 +26,7 @@ function categorySelect(a, dis) {
   // A property saved with no kind (or one this version doesn't know) still shows as a property
   const extra = !KNOWN_TYPES.includes(a.type) ? `<option value="" selected disabled>Not recognised (${esc(a.type || "no type")})</option>`
     : !cur ? `<option value="" selected disabled>${esc(a.type)}</option>` : "";
-  return `<label class="bs-field"><span>Category</span><select class="bs-in" data-nwx="cat" data-i="${esc(a.id)}"${dis}>${extra}${groups.map(g => `<optgroup label="${esc(GROUP_LABEL[g] || g)}">${CATEGORIES.filter(c => c.group === g).map(c => `<option value="${c.id}"${cur && cur.id === c.id ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</optgroup>`).join("")}</select>
+  return `<label class="bs-field"><span>Category ${tipq(CAT_HELP)}</span><select class="bs-in" data-nwx="cat" data-i="${esc(a.id)}"${dis}>${extra}${groups.map(g => `<optgroup label="${esc(GROUP_LABEL[g] || g)}">${CATEGORIES.filter(c => c.group === g).map(c => `<option value="${c.id}"${cur && cur.id === c.id ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</optgroup>`).join("")}</select>
     ${!KNOWN_TYPES.includes(a.type) ? `<small class="bs-sub">This was saved by a newer version of the app, so it isn’t counted here. Update the app to see it, or pick a category to count it now.</small>` : ""}</label>`;
 }
 
