@@ -18,7 +18,7 @@ import { money, MONTHS } from "../../model/format.js";
 import { n, blank, parseDate, daysBetween } from "../../model/util.js";
 import { itemIcon } from "../icons.js";
 import { isObjectColour } from "../palette.js";
-import { GROUPS as W_GROUPS, categoryOf, validKind, isProperty, linkedProperty, valuationDue, amountProblem, sideOf } from "../../model/wealth.js";
+import { GROUPS as W_GROUPS, categoryOf, validKind, isProperty, equityOf, linkedProperty, valuationDue, amountProblem, sideOf } from "../../model/wealth.js";
 
 /** The account types (exactly the stored ones), their fixed colours and short help. Never the accent. */
 export const NW_TYPES = [
@@ -99,7 +99,8 @@ function row(a, ui, i, L) {
 /** Under a property: its value, the mortgages linked to it, and the equity left (value − linked
     mortgages). Derived for display only: equity is never added to a total. */
 function equityBox(a) {
-  const e = app.C && app.C.nw.equity[a.id];
+  // from the budget being drawn (not the last calculation, which may still be another household's)
+  const e = equityOf(app.state.nw.accounts)[a.id];
   if (!e || !e.mortgages.length) return "";
   const k = x => `nw.${a.id}.eq.${x}`;
   return `<div class="nw-eq" aria-label="Equity in ${esc(a.name || "this property")}" role="group">

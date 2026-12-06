@@ -314,3 +314,68 @@ test("the suggested name is one nobody else uses (goals find accounts by name)",
   assert.equal(await page.inputValue("#waName"), "KiwiSaver 2");
   assert.deepEqual(errors, []); await ctx.close();
 });
+
+test("offline: a home added with no connection is kept on this device and saved (format 5) on reconnecting", { skip }, async () => {
+  const { page, errors, ctx } = await nwTab(B("savingsKiwi"), { width: 390 });
+  await ctx.setOffline(true);
+  await page.click(".add-row[data-nw-new]"); await page.click('#sheet [data-wa-side="asset"]'); await page.click('#sheet [data-wa-cat="home"]');
+  await page.fill("#waName", "Our home"); await page.fill("#waAmt", "650000");
+  await page.click("#sheet .wa-add"); await sheetGone(page);
+  assert.equal(await text(page, "nw.grp.prop"), "$650,000", "shown straight away");
+  assert.equal(Object.values((await saved(page)).nw.accounts).some(a => a.type === "Property"), false, "not on the server yet");
+  assert.equal((await saved(page)).version, 4);
+  await ctx.setOffline(false);
+  await page.waitForFunction(() => Object.values(window.__fake.budget.nw.accounts).some(a => a.type === "Property"), null, { timeout: 15000 });
+  const b = await saved(page);
+  assert.equal(b.version, 5, "the upgrade arrives together with the home");
+  assert.deepEqual(errors.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)), []); await ctx.close();
+});
+
+test("switching households: each shows its own property, equity and totals, and nothing crosses over", { skip }, async () => {
+  const couple = B("couple");
+  const init = { households: [
+    { id: "hh-1", name: "Fran’s place", role: "owner", budget: couple },
+    { id: "hh-2", name: "Eli’s budget", role: "editor", budget: B("investor"), members: [{ user_id: "u-eli", display_name: "Eli", email: "e@example.com", role: "owner", joined_at: "2026-01-01" }, { user_id: "u-me", display_name: "Jarden", email: "j@example.com", role: "editor", joined_at: "2026-01-01" }] },
+  ] };
+  const { page, errors, ctx } = await open(null, { init, width: 390 });
+  await settle(page); await goTab(page, "networth");
+  assert.equal(await text(page, "nw.net"), "$316,050.18");
+  await page.click("#hhBtn"); await page.click('#hhPop [data-switch="hh-2"]');
+  await page.waitForFunction(() => document.querySelector('[data-k="nw.net"]')?.textContent === "$645,400.50");
+  assert.equal(await text(page, "nw.r1.eq.e"), "$159,999.50");
+  assert.equal(await page.locator('li:has(> [data-edit-nw="h1"]) .nw-eq').count(), 1);
+  assert.equal(await text(page, "nw.m4.sub"), "Mortgage", "an unlinked mortgage says so plainly");
+  const hh1 = await fake(page, () => window.__fake.hh("hh-1").budget);
+  assert.deepEqual(hh1, couple, "the first household is untouched");
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test("exports: the CSV lists category, estimate, valued date and linked property; the backup keeps every field and imports cleanly", { skip }, async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { page, errors, ctx } = await nwTab(B("couple"), { width: 1280 });
+  const grab = async act => { await page.click("#menuBtn"); await page.waitForSelector("#drawer:not([hidden])"); await page.click('#drawer [data-act="data"]');
+    const dl = page.waitForEvent("download"); await page.click(`#drawer [data-act="${act}"]`); const d = await dl; return { name: d.suggestedFilename(), body: await readFile(await d.path(), "utf8") }; };
+  const csv = await grab("csv");
+  assert.match(csv.body, /Account,Type,Category,Owner,Balance,Estimated,Valued,Linked property,Earmarked/);
+  assert.match(csv.body, /Our home,Property,Home,Shared,780000,yes,2026-10-15,,/);
+  assert.match(csv.body, /Home loan,Debt,Home mortgage,Shared,512400(\.00)?,,,Our home,/);
+  assert.match(csv.body, /Net worth,.*316050\.18/);
+  assert.match(csv.body, /Includes estimated values,.*794000/);
+  const bk = await grab("backup");
+  assert.match(bk.name, /_v5_backup/);
+  const json = JSON.parse(bk.body);
+  assert.equal(json.version, 5);
+  const acc = id => json.nw.accounts.find(a => a.id === id); // (a backup is the in-memory budget, as it always was)
+  const { pos, ...home } = B("couple").nw.accounts.h1, { pos: _p, ...got } = acc("h1");
+  assert.deepEqual(got, home, "every field of the home, exactly");
+  assert.equal(acc("m1").property, "h1");
+  await ctx.close();
+  // restoring it into a household still on format 4: the budget moves to 5 with the property and links
+  const o = await nwTab(B("savingsKiwi"), { width: 1280 });
+  await o.page.setInputFiles("#importFile", { name: bk.name, mimeType: "application/json", buffer: Buffer.from(bk.body) });
+  if (await o.page.locator("#dlgYes").isVisible().catch(() => false)) await o.page.click("#dlgYes");
+  await o.page.waitForFunction(() => window.__fake.budget.nw.accounts.h1, null, { timeout: 8000 });
+  const b = await saved(o.page);
+  assert.equal(b.version, 5); assert.equal(b.nw.accounts.m2.property, "h1");
+  assert.deepEqual([...errors, ...o.errors], []); await o.ctx.close();
+});
