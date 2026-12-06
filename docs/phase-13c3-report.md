@@ -43,7 +43,7 @@ All runs used synthetic households (`tests/wealth-fixtures.js`), with totals wor
 | Unit, NZ time | `TZ=Pacific/Auckland npm test` | **410 passed, 0 failed** |
 | Unit, UTC | `TZ=UTC npm test` | **410 passed, 0 failed** |
 | Database (local Postgres) | `npm run test:sql` | **124 passed, 0 failed** |
-| Browser (Chromium), whole suite | `npm run test:browser` | **FINAL_BROWSER** |
+| Browser (Chromium), whole suite | `npm run test:browser` | **406 passed, 0 failed (commit e68061b; later commit changes only SQL/docs/unit tests)** |
 
 ### Calculation tests (`tests/wealth.test.js`)
 - Every category maps to exactly one type, one side and one screen group.
@@ -281,4 +281,4 @@ Production recovery has not been independently verified. As far as I can see, th
 
 ## 6. Draft PR
 
-PR_LINK
+Draft PR (not merged): https://github.com/JayJett/my-budget/pull/49. The Stage A design stays documented in https://github.com/JayJett/my-budget/pull/48.
