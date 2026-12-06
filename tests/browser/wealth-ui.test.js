@@ -299,3 +299,18 @@ test("Progress: Property appears when it applies, a newly added home is explaine
   await page.screenshot({ path: join(SHOTS, "wealth-progress-390.png"), fullPage: true });
   assert.deepEqual(errors, []); await ctx.close();
 });
+
+test("a new mortgage starts linked only to a property of the matching kind", { skip }, async () => {
+  const { page, errors, ctx } = await nwTab(B("couple"), { width: 390 }); // one property: a home
+  const pick = async cat => { await page.click(".add-row[data-nw-new]"); await page.click('#sheet [data-wa-side="liability"]'); await page.click(`#sheet [data-wa-cat="${cat}"]`); const v = await page.inputValue("#waProp"); await page.click('#sheet [data-sheet="close"]'); await page.waitForSelector("#sheet", { state: "hidden" }); return v; };
+  assert.equal(await pick("mortgage"), "h1");
+  assert.equal(await pick("rentalMortgage"), "", "an investment property mortgage isn't assumed to be on the home");
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test("the suggested name is one nobody else uses (goals find accounts by name)", { skip }, async () => {
+  const { page, errors, ctx } = await nwTab(B("savingsKiwi"), { width: 390 }); // already has "KiwiSaver"
+  await page.click(".add-row[data-nw-new]"); await page.click('#sheet [data-wa-side="asset"]'); await page.click('#sheet [data-wa-cat="kiwisaver"]');
+  assert.equal(await page.inputValue("#waName"), "KiwiSaver 2");
+  assert.deepEqual(errors, []); await ctx.close();
+});

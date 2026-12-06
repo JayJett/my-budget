@@ -39,6 +39,8 @@ const INFO = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke
 
 let W = null; // { step: "side" | "cats" | "form", side, cat, opener, err }
 const accounts = () => app.state.nw.accounts;
+/** A suggested name nobody else uses ("KiwiSaver 2"): goals find accounts by name, so names stay different. */
+const freeName = base => { const used = new Set(accounts().map(a => String(a.name || "").trim().toLowerCase())); let nm = base, k = 2; while (used.has(nm.toLowerCase())) nm = `${base} ${k++}`; return nm; };
 const nameOf = a => a.name || (isProperty(a) ? "Unnamed property" : "Unnamed account");
 const icon = c => `<span class="ex-ic" style="--cat:${nwType(c.type).col}" aria-hidden="true">${nwIconOf({ type: c.type, kind: c.kind })}</span>`;
 
@@ -67,7 +69,7 @@ function formStep() {
   const err = W.err || "";
   const people = isShared(S) ? [["", "Shared"], ...S.people.map(p => [p.id, p.name || "Unnamed"])] : null;
   return head(c.label, true) + `<div class="sheet-body wa bsheet-like" data-wealth-add><form class="wa-form" novalidate>
-    <label class="bs-field"><span>Name</span><input class="bs-in" type="text" id="waName" value="${esc(W.name ?? (c.short || c.label))}" autocomplete="off" maxlength="80"></label>
+    <label class="bs-field"><span>Name</span><input class="bs-in" type="text" id="waName" value="${esc(W.name ?? freeName(c.short || c.label))}" autocomplete="off" maxlength="80"></label>
     <label class="bs-field"><span>${amtLabel} <small>(optional)</small></span><span class="unit wide nw-bal"><i>$</i><input type="text" inputmode="decimal" id="waAmt" value="${esc(W.amt || "")}" placeholder="0.00" aria-describedby="waAmtHelp waAmtErr"${err ? ' aria-invalid="true"' : ""}></span>
       <small class="bs-sub" id="waAmtHelp">${esc(HELP[c.id] || "")}${blank(W.amt) ? " Leave it blank if you’re not sure yet: it won’t be counted until you add it." : ""}</small>
       <span class="bs-err on" id="waAmtErr" role="alert">${esc(err)}</span></label>
@@ -119,7 +121,7 @@ function add() {
   const problem = v !== null && Number.isNaN(v) ? "Enter a number" : amountProblem(v, c.type);
   if (problem) { W.err = problem; draw("#waAmt"); return; }
   const L = accounts();
-  const rec = { id: uid(), name: String(W.name || "").trim() || c.short || c.label, type: c.type, balance: roundCents(v), pos: nextPos(L) };
+  const rec = { id: uid(), name: String(W.name || "").trim() || freeName(c.short || c.label), type: c.type, balance: roundCents(v), pos: nextPos(L) };
   if (c.kind) rec.kind = c.kind;
   if (W.owner) rec.owner = W.owner;
   if (canEstimate(c.type) && W.est) { rec.est = true; if (W.valued) rec.valued = W.valued; }
@@ -140,8 +142,10 @@ export function initWealthAdd() {
     const s = t.closest("[data-wa-side]"); if (s) { W.side = s.dataset.waSide; W.step = "cats"; draw(); return; }
     const c = t.closest("[data-wa-cat]");
     if (c) { const cat = category(c.dataset.waCat); W = { ...W, step: "form", cat: cat.id, est: valuedByDefault(cat.type), name: undefined, amt: "", owner: "", valued: undefined, prop: undefined, links: [], err: "" };
-      // one property and a new mortgage: start linked to it (you can change it)
-      const props = accounts().filter(isProperty); if (isMortgage({ type: cat.type, kind: cat.kind }) && props.length === 1) W.prop = props[0].id;
+      // a new mortgage and exactly one property of the matching kind (home ↔ home mortgage, investment
+      // property ↔ investment property mortgage): start linked to it (you can change it)
+      const want = cat.kind === "mortgage" ? "home" : cat.kind === "rentalMortgage" ? "rental" : null;
+      const props = want ? accounts().filter(p => isProperty(p) && p.kind === want) : []; if (props.length === 1) W.prop = props[0].id;
       draw("#waName"); return; }
     if (t.closest("[data-wa-back]")) { if (W.step === "form") { W.step = "cats"; W.err = ""; } else { W.step = "side"; } draw(); return; }
   });

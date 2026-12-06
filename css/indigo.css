@@ -1055,3 +1055,5 @@ div.su-row-main{ cursor:default; }
 .ex:has(> .nw-eq) { flex-wrap:wrap; }
 .ex:has(> .nw-eq) > .ex-row { flex:1 1 100%; min-width:0; }
 .ex > .nw-eq { box-sizing:border-box; flex:0 0 auto; width:calc(100% - 64px); }
+/* very narrow phones: "owed" goes under the amount, so names keep their room */
+@media (max-width:359px) { .ex-amt.owed small { display:block; margin:0; text-align:right; } }
