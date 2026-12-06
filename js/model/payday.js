@@ -28,7 +28,9 @@ import { payOccurrence } from "./paydate.js";
 /** Wealth account types money can be sent to. (Not super, which you can't pay into like an account,
     and not debts.) */
 export const DEST_TYPES = ["Operating", "Savings", "Investment"];
-export const destAccounts = S => (S.nw && S.nw.accounts || []).filter(a => DEST_TYPES.includes(a.type) && !blank(a.name));
+/** (13C.3) Term deposits are Savings accounts you can't usually pay into, so they're not offered. */
+export const isDest = a => !!a && DEST_TYPES.includes(a.type) && !(a.type === "Savings" && a.kind === "term");
+export const destAccounts = S => (S.nw && S.nw.accounts || []).filter(a => isDest(a) && !blank(a.name));
 
 /** A stored destination ({ nw: accountId } or { label: "..." }) made usable, or null. A link to an
     account that no longer exists counts as none (and says so with `gone`). */

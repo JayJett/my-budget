@@ -280,3 +280,12 @@ export function groupByDay(list) {
   for (const e of list) { const g = out[out.length - 1]; if (g && g.day === e.day) g.entries.push(e); else out.push({ day: e.day, entries: [e] }); }
   return out;
 }
+
+/* (Phase 13C.3) A change that raised the budget's format (it added the first property, other asset or
+   new kind of account, and the "version" went up with it in the same save) is never undone on its own:
+   undoing it would put the format back down while later changes may still hold format-5 data, and an
+   older app could then open a budget it can't show correctly. Restore (the whole budget at a point in
+   time) is always consistent, so it stays available; or the item can simply be deleted. */
+export const raisesFormat = e => (e && e.changes || []).some(c => Array.isArray(c.p) && c.p.length === 1 && c.p[0] === "version"
+  && typeof c.o === "number" && typeof c.n === "number" && c.n > c.o);
+export const RAISES_FORMAT_MSG = "This change added your first property or new kind of account, so it can’t be undone on its own. Delete the item instead, or restore an earlier version from History.";

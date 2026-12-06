@@ -1,7 +1,8 @@
 /* A store owns one user's working copy of one household. UI edits are handed to
    it synchronously. Network continuations never read the active screen. */
 import { diff, applyOps, same } from "./ops.js";
-import { toStored, fromStored, VERSION, isNewerFormat, isNewerFormatError, NewerFormatError } from "../model/schema.js";
+import { toStored, fromStored, VERSION, isNewerFormat, isNewerFormatError, NewerFormatError, isCurrentFormat, formatOf } from "../model/schema.js";
+import { FORMAT_BASE } from "../model/wealth.js";
 import { migrate } from "../model/migrate.js";
 
 export const CACHE_PREFIX = "mb-cache-v2-";
@@ -195,14 +196,19 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
     let state = verified;
     let resumed = false;
     let hasPending = hasChanges(pending), held = false, pendingOps = null;
-    if (hasPending && (draftFormat(pending) !== VERSION || isNewerFormat(pending.local) || isNewerFormat(pending.base))) {
+    // (13C.3) drafts made in format 4 or 5 are already in a format this app uses as it is. Only a
+    // whole-budget save made in an OLDER format than the budget now has is held back: it would replace
+    // the newer budget with an older picture of it.
+    const draftOld = hasPending && (draftFormat(pending) < FORMAT_BASE || draftFormat(pending) > VERSION
+      || (pending.replaceReason && draftFormat(pending) < (formatOf(raw) || FORMAT_BASE)));
+    if (hasPending && (draftOld || isNewerFormat(pending.local) || isNewerFormat(pending.base))) {
       // Edits made in an older format (before this app was updated) are never sent as they are:
       // a whole-budget save would overwrite the budget, and raw field changes could land in the wrong
       // place. Both sides are brought up to this format first, and only what you changed is replayed.
       // Anything that can't be converted that way (a whole-budget save, or a newer format) stays on
       // this device, untouched.
       pendingOps = null;
-      if (draftFormat(pending) < VERSION && !pending.replaceReason && !isNewerFormat(pending.local) && !isNewerFormat(pending.base)) {
+      if (draftFormat(pending) < FORMAT_BASE && !pending.replaceReason && !isNewerFormat(pending.local) && !isNewerFormat(pending.base)) {
         try {
           const before = migrate(pending.base || {}), after = migrate(pending.local || {});
           if (before && after) pendingOps = diff(toStored(before), toStored(after));
@@ -222,15 +228,19 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
         resumed = true;
       }
     }
-    const upgraded = !resumed && !!verified && (raw.version !== VERSION || Array.isArray(raw.people));
+    const upgraded = !resumed && !!verified && !isCurrentFormat(raw);
     if (upgraded && canWrite) {
       local = toStored(verified);
-      replaceReason = { reason: `Upgrade from version ${raw.version ?? "?"} to version ${VERSION}` };
+      replaceReason = { reason: `Upgrade from version ${raw.version ?? "?"} to version ${local.version}` };
     }
+    // (13C.3) a format-4 budget that already holds format-5 data (only possible through an undo made
+    // outside this app) is marked 5 again with one small save. Nothing else changes.
+    const repaired = !resumed && !upgraded && !!verified && canWrite && toStored(verified).version !== raw.version;
+    if (repaired) local = { ...local, version: toStored(verified).version };
     if (!offline) cacheBase();
     stale = offline;
     if (canWrite && (resumed || previousDraft)) saveDraft();
-    return { state, upgraded, offline, resumed, held, meta: data };
+    return { state, upgraded, repaired, offline, resumed, held, meta: data };
   }
 
   function schedule(state) {
@@ -358,7 +368,7 @@ export function createStore({ sb, userId, householdId, sessionId = null, canWrit
     }
     const doc = row.state || {};
     const meta = { by: row.updated_by, at: row.updated_at };
-    if (doc.version !== VERSION || Array.isArray(doc.people)) {
+    if (!isCurrentFormat(doc)) {
       const state = migrate(doc);
       if (!state) return;
       const pending = dirty();

@@ -8,13 +8,16 @@
 
 import { fromStored, isNewerFormat } from "./schema.js";
 import { n, blank, parseDate } from "./util.js";
+import { netWorth } from "./wealth.js";
 import { money, m0, monthYear, possessive } from "./format.js";
 
-/** Totals for one budget (in-memory shape): the numbers the Progress tab charts. */
+/** Totals for one budget (in-memory shape): the numbers the Progress tab charts.
+    (Phase 13C.3) worked out by the same netWorth() as the Wealth tab, so old snapshots (which only ever
+    hold the five original types) give exactly the totals they always did, and new ones count property
+    and other assets. Snapshots are only read here, never rewritten. */
 export function summarize(state) {
   const nw = (state.nw && state.nw.accounts) || [];
-  const sum = t => nw.filter(a => a.type === t).reduce((s, a) => s + n(a.balance), 0);
-  const op = sum("Operating"), sav = sum("Savings"), inv = sum("Investment"), sup = sum("Super"), debt = sum("Debt");
+  const W = netWorth(nw);
   const names = Object.fromEntries((state.people || []).map(p => [p.id, p.name]));
   const goal = (g, group) => ({ id: g.id, name: g.name || "Unnamed goal", group, saved: n(g.saved), target: blank(g.target) ? null : n(g.target),
     pct: blank(g.target) || !n(g.target) ? null : Math.min(1, n(g.saved) / n(g.target)) });
@@ -24,9 +27,9 @@ export function summarize(state) {
   (G.joint || []).filter(g => !blank(g.name)).forEach(g => goals.push(goal(g, (state.people || []).length > 1 ? "Joint" : "Goals")));
   Object.entries(G.personal || {}).forEach(([pid, L]) => (L || []).filter(g => !blank(g.name)).forEach(g => goals.push(goal(g, possessive(names[pid] || "Someone")))));
   return {
-    cash: op + sav, investments: inv, super: sup, debt,
-    assets: op + sav + inv + sup, netWorth: op + sav + inv + sup - debt,
-    accounts: nw.filter(a => !blank(a.name)).map(a => ({ id: a.id, name: a.name, type: a.type, balance: n(a.balance) })),
+    cash: W.cash, investments: W.inv, super: W.sup, property: W.prop, otherAssets: W.other, debt: W.debt,
+    assets: W.assets, netWorth: W.net, estimated: W.est, complete: W.complete, missing: W.blank.length + W.uncounted.length,
+    accounts: nw.filter(a => !blank(a.name)).map(a => ({ id: a.id, name: a.name, type: a.type, balance: n(a.balance), known: typeof a.balance === "number", est: a.est === true })),
     goals, reviewed: (state.nw && state.nw.reviewed) || "",
   };
 }
@@ -79,8 +82,31 @@ export function progressNotes(points, today = new Date()) {
     const d = now.netWorth - first.netWorth;
     notes.push(`Since ${monthYear(first.date)}, it’s ${changeWords(d)}.`);
   }
-  if (prev && Math.abs(now.debt - prev.debt) >= 0.5 && now.debt < prev.debt) notes.push(`You’ve paid ${m0(prev.debt - now.debt)} off your debts since ${monthYear(prev.date)}.`);
+  if (prev && Math.abs(now.debt - prev.debt) >= 0.5 && now.debt < prev.debt && !recordedChanges(prev, now).removedDebt) notes.push(`You’ve paid ${m0(prev.debt - now.debt)} off your debts since ${monthYear(prev.date)}.`);
+  if (prev) notes.push(...recordNotes(prev, now));
   return notes;
+}
+
+/* (Phase 13C.3) What the records themselves show changed, so a jump in net worth isn't mistaken for growth.
+   Only facts the two pictures prove: an account that's new or gone (by id), and an estimated value that
+   was changed. Nothing is said about WHY a known balance moved: the data can't tell us. */
+export function recordedChanges(then, now) {
+  const ids = L => new Set(L.map(a => a.id));
+  const thenIds = ids(then.accounts), nowIds = ids(now.accounts);
+  const added = now.accounts.filter(a => !thenIds.has(a.id) && a.known);
+  const removed = then.accounts.filter(a => !nowIds.has(a.id) && a.known);
+  const revalued = now.accounts.filter(a => a.est && thenIds.has(a.id)).map(a => ({ a, before: then.accounts.find(x => x.id === a.id) }))
+    .filter(x => x.before && x.before.known && Math.abs(x.a.balance - x.before.balance) >= 0.5);
+  return { added, removed, revalued, removedDebt: removed.some(a => a.type === "Debt") || added.some(a => a.type === "Debt") };
+}
+const owes = a => a.type === "Debt";
+const listNames = L => L.length === 1 ? L[0] : `${L.slice(0, -1).join(", ")} and ${L[L.length - 1]}`;
+export function recordNotes(then, now) {
+  const { added, removed, revalued } = recordedChanges(then, now), since = monthYear(then.date), out = [];
+  if (added.length) out.push(`Since ${since} you added ${listNames(added.map(a => `${a.name} (${owes(a) ? "owing " : ""}${m0(a.balance)})`))}. That’s part of the change, not growth.`);
+  if (removed.length) out.push(`Since ${since} you removed ${listNames(removed.map(a => a.name))}.`);
+  revalued.forEach(({ a, before }) => out.push(`The estimated value of ${a.name} was changed from ${m0(before.balance)} to ${m0(a.balance)}.`));
+  return out;
 }
 
 /** A goal's story over time: [{label, saved, target}] plus a one-line note. */
@@ -106,6 +132,9 @@ export function compare(then, now) {
     row("Cash (everyday + savings)", then.cash, now.cash),
     row("Investments", then.investments, now.investments),
     row("KiwiSaver / super", then.super, now.super),
+    // (13C.3) only when either picture has any
+    ...(Math.abs(then.property || 0) >= 0.005 || Math.abs(now.property || 0) >= 0.005 ? [row("Property", then.property || 0, now.property || 0)] : []),
+    ...(Math.abs(then.otherAssets || 0) >= 0.005 || Math.abs(now.otherAssets || 0) >= 0.005 ? [row("Other assets", then.otherAssets || 0, now.otherAssets || 0)] : []),
     row("Debt", then.debt, now.debt, "debt"),
   ];
   const accIds = [...new Set([...then.accounts, ...now.accounts].filter(a => a.type === "Savings").map(a => a.id))];

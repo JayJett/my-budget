@@ -3,7 +3,7 @@
    (undo_budget_change, restore_budget_version), so they're safe even if two people are editing. */
 import { app, readOnly } from "./ctx.js";
 import { $, esc, toast, confirmDel } from "./dom.js";
-import { describeEntries, describeChanges, changesBetween, stateAt, groupByDay, whenText, getPath } from "../model/history.js";
+import { describeEntries, describeChanges, changesBetween, stateAt, groupByDay, whenText, getPath, raisesFormat, RAISES_FORMAT_MSG } from "../model/history.js";
 import { possessive } from "../model/format.js";
 
 const PAGE = 60;
@@ -61,7 +61,7 @@ function drawList() {
     const setupEntry = isSetupEntry(e);
     const tag = e.undone_at ? `<span class="chip">Undone</span>` : setupEntry ? `<span class="chip info">Budget set up</span>` : e.kind === "restore" ? `<span class="chip info">Restore</span>` : e.kind === "undo" ? `<span class="chip">Undo</span>` : "";
     const lines = e.lines.length > 1 || e.kind !== "edit" ? `<ul class="hist-lines">${e.lines.slice(0, 40).map(l => `<li>${esc(l.short)}</li>`).join("")}${e.lines.length > 40 ? `<li class="dim">…and ${e.lines.length - 40} more</li>` : ""}</ul>` : "";
-    const acts = `<div class="hist-acts">${canChange() && !e.undone_at && !setupEntry ? `<button class="btn small" type="button" data-hist="undo" data-id="${e.id}">Undo this change</button>` : ""}
+    const acts = `<div class="hist-acts">${canChange() && !e.undone_at && !setupEntry && !raisesFormat(e) ? `<button class="btn small" type="button" data-hist="undo" data-id="${e.id}">Undo this change</button>` : ""}
       <button class="btn small" type="button" data-hist="preview" data-id="${e.id}">See the budget at this point</button></div>`;
     return `<li class="hist-item${e.undone_at ? " undone" : ""}"><details><summary><span class="hist-text">${esc(e.headline)} ${tag}</span><span class="hist-time">${esc(e.time)}</span></summary>
       <div class="hist-body">${lines}${acts}</div></details></li>`;
@@ -190,6 +190,11 @@ async function undo(id, { fromButton } = {}) {
     for (;;) {
       const target = id || stack.pop();
       if (!target) { toast("Nothing left to undo"); return; }
+      // (13C.3) never undo, on its own, the change that raised the budget's format
+      const entry = H.entries && H.entries.find(x => String(x.id) === String(target)) || await changeEntry(target);
+      if (!store.isActive()) return;
+      if (entry === undefined) { toast("Undo needs a connection."); if (fromButton) stack.push(target); return; }
+      if (raisesFormat(entry)) { toast(RAISES_FORMAT_MSG); return; }
       const before = store.serverCopy();
       const { data, error } = await store.householdRpc("undo_budget_change", { p_change_id: target });
       if (!store.isActive()) return;
@@ -210,6 +215,15 @@ async function undo(id, { fromButton } = {}) {
     if (H.busy === store) H.busy = null;
     if (store.isActive()) { updateUndo(); if (isOpen() && H.view === "list") load(); }
   }
+}
+
+/** One history entry's changes (to check it before undoing). undefined when it couldn't be read. */
+async function changeEntry(id) {
+  const hh = app.household; if (!hh || !app.sb) return undefined;
+  try {
+    const { data, error } = await app.sb.from("budget_changes").select("id, changes").eq("household_id", hh.id).eq("id", id).maybeSingle();
+    return error ? undefined : (Array.isArray(data) ? data.find(x => String(x.id) === String(id)) : data) || null;
+  } catch (_) { return undefined; }
 }
 
 /* ---------- clicks ---------- */

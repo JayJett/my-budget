@@ -20,7 +20,7 @@
    The split is the same % of each person's own pay, so bigger earners put in more dollars
    (a split "in proportion to income"). People can change it all later. */
 
-import { VERSION, makePerson, personalGoalsName, MAX_PEOPLE } from "./schema.js";
+import { FORMAT_BASE, makePerson, personalGoalsName, MAX_PEOPLE } from "./schema.js";
 import { perYear, freqToView } from "./periods.js";
 import { n, blank, uid, ymd } from "./util.js";
 
@@ -145,7 +145,7 @@ export function buildBudget(answers, split, today = new Date(), { stableIds = fa
   }
 
   return {
-    version: VERSION,
+    version: FORMAT_BASE,
     note: "",
     mode,
     viewAs: freqToView(people[0].freq),

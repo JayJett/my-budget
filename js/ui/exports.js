@@ -3,7 +3,8 @@ import { app, changed } from "./ctx.js";
 import { $, offerFile, confirmDel, toast } from "./dom.js";
 import { compute, goalStatus } from "../model/calc.js";
 import { migrate } from "../model/migrate.js";
-import { isNewerFormatError } from "../model/schema.js";
+import { isNewerFormatError, formatFor } from "../model/schema.js";
+import { categoryOf, linkedProperty } from "../model/wealth.js";
 import { WORDS } from "../model/periods.js";
 import { MONTHS, possessive } from "../model/format.js";
 import { n, blank, ymd } from "../model/util.js";
@@ -21,8 +22,17 @@ export function exportCSV() {
   row(["ALLOCATION PLAN " + PER]); row(["Account", "Type", ...P.flatMap(p => [`${p.name} %`, `${p.name} $`]), "Total $"]);
   C.rows.forEach(r => row([r.name, r.type, ...P.flatMap(p => [pc(r.split[p.id]), r2(v(r.by[p.id]))]), r2(v(r.t))]));
   row(["Totals", "", ...P.flatMap(p => [r2(C.tot.pct[p.id] * 100), r2(v(C.tot.amt[p.id]))]), r2(v(C.tot.t))]); row([]);
-  row(["NET WORTH", "Reviewed", S.nw.reviewed]); row(["Account", "Type", "Balance", "Earmarked"]);
-  S.nw.accounts.forEach(a => row([a.name, a.type, n(a.balance), a.type === "Savings" ? r2(C.earmark[a.id]) : ""])); row(["Net worth", "", r2(C.nw.net)]); row([]);
+  // (13C.3) every account once, with its category; a blank value stays blank (it isn't $0), and the
+  // totals say what they leave out. Equity is listed per property, never added to the totals.
+  row(["NET WORTH", "Reviewed", S.nw.reviewed]); row(["Account", "Type", "Category", "Owner", "Balance", "Estimated", "Valued", "Linked property", "Earmarked"]);
+  const ownerName = a => a.owner ? (S.people.find(p => p.id === a.owner) || {}).name || "" : "Shared";
+  S.nw.accounts.forEach(a => { const c = categoryOf(a), lp = linkedProperty(S.nw.accounts, a);
+    row([a.name, a.type, c ? c.label : "Not recognised (not counted)", ownerName(a), typeof a.balance === "number" ? a.balance : "", a.est === true ? "yes" : "", a.valued || "", lp ? lp.name : "", a.type === "Savings" ? r2(C.earmark[a.id]) : ""]); });
+  row(["Total assets", "", "", "", r2(C.nw.assets)]); row(["Total owed", "", "", "", r2(C.nw.debt)]); row(["Net worth", "", "", "", r2(C.nw.net)]);
+  if (C.nw.est > 0.004) row(["Includes estimated values", "", "", "", r2(C.nw.est)]);
+  if (!C.nw.complete) row(["Not counted", "", "", "", "", `${C.nw.blank.length + C.nw.uncounted.length} account(s) with no value or an unrecognised type`]);
+  Object.entries(C.nw.equity).forEach(([id, e]) => { const p = S.nw.accounts.find(a => a.id === id); row([`Equity: ${p.name || "Unnamed property"}`, "", "", "", e.equity === null ? "" : r2(e.equity), "", "", `value ${e.value === null ? "not entered" : r2(e.value)} minus ${e.mortgages.length} mortgage(s) ${r2(e.owed)}`]); });
+  row([]);
   row(["SPENDING"]); row(["Category", "Type", "Amount", "Period", w.per, "Due month", "Set aside", "Notes"]);
   C.sp.forEach(s => row([s.name, s.type, n(s.amount), s.period, s.annual === null ? "" : r2(v(s.annual)), s.due ? MONTHS[s.due - 1] : "", blank(s.aside) ? "" : s.aside, s.notes])); row(["Committed", "", "", "", r2(v(C.committed))]); row([]);
   row(["GOALS"]); row(["Group", "Goal", "Target", "Saved", "Account", ...P.map(p => `${p.name} %`), "% of fund", w.per, "Deadline", "Status"]);
@@ -38,7 +48,9 @@ export function exportCSV() {
 }
 
 export function exportJSON() {
-  offerFile(`${fileStem()}_v4_backup_${ymd(app.today)}.json`, JSON.stringify(app.state, null, 1), "Backup");
+  // (13C.3) the file says the format its contents need (5 once there's property etc.), so an older app refuses it
+  const v = formatFor(app.state);
+  offerFile(`${fileStem()}_v${v}_backup_${ymd(app.today)}.json`, JSON.stringify({ ...app.state, version: v }, null, 1), "Backup");
 }
 
 export function initImport() {
@@ -62,6 +74,7 @@ export function initImport() {
     if (!store.isActive()) return;
     if (app.hasData && !(await confirmDel("Replace the current budget?", "Every number here will be swapped for the ones in this file, for everyone in the household. A backup of the current budget is kept.", "Replace"))) return;
     if (!store.isActive()) return;
+    next.version = Math.max(formatFor(next), formatFor(app.state)); // (13C.3) an import never lowers the budget's format
     app.state = next;
     if (app.store) app.store.replaceNext("Imported a file");
     changed({ full: true }); toast("Budget imported. Check the save status to confirm it has synced.");

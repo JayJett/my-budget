@@ -7,7 +7,7 @@ import * as M from "../js/model/setup.js";
 import { compute } from "../js/model/calc.js";
 import { coverage, insights } from "../js/model/intelligence.js";
 import { readiness } from "../js/model/readiness.js";
-import { toStored, fromStored, saidNone, VERSION } from "../js/model/schema.js";
+import { toStored, fromStored, saidNone, VERSION, FORMAT_BASE } from "../js/model/schema.js";
 
 const TODAY = new Date(2026, 11, 4), T = "2026-12-04";
 const bill = (name, amount, period, id = name.toLowerCase().replace(/\W/g, "")) => ({ id, key: "", name, type: "Fixed", amount, period });
@@ -253,7 +253,7 @@ describe("the 'none' answers, remembered without a new budget version", () => {
   test("kept through save and load, and old budgets (no record) are unchanged", () => {
     const D = sam(); D.bills = []; D.noBills = true; D.accounts = []; D.none = { bank: true, invest: true, debts: true };
     const stored = toStored(M.buildFromDraft(D, TODAY));
-    assert.equal(stored.version, VERSION);
+    assert.equal(stored.version, FORMAT_BASE); // (13C.3) a new budget with nothing new-format in it is format 4
     const back = fromStored(stored);
     assert.deepEqual(back.setup.none, ["bills", "bank", "invest", "debts"]);
     assert.equal(fromStored(toStored(M.buildFromDraft(sam(), TODAY))).setup.none.length, 0);
