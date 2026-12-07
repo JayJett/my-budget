@@ -293,8 +293,8 @@ body { --mx-good:var(--ind-good); }
   .ind-finance.gl-page.mx-page:not(:has(> .gl-side)) { display:block !important; max-width:760px !important; }
 }
 /* the tab bar never gets wider than the screen: with very large text, the five labels stop growing at a size
-   that fits (about 11px on a 320px phone, more on bigger screens), and a tab can shrink below its label's width */
-#tabs .tab { min-width:0; font-size:min(.6875rem, 3.45vw); }
+   that fits (about 10px on a 320px phone, the usual 11px from about 355px up), with room to spare even in a wider font, and a tab can shrink below its label's width */
+#tabs .tab { min-width:0; font-size:min(.6875rem, 3.1vw); }
 .home.mx-page { grid-template-columns:minmax(0, 1fr); }
 .home.mx-page > * { min-width:0; }
 /* page heads wrap (title, then Rebalance / "$X saved" underneath) rather than widen the page with very large text */
