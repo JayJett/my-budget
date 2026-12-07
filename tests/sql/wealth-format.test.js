@@ -164,7 +164,13 @@ test("the prepared rollback puts Undo and Restore back exactly as production has
   const RB = new URL("../../supabase/rollback/20261207001300_undo_keeps_format_rollback.sql", import.meta.url);
   psql(readFileSync(RB, "utf8")); psql(readFileSync(RB, "utf8")); // twice: harmless
   assert.equal(def("undo_budget_change"), prodUndo);
-  assert.equal(def("restore_budget_version"), prodRestore);
+  // the restore text differs from history.sql only by a comment production doesn't have; compare without comments
+  const noComments = t => t.replace(/^\s*--.*\n/gm, "");
+  assert.equal(noComments(def("restore_budget_version")), noComments(prodRestore));
+  // and both match production's live fingerprints exactly (read-only check on 7 Dec 2026)
+  const md5 = fn => psql(`select md5(pg_get_functiondef('public.${fn}'::regproc))`);
+  assert.equal(md5("undo_budget_change"), "22ffe11dc3fb9d58010ee783d4bf1f36");
+  assert.equal(md5("restore_budget_version"), "afc6833b37f98b74c40519c0f3e4cc77");
   assert.equal(grants(), prodGrants); assert.equal(prodGrants, "anon:falsefalse,authenticated:truetrue");
   // and the old behaviour (the gap) is back, which is what "rolled back" means
   put(V4); save(ANA, addHome(), 5); const up = lastChange().id;

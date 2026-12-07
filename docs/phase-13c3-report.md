@@ -147,6 +147,8 @@ These are in `docs/phase-13c3/impl/`. All use synthetic households, rendered in 
 
 ## 4. Release readiness review
 
+> **Superseded for the release steps:** the order, GO/NO-GO and recovery precaution are now in `docs/phase-13c3-release-plan.md` (7 Dec). Sections 4.4 and 4.5 below are kept for the record.
+
 Everything in this section was checked **read-only** against production (project `my-budget`) on 6 December 2026. Nothing in production was changed.
 
 What production has today:

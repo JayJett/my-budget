@@ -1,20 +1,23 @@
 /* ROLLBACK for 20261207001300_undo_keeps_format.sql. NOT APPLIED; run only with explicit approval, and only
    if that migration has been applied and needs undoing.
 
-   Puts undo_budget_change and restore_budget_version back exactly as they are in production today
-   (the Phase 4B definitions from 20261108000500_history.sql, which match production's pg_get_functiondef).
-   Changes no data. Keeps the same permissions. _keep_format is left in place on purpose: it is unused
-   afterwards and harmless, and dropping it before both functions are replaced would break Undo/Restore.
+   The two functions below are copied verbatim from production (pg_get_functiondef, read on 7 Dec 2026),
+   so after running this file their fingerprints are exactly production's from before the migration:
+     undo_budget_change      md5(pg_get_functiondef) = 22ffe11dc3fb9d58010ee783d4bf1f36
+     restore_budget_version  md5(pg_get_functiondef) = afc6833b37f98b74c40519c0f3e4cc77
+   Permissions are put back as production has them: postgres, authenticated and service_role may run them;
+   anon and public may not. Changes no data. Running it twice is harmless.
 
-   Note: after this rollback, Undo and Restore can once again lower a budget's format. Only roll back
-   if the 13C.3 app (which hides that Undo) is what's live, or after reverting Pages to 13C.2 *and*
-   accepting that gap. Running this file twice is harmless. */
+   _keep_format is left in place on purpose: unused afterwards and harmless; dropping it before both
+   functions are replaced would break Undo/Restore. */
 
 begin;
-/** Undo one change (owners and editors). Anything someone has changed since is left alone and listed
-    in "skipped", with who changed it. Returns the same as apply_budget_ops, plus skipped. */
-create or replace function public.undo_budget_change(p_household uuid, p_change_id bigint) returns jsonb
-language plpgsql security definer set search_path = public as $$
+CREATE OR REPLACE FUNCTION public.undo_budget_change(p_household uuid, p_change_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 declare
   r public.budget_changes;
   s jsonb; old_s jsonb; c jsonb;
@@ -47,11 +50,15 @@ begin
     update public.budget_changes set undone_at = now() where id = r.id;
   end if;
   return res || jsonb_build_object('skipped', skipped);
-end $$;
+end $function$
+;
 
-/** Put the whole budget back to how it was right after an earlier change (owners and editors). */
-create or replace function public.restore_budget_version(p_household uuid, p_change_id bigint) returns jsonb
-language plpgsql security definer set search_path = public as $$
+CREATE OR REPLACE FUNCTION public.restore_budget_version(p_household uuid, p_change_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 declare
   r public.budget_changes;
   s jsonb; target jsonb; x jsonb;
@@ -64,15 +71,15 @@ begin
 
   select b.state into s from public.budgets b where b.household_id = p_household for update;
   target := s;
-  -- step backwards through every later change
   for x in select l.changes from public.budget_changes l where l.household_id = p_household and l.id > r.id order by l.id desc loop
     target := public._invert(target, x);
   end loop;
   return public._save_budget(p_household, s, target, 'restore', '', r.id, r.changed_at);
-end $$;
+end $function$
+;
 
 revoke execute on function public.undo_budget_change(uuid, bigint), public.restore_budget_version(uuid, bigint) from public, anon;
-grant execute on function public.undo_budget_change(uuid, bigint), public.restore_budget_version(uuid, bigint) to authenticated;
+grant execute on function public.undo_budget_change(uuid, bigint), public.restore_budget_version(uuid, bigint) to authenticated; -- (service_role keeps its existing access: create or replace never removes grants)
 commit;
 
 -- Optional, only after the commit above succeeded:
