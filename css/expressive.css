@@ -291,3 +291,6 @@ body { --mx-good:var(--ind-good); }
 @media (min-width:1000px) {
   .ind-finance.gl-page.mx-page:not(:has(> .gl-side)) { display:block !important; max-width:760px !important; }
 }
+/* Wealth on wide screens: like Accounts (13C), Investments and History don't pin their side column. A pinned column
+   taller than the space under the header (large text) could leave its own button, like Edit assumptions, out of reach. */
+@media (min-width:1000px) { .ind-wealth :is(.iv-side, .pg-side) { position:static; } }
