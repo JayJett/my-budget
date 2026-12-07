@@ -71,7 +71,8 @@ body { --mx-good:var(--ind-good); }
 .mx-page .mx-head .ind-link { min-height:44px; font-weight:600; }
 .mx-page > .viewas { margin:6px 0 0; }
 .mx-page > .viewas .seg { display:inline-flex; width:auto; padding:3px; gap:2px; border-radius:12px; background:var(--mx-track); }
-.mx-page > .viewas .seg button { min-height:44px; padding:0 14px; border-radius:9px; font-size:var(--mx-label); }
+.mx-page > .viewas .seg { max-width:100%; }
+.mx-page > .viewas .seg button { flex:0 1 auto; min-width:0; min-height:44px; padding:0 clamp(8px, 3.5vw, 14px); border-radius:9px; font-size:var(--mx-label); }
 .mx-gh .mx-t { margin-left:auto; font-variant-numeric:tabular-nums; }
 
 /* ---------- Budget ---------- */
@@ -261,7 +262,7 @@ body { --mx-good:var(--ind-good); }
 .ind-wealth .nw-main .nw-eq-bar { height:8px; border-radius:4px; }
 @media (min-width:900px) { .ind-wealth .nw-page.mx-page { gap:0 48px; } }
 /* Wealth views: quiet underline tabs instead of a pill switcher */
-.ind-wealth .wl-seg { gap:22px; padding:0; border-radius:0; background:none; border-bottom:1px solid var(--mx-line); flex-wrap:nowrap; justify-content:flex-start; }
+.ind-wealth .wl-seg { gap:0 22px; padding:0; border-radius:0; background:none; border-bottom:1px solid var(--mx-line); flex-wrap:wrap; justify-content:flex-start; } /* (wraps rather than widen the page with very large text) */
 .ind-wealth .wl-seg .wl-t { flex:0 0 auto; min-width:0; padding:0 0 2px; border-radius:0; background:none; color:var(--mx-ink-2); font:600 1rem/1.2 var(--mx-font); border-bottom:2px solid transparent; margin-bottom:-1px; }
 .ind-wealth .wl-seg .wl-t[aria-selected="true"] { background:none; color:var(--ind-ink); border-bottom-color:var(--ind-ink); }
 .ind-wealth .nw-main .mx-more + .mx-more { margin-top:0; }
@@ -291,6 +292,3 @@ body { --mx-good:var(--ind-good); }
 @media (min-width:1000px) {
   .ind-finance.gl-page.mx-page:not(:has(> .gl-side)) { display:block !important; max-width:760px !important; }
 }
-/* Wealth on wide screens: like Accounts (13C), Investments and History don't pin their side column. A pinned column
-   taller than the space under the header (large text) could leave its own button, like Edit assumptions, out of reach. */
-@media (min-width:1000px) { .ind-wealth :is(.iv-side, .pg-side) { position:static; } }

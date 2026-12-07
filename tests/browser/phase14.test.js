@@ -132,11 +132,15 @@ test("every Add path is still on the + (Home Quick Add and each tab)", { skip },
 test("no sideways scrolling and nothing clipped at 320px, with larger text and on desktop", { skip }, async () => {
   for (const o of [{ w: 320, h: 568 }, { w: 320, h: 568, big: true }, { w: 1280, h: 900 }]) {
     const { page, errors, ctx } = await start(o);
+    // big text, and a wider stand-in font (CI machines don't have Inter): a phone browser zooms the whole page out
+    // when something is wider than the screen, so also check the page is still exactly the screen's width
+    if (o.big) await page.addStyleTag({ content: "*{font-family:'DejaVu Sans',sans-serif !important}" });
     if (o.big) await page.evaluate(() => { document.documentElement.style.fontSize = "130%"; dispatchEvent(new Event("resize")); });
-    for (const t of TABS) {
+    for (const t of [...TABS, "invest", "progress"]) {
       if (t !== "home") await goTab(page, t);
       await page.waitForTimeout(150);
       assert.ok(await noSideScroll(page), `${t} at ${o.w}${o.big ? " (big text)" : ""}`);
+      assert.equal(await page.evaluate(() => innerWidth), o.w, `${t} at ${o.w}${o.big ? " (big text)" : ""}: not zoomed out`);
     }
     assert.deepEqual(errors, []);
     await ctx.close();
