@@ -15,7 +15,8 @@ Read-only checks on production, 7 December 2026. Nothing has been changed.
 ## Progress
 - 7 Dec: read-only preflight passed; before-fingerprints taken (3 budgets, all format 4).
 - 7 Dec: **step 3 done, PASS.** `undo_keeps_format` applied (recorded as `20261207005559`). Budget fingerprints and all row counts identical before and after; no edits in between. New function fingerprints: undo `9f194da3…`, restore `f08aec16…`, `_keep_format` `0242f982…`, identical to the versions the SQL tests run. Permissions and RLS unchanged.
-- Next: step 4 (reminders v9), awaiting approval.
+- 7 Dec: **step 4 done, PASS.** `send-reminders` v9 deployed (ACTIVE, `verify_jwt` off, secrets untouched). All 13 deployed files byte-identical to PR #49. Synthetic test of the deployed code against v8: format 3/4 identical, format 5 now handled (v8 skipped them). No runs, notifications or errors during deployment. The first live run (19:30 UTC) is checked read-only afterwards.
+- Next: step 5 (merge PR #49), awaiting your "go".
 
 ## 1. Is the database change needed?
 
