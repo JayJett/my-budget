@@ -16,11 +16,12 @@ try { ({ devices } = require("playwright")); } catch (_) {}
 const IPHONE = devices["iPhone 13"], PIXEL = devices["Pixel 7"];
 const V4 = toStored(migrate(RICH_V3)); // the budget as it's saved today (version 4)
 
-/** Things on screen that are too small to tap comfortably (under 40px tall or wide). */
+/** Things on screen that are too small to tap comfortably (under 40px tall or wide). (Phase 14: the Budget bar's thin
+    segments are exempt: a tap on the bar picks the nearest one with a 44px minimum, tested in phase14.test.js.) */
 const tinyTargets = page => page.evaluate(() => {
   const els = [...document.querySelectorAll("#app button, #app input:not([type=hidden]), #app select, #tabs button, .top button")];
   return els.filter(el => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
-      return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && (r.height < 40 || r.width < 40) && !el.closest(".unit"); })
+      return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && (r.height < 40 || r.width < 40) && !el.closest(".unit") && !el.classList.contains("mx-seg"); })
     .map(el => `${el.tagName.toLowerCase()}.${el.className || ""}[${el.getAttribute("aria-label") || el.textContent.trim().slice(0, 20)}] ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`);
 });
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

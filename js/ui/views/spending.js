@@ -33,6 +33,7 @@ const ICON = {
 export const typeIcon = t => ICON[t] || ICON.Other;
 const typeInfo = t => SP_TYPES.find(x => x.key === t) || { key: t || "Other", col: "var(--faint)" };
 const PERIOD_WORD = { Week: "weekly", Fortnight: "fortnightly", Month: "monthly", Year: "yearly" };
+const FREQ_SHORT = { Week: "/wk", Fortnight: "/fn", Month: "/mo", Year: "/yr" };
 const isYearlySinking = s => s.type === "Sinking" && s.period === "Year";
 
 function row(s, ui, i, L) {
@@ -41,9 +42,9 @@ function row(s, ui, i, L) {
     <button class="ex-row" type="button" data-edit-sp="${esc(s.id)}"${ui.reorder ? " disabled" : ""} aria-label="${esc(s.name || "Unnamed")}: edit" aria-describedby="expense-detail-${encodeURIComponent(s.id)} expense-value-${encodeURIComponent(s.id)}">
       <span class="ex-ic" style="--cat:${isObjectColour(s.colour) ? `var(--o-${s.colour})` : t.col}" aria-hidden="true">${itemIcon(s.icon) || typeIcon(t.key)}</span>
       <span class="ex-main"><span class="ex-name">${esc(s.name || "Unnamed")}</span>
-        <span class="ex-sub" id="expense-detail-${encodeURIComponent(s.id)}">${ui.reorder ? esc(t.key) : K(`sp.${s.id}.cadence`)}${isYearlySinking(s) && !ui.reorder ? ` ${K(`sp.${s.id}.sk`, "chip")}` : ""}</span>
+        <span class="ex-sub" id="expense-detail-${encodeURIComponent(s.id)}">${ui.reorder ? esc(t.key) : `${K(`sp.${s.id}.note`)}<span class="sr-only">${K(`sp.${s.id}.cadence`)}</span>`}${isYearlySinking(s) && !ui.reorder ? ` ${K(`sp.${s.id}.sk`, "chip")}` : ""}</span>
         ${isYearlySinking(s) && !ui.reorder ? `<span class="ex-prog" aria-hidden="true"><span data-k="sp.${esc(s.id)}.bar"></span></span>` : ""}</span>
-      <span class="ex-amt" id="expense-value-${encodeURIComponent(s.id)}">${K(`sp.${s.id}.v`)}<small>${K(`sp.${s.id}.per`)}</small></span>${ui.reorder ? "" : '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'}</button>
+      <span class="ex-amt" id="expense-value-${encodeURIComponent(s.id)}">${K(`sp.${s.id}.as`)}<small>${K(`sp.${s.id}.f`)}</small><span class="sr-only">, ${K(`sp.${s.id}.v`)}<small>${K(`sp.${s.id}.per`)}</small></span></span>${ui.reorder ? "" : '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'}</button>
     ${ui.reorder ? `<span class="mv-row"><button class="mv-btn" type="button" data-move="up" data-l="sp" data-i="${esc(s.id)}" aria-label="Move ${esc(s.name || "this")} up"${i === 0 ? " disabled" : ""}>↑</button><button class="mv-btn" type="button" data-move="down" data-l="sp" data-i="${esc(s.id)}" aria-label="Move ${esc(s.name || "this")} down"${i === L.length - 1 ? " disabled" : ""}>↓</button></span>` : ""}
   </li>`;
 }
@@ -52,13 +53,15 @@ export function view() {
   const S = app.state, L = S.spend, w = WORDS[S.viewAs], ro = readOnly(), ui = budgetUI();
   const seg = `<div class="viewas seg-wrap"><div class="seg" role="group" aria-label="Show amounts per">${VIEWS.map(k => `<button type="button" data-viewas="${k}" aria-pressed="${k === S.viewAs}">${WORDS[k].noun[0].toUpperCase() + WORDS[k].noun.slice(1)}</button>`).join("")}</div></div>`;
 
-  const summary = `<section class="ind-card sp-sum" aria-live="polite">
-    <p class="ind-kicker">Planned expenses</p><p class="ind-amount">${K("sp.com")}</p><p class="ind-sub">${esc(w.per[0].toUpperCase() + w.per.slice(1))}</p>
-    ${seg}
-    <div class="ind-sp-funding"><span>Allocated to expenses</span><b>${K("sp.pool")}</b></div>
-    <div class="sp-head" id="spHead"><span class="amt">${K("sp.head")}</span><span class="lab">${K("sp.head.lab")}</span></div>
-    <p class="sp-nopool" data-k="sp.nopool" data-base="sp-nopool"></p>${K("sp.incomplete", "ind-sp-incomplete")}</section>`;
-  const breakdown = `<details class="ind-card ind-detail sp-detail"><summary>Expense breakdown</summary>
+  // Phase 14 (14A.1): the recurring total, one thin bar against the money set aside for it, and only the
+  // warnings that need doing. Same figures as before (compute()).
+  const summary = `<section class="sp-sum mx-hero" aria-live="polite">
+    <p class="mx-label">Planned expenses, each ${esc(w.noun)}</p><p class="ind-amount mx-fig">${K("sp.com")}</p>
+    <div class="sp-cov" id="spCov" role="img"><span></span></div>
+    <div class="sp-covline"><span class="ind-sp-funding">of <b>${K("sp.pool")}</b> set aside</span><span class="sp-head" id="spHead"><span class="amt">${K("sp.head")}</span> <span class="lab">${K("sp.head.lab")}</span></span></div>
+    <p class="sp-nopool" data-k="sp.nopool" data-base="sp-nopool"></p>${K("sp.incomplete", "ind-sp-incomplete")}
+    <div class="sp-alerts" id="spAlerts"></div></section>`;
+  const breakdown = `<details class="ind-detail sp-detail mx-more"><summary>About these costs</summary>
     ${essentialsHTML(S, app.C)}
     <div class="sp-bar-wrap"><div class="split sp-bar" id="poolsplit" role="img" aria-label="Spending budget breakdown"></div></div>
     <div class="split-key" id="poolkey"></div>
@@ -75,17 +78,17 @@ export function view() {
   else {
     const known = SP_TYPES.map(t => t.key), groups = [...SP_TYPES.map(t => t.key), ...new Set(L.map(s => s.type).filter(t => !known.includes(t)))];
     list = `<section class="sp-list">
-      <div class="b-row sec"><h2>Regular expenses</h2>${ro ? "" : `<button class="btn small ghost" type="button" data-reorder aria-pressed="false">Reorder</button>`}</div>
+      <div class="b-row sec"><h2 class="sr-only">Regular expenses</h2></div>
       ${groups.map(g => {
         const items = L.filter(s => (s.type || "") === g); if (!items.length) return "";
         const t = typeInfo(g);
-        return `<div class="ex-group" style="--cat:${t.col}"><div class="ex-gh"><h3>${esc(g || "Other")}</h3></div>
-          <ul class="ind-card ex-list">${items.map(s => row(s, ui, L.indexOf(s), L)).join("")}</ul></div>`;
+        return `<div class="ex-group" style="--cat:${t.col}"><div class="ex-gh mx-gh"><span class="b-sq" style="background:${t.col}"></span><h3>${esc(g || "Other")}</h3><span class="mx-t">${K(`sp.grp.${g}`)}</span></div>
+          <ul class="ex-list">${items.map(s => row(s, ui, L.indexOf(s), L)).join("")}</ul></div>`;
       }).join("")}
-      ${ro ? "" : `<p class="sp-more"><button class="ind-link" type="button" data-xp-open>Choose suggested expenses</button></p>`}
+      ${ro ? "" : `<p class="sp-more"><button class="ind-link" type="button" data-xp-open>Choose suggested expenses</button><button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder</button></p>`}
     </section>`;
   }
-  return `<div class="ind-finance sp-page"><div class="ind-page-head"><h2 class="sr-only">Expenses</h2></div><div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}</div></div>`;
+  return `<div class="ind-finance sp-page mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Expenses</h1></div>${seg}<div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}</div></div>`;
 }
 
 /** "over", "under", "even" (matches to the cent shown) or "nopool". */
@@ -124,24 +127,46 @@ export function fill(D, C) {
       : (s.notes || "").trim().slice(0, 60);
     D[`sp.${s.id}.cadence`] = s.annual === null || todo || isYearlySinking(s) || s.period?.toLowerCase() !== C.view
       ? D[`sp.${s.id}.sub`] : "";
+    // Phase 14: each expense as it's billed ("$525 /wk", "$1,020 /yr"); the per-period figure is kept for screen readers
+    D[`sp.${s.id}.as`] = s.annual === null || todo ? "" : money(n(s.amount));
+    D[`sp.${s.id}.f`] = s.annual === null || todo ? "" : ` ${FREQ_SHORT[s.period] || ""}`;
+    D[`sp.${s.id}.note`] = s.annual === null ? "Add a name to count it" : todo ? "Needs an amount"
+      : isYearlySinking(s) && s.sink ? `Due ${monthYear(s.sink.next)}` : "";
   });
   D["sp.tot"] = money(v(C.committed)); D["sp.totp"] = C.pool.spending ? pct(C.committed / C.pool.spending, 1) : "";
   const fx = C.spType("Fixed"), fl = C.spType("Flexible"), sk = C.spType("Sinking");
   D["sp.fixed"] = money(v(fx)); D["sp.flex"] = money(v(fl)); D["sp.sink"] = money(v(sk));
+  // Phase 14: each group's total, per the chosen period
+  new Set(C.sp.map(s => s.type)).forEach(t => { D[`sp.grp.${t}`] = money(v(C.spType(t))); });
   D["sp.sinkhelp"] = `Builds to ${m0(sk)} across the year for bills that land once`;
 
   // new: the headline. Compared at the cents shown, so rounding never shows "−$0.00 over".
   const buf = v(C.spBuffer), noPool = !(C.pool.spending > 0.004);
   const state = spState(C);
   D["sp.head"] = state === "over" ? money(-buf) : state === "under" ? money(buf) : state === "even" ? "On budget" : money(v(C.committed));
-  D["sp.head.lab"] = { over: "over budget", under: "not yet assigned to an expense", even: "✓ planned spending matches the budget", nopool: "planned" }[state];
+  D["sp.head.lab"] = { over: "over budget", under: "not yet assigned", even: "✓ matches the budget", nopool: "planned" }[state];
   refreshEssentials();
   D["sp.used"] = D["sp.totp"] || "—";
   D["sp.nopool"] = { t: noPool ? "There’s no spending budget yet. Give this budget’s spending account a share of pay on the Budget tab." : "", c: noPool ? "on" : "" };
 }
 
+/* Phase 14: one thin bar, planned against the money set aside; over budget fills it and marks where the budget ends. */
+function drawCover(C) {
+  const el = document.getElementById("spCov"); if (!el) return;
+  const pool = C.pool.spending, com = C.committed, over = com > pool + 0.004 && pool > 0.004;
+  const fill = el.firstElementChild; if (!fill) return;
+  fill.style.width = (pool > 0.004 ? Math.min(1, com / pool) * 100 : com > 0 ? 100 : 0) + "%";
+  el.classList.toggle("over", over); el.classList.toggle("none", !(pool > 0.004));
+  el.setAttribute("aria-label", pool > 0.004 ? `${money(C.v(com))} planned of ${money(C.v(pool))} set aside${over ? `, ${money(C.v(com - pool))} over` : ""}` : `${money(C.v(com))} planned, nothing set aside yet`);
+  // Yearly bills that are behind: one short line each, with a way to fix it (the expense's own sheet)
+  const al = document.getElementById("spAlerts");
+  if (al) al.innerHTML = C.sp.filter(s => s.sink && s.sink.st && s.sink.st.c === "bad" && !blank(s.name)).slice(0, 3).map(s =>
+    `<button type="button" class="sp-alert" data-edit-sp="${esc(s.id)}"><span>${esc(s.name)} <b>is ${esc(String(s.sink.st.t).replace(/^./, c => c.toLowerCase()))}</b></span><span class="sp-fix">${readOnly() ? "View" : "Fix"}</span></button>`).join("");
+}
+
 export function draw(C) {
   const v = C.v, $ = s => document.querySelector(s);
+  drawCover(C);
   const pp = $("#poolsplit"); if (!pp) return;
   const parts = [...SP_TYPES.map(t => ({ name: t.key, v: v(C.spType(t.key)), col: t.col })), { name: "Remaining", v: Math.max(v(C.spBuffer), 0), col: "var(--unalloc)" }];
   const total = Math.max(v(C.pool.spending), v(C.committed));

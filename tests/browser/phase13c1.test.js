@@ -354,7 +354,8 @@ test("no bills and no accounts, truthfully: a plan with places named in words; t
   await page.click('.su-foot [data-sa="home"]');
   await page.waitForSelector("#app .home");
   assert.doesNotMatch(await page.textContent("#app"), /Add expenses to check/);
-  assert.match(await page.textContent("#app"), /No regular bills to plan for/);
+  // (Phase 14: Home shows only what needs attention, so "no bills" is not an alert there; the plan says it's ready)
+  assert.match(await page.textContent("#app"), /Ready for payday/);
   assert.deepEqual(errors, []); await ctx.close();
 });
 

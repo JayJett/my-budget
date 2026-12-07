@@ -122,7 +122,7 @@ test("person sheet: pay, how often, payday and colour all save; someone else's c
 test("one person: no partner fields, no fair split, plain wording", { skip }, async () => {
   const { page, errors, ctx } = await open(SINGLE);
   await settle(page);
-  assert.equal(await page.textContent(".b-income .ind-kicker"), "Income");
+  assert.equal(await page.textContent(".b-income .mx-label"), "Pay"); // (Phase 14: "Household pay" for a couple)
   assert.equal(await page.locator("[data-edit-person]").count(), 1);
   assert.equal(await page.isVisible("#fairSec"), false);
   assert.equal(await page.locator(".st-name, .a-parts, #ribbon").count(), 0, "no per-person labels when there's one person");
@@ -167,7 +167,9 @@ test("iPhone: tab bar at the bottom, nothing hidden under it, everything big eno
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const last = await page.locator(".b-insights").boundingBox(); // (Phase 9C.2: the last card; the old note sits inside it)
   assert.ok(last.y + last.height <= bar.y + 1, "the last item can scroll clear of the tab bar");
-  const small = await page.$$eval("#app button, #app summary, .top button:not([hidden])", els => els.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 40 || r.width < 40); }).map(e => e.textContent.trim().slice(0, 20)));
+  // (Phase 14: the allocation bar's thin segments are exempt: a tap on the bar picks the nearest segment with a 44px
+  //  minimum target, checked in phase14.test.js, and each one is also a row in the list below.)
+  const small = await page.$$eval("#app button:not(.mx-seg), #app summary, .top button:not([hidden])", els => els.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 40 || r.width < 40); }).map(e => e.textContent.trim().slice(0, 20)));
   assert.deepEqual(small, []);
   assert.deepEqual(errors, []);
   await ctx.close();

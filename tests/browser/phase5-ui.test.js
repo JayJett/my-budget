@@ -66,7 +66,7 @@ test("goal icons: chosen in the goal sheet, saved on the goal for the household,
   assert.equal(await page.getAttribute('#sheet [data-icon="home"]', "aria-checked"), "true");
   await page.screenshot({ path: join(SHOTS, "goal-icon-390.png") });
   await closeSheet(page);
-  assert.equal(await page.locator('[data-edit-goal="gj"][data-i="g2"] .gl-ic svg').count(), 1, "the card shows the icon");
+  assert.equal(await page.locator('[data-edit-goal="gj"][data-i="g2"] :is(.gl-ic, .gl-art) svg').count(), 1, "the card shows the icon");
   assert.deepEqual(await card(), figures, "and every figure is the same");
 
   await editGoal(page, "gj", "g2");
@@ -75,7 +75,7 @@ test("goal icons: chosen in the goal sheet, saved on the goal for the household,
   await settle(page);
   assert.equal((await saved(page)).goals.joint.g2.icon, undefined, "Default removes it");
   await closeSheet(page);
-  assert.equal((await page.textContent('[data-edit-goal="gj"][data-i="g2"] .gl-ic')).trim(), "", "back to the default (Phase 13A: a target icon, not its first letter)");
+  assert.equal((await page.textContent('[data-edit-goal="gj"][data-i="g2"] :is(.gl-ic, .gl-art)')).trim(), "", "back to the default (Phase 13A: a target icon, not its first letter)");
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -99,7 +99,7 @@ test("viewers see icons but can't change them", { skip }, async () => {
   const { page, errors, ctx } = await open(null, { init });
   await page.waitForFunction(() => document.querySelector("#saveText").textContent === "View only");
   await goTab(page, "goals");
-  assert.equal(await page.locator('[data-edit-goal="gj"][data-i="g2"] .gl-ic svg').count(), 1);
+  assert.equal(await page.locator('[data-edit-goal="gj"][data-i="g2"] :is(.gl-ic, .gl-art) svg').count(), 1);
   await editGoal(page, "gj", "g2");
   await page.click("#sheet .ico-box summary");
   assert.equal(await page.isDisabled('#sheet [data-icon="home"]'), true);
@@ -123,7 +123,7 @@ test("a cheer for real progress you just made: halfway, then reached; never on r
   await goTab(page, "budget"); await goTab(page, "goals");                // drawing the tab again doesn't cheer again
   await page.waitForTimeout(400);
   assert.equal(await page.isVisible("#toast.on"), false);
-  assert.match(await page.textContent('[data-edit-goal="gj"][data-i="g2"]'), /Reached/);
+  assert.match(await page.getAttribute('[data-edit-goal="gj"][data-i="g2"]', "aria-label"), /reached/); // (Phase 14: in the reached list)
   // opening the app with goals already reached celebrates nothing
   const b = JSON.parse(JSON.stringify(RICH)); b.goals.joint.g2.saved = 2000;
   const o = await open(b); await settle(o.page); await goTab(o.page, "goals"); await o.page.waitForTimeout(500);

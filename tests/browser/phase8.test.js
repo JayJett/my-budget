@@ -216,7 +216,7 @@ test("goals: a goal's colour shows on its badge and bar; choosing the same icon 
   await page.click('#sheet [data-icon="plane"]'); await page.waitForTimeout(400);
   assert.equal(await fake(page, () => window.__fake.seq), seq, "no extra save for the same choice");
   await page.click('#sheet .sheet-head [data-sheet="close"]');
-  assert.equal(await page.$eval('[data-edit-goal="gj"][data-i="g1"]', e => e.getAttribute("style")), "--gc:var(--o-teal)");
+  assert.match(await page.$eval('[data-edit-goal="gj"][data-i="g1"]', e => e.getAttribute("style")), /--tile-ink:var\(--o-teal\)/); // (Phase 14: the tile is tinted with it)
   await shot(page, "goal-colour");
   assert.deepEqual(errors, []); await ctx.close();
 });

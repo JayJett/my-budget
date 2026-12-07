@@ -24,11 +24,69 @@ const gcStyle = g => isObjectColour(g.colour) ? ` style="--gc:var(--o-${g.colour
 import { combineCard } from "../household-mode.js";
 import { isShared } from "../../model/schema.js";
 import { feedback } from "../feedback.js";
+import { ring, pct as mxPct } from "../primitives.js";
 
 const CHEV = '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
 const SHIELD = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4c0 3.1-2.1 5.4-5 6.4-2.9-1-5-3.3-5-6.4v-4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></svg>';
 const TARGET = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><circle cx="8" cy="8" r="3.4"/><circle cx="8" cy="8" r=".9" fill="currentColor"/></svg>';
+
+/* ---------- Phase 14 (14A.1): the featured goal and the mosaic ----------
+   Presentation only: the same goals, in the same priority order, with the same figures (fill below).
+   The first unfinished goal (the emergency fund aside) is featured; the rest form a two-column mosaic of
+   pastel tiles; reached goals become quiet rows at the end. Who a goal belongs to is shown by avatars. */
+const kShort = x => x >= 1000 ? "$" + (Math.round(x / 100) / 10).toLocaleString("en-NZ", { maximumFractionDigits: 1 }) + "k" : money(x);
+const pctLabel = (saved, target, done) => done ? 100 : mxPct(saved, target);
+const PASTELS = ["g1", "g3", "g2", "g4", "g5"];
+const tint = (g, i) => isObjectColour(g.colour)
+  ? `--tile:linear-gradient(160deg, color-mix(in srgb, var(--o-${g.colour}) 24%, var(--mx-raised)) 0%, color-mix(in srgb, var(--o-${g.colour}) 12%, var(--mx-raised)) 100%);--tile-ink:var(--o-${g.colour})`
+  : `--tile:var(--mx-${PASTELS[i % PASTELS.length]});--tile-ink:var(--mx-${PASTELS[i % PASTELS.length]}-ink)`;
+const av = p => `<span class="mx-av gl-av" style="--c:var(--c-${esc(p.colour)})" title="${esc(p.name || "Unnamed")}">${esc((p.name || "?").trim().charAt(0).toUpperCase() || "?")}</span>`;
+function owners(S, grp) {
+  if (S.people.length < 2) return "";
+  const who = grp.kind === "ef" || grp.kind === "joint" ? S.people : [grp.kind];
+  const names = who.map(p => p.name || "Unnamed");
+  return `<span class="gl-who" role="img" aria-label="${esc(grp.kind === "ef" || grp.kind === "joint" ? "Shared: " + names.join(" and ") : names[0] + "’s")}">${who.map(av).join("")}</span>`;
+}
+const progress = g => { if (blank(g.target)) return 0; const t = n(g.target); return isDone(g) ? 1 : t > 0 ? Math.max(0, Math.min(1, n(g.saved) / t)) : 0; };
+function tile(S, g, grp, i, kind) {
+  const label = `${g.name || "Unnamed goal"}${grp.kind === "ef" ? "" : grp.kind === "joint" ? (S.people.length > 1 ? ", shared" : "") : `, ${possessive(grp.kind.name || "their")}`}: edit`;
+  const top = kind === "ring"
+    ? `<span class="gl-tring">${ring([{ value: progress(g), color: "var(--tile-ink)" }], 1, { size: 64, stroke: 7, track: "color-mix(in srgb, var(--tile-ink) 16%, transparent)", center: badge(g, grp) })}</span>`
+    : badge(g, grp);
+  const body = kind === "ring"
+    ? `<span class="gl-name">${esc(g.name || "Unnamed goal")}</span><span class="gl-line"><b>${K(`g.${g.id}.pcx`)}</b> · <span class="gl-amt">${K(`g.${g.id}.k`)}</span></span>`
+    : `<span class="gl-pc mx-fig">${K(`g.${g.id}.pcx`)}</span><span class="gl-name">${esc(g.name || "Unnamed goal")}</span><span class="gl-line gl-amt">${K(`g.${g.id}.k`)}</span>`;
+  return `<button class="gl-card gl-tile ${kind}" style="${tint(g, i)}" type="button" data-edit-goal="${esc(grp.key)}" data-i="${esc(g.id)}" aria-label="${esc(label)}" aria-describedby="goal-value-${encodeURIComponent(g.id)}">
+    <span class="gl-top">${top}${owners(S, grp)}</span><span class="gl-grow"></span>${body}
+    <span class="sr-only" id="goal-value-${encodeURIComponent(g.id)}">${K(`g.${g.id}.amt`)}</span>
+    ${blank(g.name) ? "" : K(`g.${g.id}.accflag`, "chip ind-goal-warning")}</button>`;
+}
+function featured(S, g, grp) {
+  return `<button class="gl-card gl-feature" style="${tint(g, 0)}" type="button" data-edit-goal="${esc(grp.key)}" data-i="${esc(g.id)}" aria-label="${esc(g.name || "Unnamed goal")}: edit" aria-describedby="goal-value-${encodeURIComponent(g.id)}">
+    <span class="gl-art" aria-hidden="true">${itemIcon(g.icon) || TARGET}</span>
+    <span class="gl-top"><span class="gl-name">${esc(g.name || "Unnamed goal")}</span>${owners(S, grp)}</span><span class="gl-grow"></span>
+    <span class="gl-pc mx-fig">${K(`g.${g.id}.pcx`)}</span>
+    <span class="gl-bar" aria-hidden="true"><span data-k="g.${esc(g.id)}.bar"></span></span>
+    <span class="gl-foot"><span class="gl-amt" id="goal-value-${encodeURIComponent(g.id)}">${K(`g.${g.id}.amt`)}</span></span>
+    ${blank(g.name) ? "" : K(`g.${g.id}.accflag`, "chip ind-goal-warning")}</button>`;
+}
+function doneRow(g, grp) {
+  return `<button class="gl-card gl-donerow" type="button" data-edit-goal="${esc(grp.key)}" data-i="${esc(g.id)}" aria-label="${esc(g.name || "Unnamed goal")}, reached: edit">
+    ${badge(g, grp)}<span class="gl-name">${esc(g.name || "Unnamed goal")}</span><span class="gl-amt" aria-hidden="true">${money(n(g.saved))}</span><span class="sr-only">${K(`g.${g.id}.amt`)}</span><span class="gl-done" aria-hidden="true">${CHECK}</span></button>`;
+}
+function mosaic(S, groups) {
+  const all = []; groups.forEach(grp => grp.goals.forEach(g => all.push({ g, grp })));
+  const live = all.filter(x => !(x.grp.kind === "ef" && blank(x.g.saved) && blank(x.g.target)));
+  const open = live.filter(x => !isDone(x.g)), done = live.filter(x => isDone(x.g) && x.grp.kind !== "ef");
+  const feat = open.find(x => x.grp.kind !== "ef") || open[0];
+  const rest = live.filter(x => x !== feat && !done.includes(x));
+  // two columns, alternating tile styles so the columns are offset (asymmetric), in priority order
+  const cols = [[], []]; rest.forEach((x, i) => cols[i % 2].push(tile(S, x.g, x.grp, i + 1, (i % 2 === 0) === (Math.floor(i / 2) % 2 === 0) ? "big" : "ring")));
+  return `${feat ? featured(S, feat.g, feat.grp) : ""}
+    ${rest.length ? `<div class="gl-mosaic${rest.length === 1 ? " one" : ""}">${cols.map(c => `<div class="gl-col">${c.join("")}</div>`).join("")}</div>` : ""}
+    ${done.length ? `<div class="gl-doneset" aria-label="Reached goals">${done.map(x => doneRow(x.g, x.grp)).join("")}</div>` : ""}`;
+}
 
 /** A goal is "reached" exactly as the model decides it (calc.js allocGoals / goalStatus). */
 export const isDone = g => !blank(g.name) && !blank(g.target) && Math.max(n(g.target) - n(g.saved), 0) === 0;
@@ -100,8 +158,7 @@ export function view() {
   const fundingOpen = document.querySelector(".gl-pools")?.open;
   const seg = `<div class="viewas seg-wrap"><div class="seg" role="group" aria-label="Show amounts per">${VIEWS.map(k => `<button type="button" data-viewas="${k}" aria-pressed="${k === S.viewAs}">${WORDS[k].noun[0].toUpperCase() + WORDS[k].noun.slice(1)}</button>`).join("")}</div></div>`;
   const hasGoals = anyGoals(S), hasEmergency = !blank(S.goals.ef.saved) || !blank(S.goals.ef.target);
-  const summary = hasGoals || hasEmergency ? `<section class="ind-card gl-sum" aria-live="polite"><p class="ind-kicker">Saved so far</p>
-    <p class="ind-amount">${K("gl.saved")}</p><p class="ind-sub">${K("gl.saved.sub")}</p></section>` : "";
+  const summary = hasGoals || hasEmergency ? `<p class="gl-sum" aria-live="polite"><span class="ind-amount">${K("gl.saved")}</span> saved<span class="sr-only">, ${K("gl.saved.sub")}</span></p>` : "";
   const empty = hasGoals || ui.reorder ? "" : `<section class="ind-card gl-first">${badge(S.goals.ef, groupOf(S,"ef"))}<h3>No goals yet</h3><p>Set a target and track what you’ve saved.</p>
     ${ro ? "" : `<button class="ind-primary gl-first-btn" type="button" data-goal-new="${firstGoalKey(S)}">Add a goal</button>`}</section>`;
   const head = ui.reorder ? `<div class="b-row sec"><h3>Goal priority</h3><button class="ind-link" type="button" data-reorder aria-pressed="true">Done</button></div>
@@ -113,9 +170,13 @@ export function view() {
     <li>Saved is money already put aside, in the account you pick. Picking an account doesn’t move any money. The Net worth tab checks the goals in each savings account add up.</li>
     <li>Leave the deadline blank for an estimated finish date, or set one to see whether you’re on track.</li>
   </ul></details>`;
-  return `<div class="ind-finance gl-page"><div class="ind-page-head"><h2 class="sr-only">Goals</h2></div>
-    <div class="gl-side">${summary}${empty}</div><div class="gl-main">${head}${sections}${!ro && hasGoals && !ui.reorder ? '<button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder goals</button>' : ""}
-    ${ui.reorder ? "" : `<details class="ind-card ind-detail gl-pools"${fundingOpen ? " open" : ""}><summary>Funding overview</summary>${seg}${groups.map(g => funding(S, g)).join("")}${combineCard()}${help}</details>`}</div></div>`;
+  // Alerts first (only real problems), then the featured goal and the mosaic. Reordering keeps the plain list.
+  const alerts = ui.reorder ? "" : groups.map(g => K(`gl.${g.key}.warning`, "gl-fund-alert")).join("");
+  const efSetup = !ui.reorder && blank(S.goals.ef.saved) && blank(S.goals.ef.target) ? section(S, groupOf(S, "ef"), ui, ro) : "";
+  const main = ui.reorder ? sections : `${alerts}${hasGoals || hasEmergency ? mosaic(S, groups) : ""}${efSetup}`;
+  return `<div class="ind-finance gl-page mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Goals</h1>${summary}</div>
+    ${empty ? `<div class="gl-side">${empty}</div>` : ""}<div class="gl-main">${head}${main}${!ro && hasGoals && !ui.reorder ? '<button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder goals</button>' : ""}
+    ${ui.reorder ? "" : `<details class="ind-card ind-detail gl-pools mx-more"${fundingOpen ? " open" : ""}><summary>Funding overview</summary>${seg}${groups.map(g => funding(S, g)).join("")}${combineCard()}${help}</details>`}</div></div>`;
 }
 
 /* ---------- the goal sheet (opened from ui/budget-sheets.js) ---------- */
@@ -191,6 +252,9 @@ export function fill(D, C) {
     D[`g.${g.id}.amt`] = blank(g.target) ? `${money(n(g.saved))} saved` : `${money(n(g.saved))} of ${money(n(g.target))}`;
     D[`g.${g.id}.line`] = done ? (roll.t || "Target reached") : roll.t && A && A.from[i].length ? `${D[`g.${g.id}.fn`]}${w.short} · ${roll.t}` : perYear ? `${D[`g.${g.id}.fn`]}${w.short}` : blank(g.name) ? "Add a name to fund it" : "Nothing going to it yet";
     D[`g.${g.id}.accflag`] = D[`g.${g.id}.acw`] ? { t: "Not in a savings account", c: "warn" } : { t: "", c: "" };
+    // Phase 14: the mosaic's short line ("$9.6k of $15k") and its percentage
+    D[`g.${g.id}.k`] = blank(g.target) ? `${kShort(n(g.saved))} saved` : `${kShort(n(g.saved))} of ${kShort(n(g.target))}`;
+    D[`g.${g.id}.pcx`] = p === null ? "" : `${pctLabel(n(g.saved), n(g.target), done)}%`;
   };
   goalRow(ef, C.pool.emergency, true);
   S.goals.joint.forEach((g, i) => goalRow(g, C.gj.eff[i], false, C.gj, i));

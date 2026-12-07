@@ -170,7 +170,7 @@ test("no note box at the end of Budget; an existing note is kept, tucked away; G
   assert.equal(await page.inputValue("#app .note-input"), "Remember the rates rise");
   assert.equal((await fake(page, () => window.__fake.budget)).note, "Remember the rates rise", "kept as it is");
   await tab(page, "goals"); await page.waitForSelector("#app .gl-sum .ind-amount");
-  assert.ok(await page.getByText("Saved so far").isVisible());
+  assert.match(await page.textContent(".gl-sum"), /^\$13,200 saved/); // (Phase 14: "$X saved" beside the title)
   assert.ok(await page.locator(".gl-sum .ind-amount").isVisible());
 
   assert.deepEqual(errors, []); await ctx.close();

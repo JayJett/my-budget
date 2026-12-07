@@ -223,7 +223,7 @@ test("on your own with no goals yet: one card, one 'Add a goal', straight into t
   await goTab(page, "goals");
   assert.equal(await page.locator("#app [data-goal-new]").count(), 1, "one way to add the first goal");
   assert.match(await page.textContent(".gl-first h3"), /No goals yet/);
-  assert.deepEqual(await page.$$eval(".gl-group > .ex-gh h3", e => e.map(x => x.textContent)), [], "no empty group headings before the first goal");
+  assert.deepEqual(await page.$$eval(".gl-group > .ex-gh h3, .gl-tile", e => e.map(x => x.textContent)), [], "no empty group headings or tiles before the first goal (only the emergency fund)");
   assert.equal(await page.locator(".hm-combine").count(), 0, "nothing to combine in a new solo plan");
   const before = await fake(page, () => JSON.stringify(window.__fake.budget.accounts));
   await page.click(".gl-first-btn");
@@ -234,14 +234,18 @@ test("on your own with no goals yet: one card, one 'Add a goal', straight into t
   const b = await fake(page, () => window.__fake.budget);
   assert.equal(Object.keys(b.goals.joint).length, 1, "it joined the Goals pot"); assert.equal(Object.values(Object.values(b.goals.personal)[0]).length, 0);
   assert.equal(JSON.stringify(b.accounts), before, "no allocations changed");
-  assert.deepEqual(await page.$$eval(".gl-group > .ex-gh h3", e => e.map(x => x.textContent)), ["Goals"]);
+  // (Phase 14: goals show as one mosaic; the first goal is the featured one, with no ownership avatars on your own)
+  assert.match(await page.textContent(".gl-feature"), /New bike/);
+  assert.equal(await page.locator(".gl-who").count(), 0);
   assert.deepEqual(errors, []); await ctx.close();
 });
 
 test("shared households keep joint and each person's goals apart, by name", { skip }, async () => {
   const { page, errors, ctx } = await open(RICH, { ...phone(), storage: ALL_DONE });
   await goTab(page, "goals");
-  assert.deepEqual(await page.$$eval(".gl-group > .ex-gh h3", e => e.map(x => x.textContent)), ["Joint goals", "Jarden’s goals", "Madi’s goals"]);
+  // (Phase 14: one mosaic; each goal says whose it is with avatars that are named for screen readers)
+  const who = await page.$$eval(".gl-who", els => [...new Set(els.map(e => e.getAttribute("aria-label")))]);
+  for (const w of ["Shared: Jarden and Madi", "Jarden’s", "Madi’s"]) assert.ok(who.includes(w), `${w} in ${who.join(" | ")}`);
   assert.equal(await page.locator(".gl-first").count(), 0, "goals exist: the usual layout");
   assert.deepEqual(errors, []); await ctx.close();
 });
@@ -255,7 +259,7 @@ test("hero cards: the switch sits on its own above; the label sits right on its 
       assert.ok(await page.locator(card + " " + num).isVisible(), "financial summary on " + tab);
     }
     await goTab(page, "budget");
-    await page.click('.b-income [data-viewas="month"]'); await settle(page);
+    await page.click('.budget .viewas [data-viewas="month"]'); await settle(page); // (Phase 14: the switch sits under the title)
     const b = await fake(page, () => window.__fake.budget);
     assert.equal(b.viewAs, "month"); assert.deepEqual(Object.values(b.people).map(p => p.freq), ["fortnightly", "fortnightly"], "pay frequencies untouched");
     assert.deepEqual(errors, []); await ctx.close();

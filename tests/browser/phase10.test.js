@@ -33,7 +33,7 @@ const one = (budget, me = null, extra = {}) => ({ households: [{ id: "hh-1", nam
 
 test("solo, nothing set up yet: the plan is still useful; you're linked to the only person without being asked (13B)", { skip }, async () => {
   const { page, errors, ctx } = await open(null, { ...phone(), storage: ALL_DONE, init: one(solo()), hash: "", waitFor: "#app .home" });
-  assert.match(await page.textContent(".ho-pay .ho-pb"), /Open Payday Playbook/);
+  assert.match(await page.textContent(".ho-pay .ho-pb"), /Plan payday/); // (Phase 14: the action is "Plan payday")
   await page.click(".ho-pay [data-pb-open]"); await page.waitForSelector("#sheet .pb");
   const t = await pb(page);
   assert.match(t, /Wednesday,? 11 November\s*In 2 days[\s\S]*\$2,000\.00\s*Fortnightly pay/);
@@ -51,7 +51,7 @@ test("solo, nothing set up yet: the plan is still useful; you're linked to the o
 test("destinations: keep, grouped transfer with its parts, set aside; ticks are personal, kept, and change nothing else", { skip }, async () => {
   const { page, errors, ctx } = await open(null, { ...phone(), storage: ALL_DONE, init: one(solo({ dests: true }), "j"), hash: "", waitFor: "#app .home" });
   const before = await budgetOf(page), saves = () => fake(page, () => window.__fake.rpcCalls.filter(c => c.name === "apply_budget_ops").length), s0 = await saves();
-  assert.match(await page.textContent(".ho-pay .ho-pb"), /Open Payday Playbook/);
+  assert.match(await page.textContent(".ho-pay .ho-pb"), /Plan payday/); // (Phase 14: the action is "Plan payday")
   await page.click(".ho-pay [data-pb-open]"); await page.waitForSelector("#sheet .pb-check");
   const t = await pb(page);
   assert.match(t, /\$2,000\.00\s*Fortnightly pay · into Everyday/);

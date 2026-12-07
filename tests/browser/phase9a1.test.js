@@ -21,7 +21,7 @@ test("payday card: one date and countdown, then each person and their pay; no 'P
   const card = await page.textContent(".ho-pay");
   assert.doesNotMatch(card, /Planned, not yet in your account/);
   assert.equal((card.match(/Nov/g) || []).length, 1, "the date appears once");
-  assert.match(card, /Next payday · Jarden/);
+  assert.match(card, /Jarden · Wed 4 Nov/); // (Phase 14: whose payday sits with its date, under the amount)
   assert.match(card, /Madi[\s\S]*\$1,900(?!\.)/);
   assert.match(card, /\$2,400(?!\.)/);
   assert.doesNotMatch(card, /\$4,300/, "no total of two people's pay");
@@ -34,7 +34,7 @@ test("payday card: different days stay apart, each with its own date; no payday 
   const later = page.locator(".ho-group button[data-pb-open]");
   assert.equal(await later.count(), 1);
   assert.match(await later.innerText(), /Madi[\s\S]*Fri,? 6 Nov/, "the second person’s own date");
-  assert.doesNotMatch(await later.innerText(), /\$1,900/);
+  assert.match(await later.innerText(), /\$1,900(?!\.)/); // (Phase 14, 14A.1: each later payday shows its amount)
   await later.click();
   assert.match(await page.locator(".pb .pb-pay").innerText(), /\$1,900\.00/);
   assert.deepEqual(errors, []); await ctx.close();
@@ -97,7 +97,7 @@ test("'A recent payday' fits inside the sheet at 320–430px, and a changed date
 test("Compact spacing doesn't add big gaps above Home's greeting or Wealth's cards", { skip }, async () => {
   const { page, errors, ctx } = await open(RICH, { ...phone(), storage: { ...ALL_DONE, "jm-budget-prefs": JSON.stringify({ density: "compact" }) }, hash: "", waitFor: "#app .home" });
   const gap = (a, b) => page.evaluate(([a, b]) => Math.round(document.querySelector(b).getBoundingClientRect().top - document.querySelector(a).getBoundingClientRect().bottom), [a, b]);
-  assert.ok(await gap(".ind-title", ".ho-pay") <= 16, "greeting to card");
+  assert.ok(await gap(".top", ".ho-pay") <= 24, "header to the payday ring"); // (Phase 14: no greeting above it)
   await goTab(page, "networth");
   assert.ok(await gap(".wl-nav", "#app .nw-hero") <= 20, "Wealth switch to card");
   assert.deepEqual(errors, []); await ctx.close();

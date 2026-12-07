@@ -44,12 +44,11 @@ test("Expenses: mark an expense essential; the Essentials card and Home follow; 
   await page.waitForFunction(() => /Essential\s*\$700\/fn/.test(document.querySelector("#spEss").textContent));
   assert.match(await page.textContent("#spEss"), /35% of pay/);
   assert.doesNotMatch(await page.textContent("#spEss"), /aren’t marked/);
-  assert.match(await page.textContent("#app .sp-head"), /not yet assigned to an expense/, "budget minus planned isn't called spare");
+  assert.match(await page.textContent("#app .sp-head"), /not yet assigned/, "budget minus planned isn't called spare");
   await shot(page, "expenses");
-  await tab(page, "home"); await page.waitForSelector(".ho-coverage");
-  assert.match(await page.textContent(".ho-coverage summary"), /Expenses are covered/);
-  await page.click(".ho-coverage summary");
-  assert.match(await page.locator(".ho-breakdown").innerText(), /Planned expenses/);
+  // (Phase 14: Home only raises expenses when something needs doing; covered expenses are quiet there)
+  await tab(page, "home"); await page.waitForSelector("#app .home");
+  assert.equal(await page.locator(".ho-coverage").count(), 0);
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -96,8 +95,8 @@ test("Budget: one finding about expenses; where pay goes and room to adjust behi
 
 test("a shortfall is a problem everywhere, the same amount; it leads the Budget card even when every dollar has a plan", { skip }, async () => {
   const { page, errors, ctx } = await open(solo([["Rent", "Fixed", 1120, "Fortnight", "essential"]], { spending: 0.5, emergency: 0.1, goals: 0.25, invest: 0.15 }), { ...phone(), storage: ALL_DONE, hash: "", waitFor: "#app .home" });
-  assert.match(await page.textContent(".ho-coverage summary"), /Expenses are over budget[\s\S]*\$120 per fortnight short/);
-  assert.match(await page.textContent("#homeRoot"), /Pay fully allocated/);
+  assert.match(await page.textContent(".ho-coverage .mx-alert"), /Expenses are over budget[\s\S]*\$120 per fortnight short/);
+  assert.match(await page.textContent("#homeRoot"), /Every dollar planned/);
   await tab(page, "budget"); await page.waitForSelector("#planCheck");
   assert.match(await page.textContent("#planCheck .pc-main"), /Expenses are over budget\s*\$120\/fn short/);
   assert.equal(await page.getAttribute("#planCheck .pc-main", "data-insight"), "short");
@@ -164,13 +163,13 @@ test("switching households: every summary is the new household's", { skip }, asy
     { id: "hh-2", name: "Mum’s", role: "editor", budget: solo([["Rates", "Fixed", 300, "Fortnight", "essential"]]) },
   ] };
   const { page, errors, ctx } = await open(null, { ...phone(), storage: ALL_DONE, init, hash: "", waitFor: "#app .home" });
-  assert.match(await page.textContent(".ho-coverage summary"), /\$120 per fortnight short/);
+  assert.match(await page.textContent(".ho-coverage .mx-alert"), /\$120 per fortnight short/);
   await page.click("#hhBtn"); await page.click('#hhPop [data-switch="hh-2"]');
-  await page.waitForFunction(() => /Mum/.test(document.querySelector("#brandNames").textContent) && document.querySelector(".ho-coverage summary"));
-  assert.doesNotMatch(await page.textContent(".ho-coverage summary"), /\$120 per fortnight short/);
-  assert.match(await page.textContent(".ho-coverage summary"), /Expenses are covered/);
-  await page.click(".ho-coverage summary");
-  assert.match(await page.locator(".ho-breakdown").innerText(), /\$300 per fortnight/);
+  // (Phase 14: the new household's expenses are covered, so Home has no expense alert; Expenses shows its $300)
+  await page.waitForFunction(() => /Mum/.test(document.querySelector("#brandNames").textContent) && document.querySelector("#app .home") && !document.querySelector(".ho-coverage"));
+  assert.doesNotMatch(await page.textContent("#homeRoot"), /\$120 per fortnight short/);
+  await tab(page, "spending"); await page.waitForSelector("#app .sp-sum");
+  assert.match(await page.textContent("#app .sp-sum .ind-amount"), /\$300/);
   assert.deepEqual(errors, []); await ctx.close();
 });
 
