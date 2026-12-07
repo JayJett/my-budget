@@ -59,7 +59,9 @@ function accountSheet(a) {
   const S = app.state, P = S.people, multi = P.length > 1, w = WORDS[S.viewAs];
   const ownerOpts = [["", "Shared"], ...P.map(p => [p.id, p.name || "Unnamed"])];
   const showOwner = multi && a.type === "Personal" && a.role !== "personalGoals";
-  return `<div class="bs-hero"><span class="a-ic big" data-k="acc.${esc(a.id)}.ic" aria-hidden="true">${accIcon(a)}</span><div><div class="bs-amt">${K(`acc.${a.id}.t`)}</div><small>${esc(w.per)}${multi ? ", from everyone" : ""}</small></div></div>
+  // Phase 14: a clear summary first: the amount, its share of pay, and (for a couple) a bar of who puts in what
+  return `<div class="bs-hero bs-sum"><span class="a-ic big" data-k="acc.${esc(a.id)}.ic" aria-hidden="true">${accIcon(a)}</span><div><div class="bs-amt mx-fig">${K(`acc.${a.id}.t`)}</div><small>${esc(w.per)}${multi ? ", from everyone" : ""}<span class="bs-share"> · ${K(`acc.${a.id}.share`)}</span></small></div></div>
+    ${multi ? `<div class="bs-from" aria-hidden="true">${P.map(p => `<span class="bs-from-seg" data-k="acc.${esc(a.id)}.from.${esc(p.id)}" style="background:var(--c-${esc(p.colour)})"></span>`).join("")}</div>` : ""}
     <label class="bs-field"><span>Name</span><input class="bs-in" type="text" ${attrs("acc", a.id, "name", "text")} value="${esc(a.name)}" placeholder="e.g. Groceries account" autocomplete="off"${dis()}></label>
     ${a.role ? `<p class="bs-note">${esc(roleNote(a.role, S))}</p>` : ""}
     <div class="bs-field"><span class="bs-label">${multi ? "Share of each person’s pay" : "Share of your pay"}</span>

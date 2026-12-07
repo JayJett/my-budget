@@ -47,11 +47,10 @@ test("Expenses: pick, give one an amount, leave two blank; only the complete one
   assert.deepEqual(b.accounts, before.accounts, "allocations untouched"); assert.deepEqual(b.nw, before.nw, "balances untouched");
   await page.waitForSelector("#app .ex-row");
   assert.match(await page.textContent("#app .sp-list"), /Rent\s*Needs an amount/);
-  assert.match(await page.textContent("#app .sp-sum"), /Planned expenses\s*\$400/, "only groceries ($200 a week) is planned");
+  assert.match(await page.textContent("#app .sp-sum"), /Planned expenses[^$]*\$400/, "only groceries ($200 a week) is planned");
   await tab(page, "home"); await page.waitForSelector("#app .home");
-  assert.match(await page.textContent(".ho-coverage summary"), /2 expenses still to check/);
-  await page.click(".ho-coverage summary");
-  await page.getByRole("button", { name: "Add expense amounts" }).click();
+  assert.match(await page.textContent(".ho-coverage .mx-alert"), /2 expenses still to check/);
+  await page.click(".ho-coverage .mx-alert"); // (Phase 14: the alert opens the first one to finish)
   await page.waitForSelector('#sheet [data-l="sp"][data-f="amount"]');
   assert.deepEqual(errors, []); await ctx.close();
 });
@@ -88,7 +87,8 @@ test("doughnuts: honest parts with a text equivalent; Home is calmer; payday car
   const { page, errors, ctx } = await open(toStored(migrate(RICH_V3)), { ...phone(), storage: ALL_DONE, hash: "", waitFor: "#app .home" });
   assert.equal(await page.locator(".ho-pay .ho-dot").count(), 0, "names, no dots");
   assert.doesNotMatch(await page.textContent("#app .home"), /every dollar given a job|From the balances you’ve entered|Planned each pay/);
-  const pad = await page.$eval(".ho-pay", e => parseFloat(getComputedStyle(e).paddingLeft)); assert.ok(pad >= 18, `padding ${pad}`);
+  // (Phase 14: the payday card is now an open ring with no box; it gets its room from its own size)
+  const ringBox = await page.locator(".ho-pay svg").first().boundingBox(); assert.ok(ringBox.width >= 160, `ring ${ringBox.width}`);
   await shot(page, "home");
   // Phase 10A: the doughnut became a slim bar, with the same words for screen readers
   await tab(page, "budget"); await page.click("[data-inc-more]"); await page.waitForSelector("#incBar span");

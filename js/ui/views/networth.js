@@ -86,7 +86,7 @@ function row(a, ui, i, L) {
   const rowId = encodeURIComponent(a.id);
   return `<li class="ex">
     <button class="ex-row" type="button" data-edit-nw="${esc(a.id)}"${ui.reorder ? " disabled" : ""} aria-label="${esc(a.name || "Unnamed account")}: ${readOnly() ? "view" : "edit"}" aria-describedby="nw-detail-${rowId} nw-value-${rowId}">
-      <span class="ex-ic" style="--cat:${isObjectColour(a.colour) ? `var(--o-${a.colour})` : t.col}" aria-hidden="true">${itemIcon(a.icon) || nwIconOf(a)}</span>
+      <span class="ex-ic${a.icon && itemIcon(a.icon) ? " has-icon" : ""}" style="--cat:${isObjectColour(a.colour) ? `var(--o-${a.colour})` : t.col}" aria-hidden="true">${itemIcon(a.icon) || nwIconOf(a)}</span>
       <span class="ex-main"><span class="ex-name">${esc(a.name || "Unnamed account")}${a.est === true && !blank(a.balance) && !ui.reorder ? EST : ""}</span>
         <span class="ex-sub" id="nw-detail-${rowId}">${ui.reorder ? esc(nwLabel(a)) : `${shared ? `<span class="nw-owner">${esc(owner?.name || (a.owner ? "Owner unavailable" : "Shared"))}</span>` : ""}${K(`nw.${a.id}.sub`)}`}${ui.reorder ? "" : ` ${K(`nw.${a.id}.flag`, "chip")}`}</span>
         ${showBar ? `<span class="ex-prog nw-em${over ? " over" : ""}" aria-hidden="true"><span data-k="nw.${esc(a.id)}.bar"></span></span>` : ""}</span>
@@ -116,16 +116,22 @@ export function view() {
   const savings = L.filter(tracksGoals);
 
   const open = id => document.getElementById(id)?.open ? " open" : "";
-  const hero = `<section class="ind-card nw-hero" aria-live="polite">
-    <p class="ind-kicker">${K("nw.kick")}</p>
-    <div class="nw-head" id="nwHead"><span class="amt ind-amount">${K("nw.net")}</span></div>
-    <p class="nw-ad"><span>Assets <b>${K("nw.assets")}</b></span><span>Owed <b>${K("nw.debt")}</b></span></p>
+  // Phase 14 (14A.1): net worth as one figure, then what you own against what you owe as two bars
+  // (drawn in draw(); own is split by group colour). Estimates and anything not counted are said plainly.
+  const hero = `<section class="nw-hero mx-hero" aria-live="polite">
+    <p class="mx-label">${K("nw.kick")}</p>
+    <div class="nw-head" id="nwHead"><span class="amt ind-amount mx-fig">${K("nw.net")}</span></div>
+    <div class="nw-oo" id="nwOO"${L.length ? "" : " hidden"}>
+      <span class="mx-label">Own</span><span class="nw-oo-bar" id="nwOwn" role="img"></span><b class="n">${K("nw.assets")}</b>
+      <span class="mx-label">Owe</span><span class="nw-oo-track"><span class="nw-oo-bar owe" id="nwOwe" role="img"></span></span><b class="n">${K("nw.debt")}</b>
+    </div>
+    <p class="nw-ad sr-only"><span>Assets <b>${K("nw.assets")}</b></span><span>Owed <b>${K("nw.debt")}</b></span></p>
     <p data-k="nw.est" data-base="nw-est"></p>
     <p data-k="nw.inc" data-base="nw-inc" role="status"></p>
-    <p class="ind-sub nw-manual">Manually entered balances</p>
+    <p class="ind-sub nw-manual sr-only">Manually entered balances</p>
   </section>`;
 
-  const breakdown = L.length ? `<details class="ind-card ind-detail nw-breakdown" id="nwBreakdown"${open("nwBreakdown")}><summary>Assets and goal earmarks</summary>
+  const breakdown = L.length ? `<details class="ind-card ind-detail nw-breakdown mx-more" id="nwBreakdown"${open("nwBreakdown")}><summary>Assets and goal earmarks</summary>
     <div class="nw-mix" id="nwMix"><span class="nw-donut" id="nwBar"></span><ul class="nw-key" id="nwKey"></ul></div>
     ${savings.length ? `<div class="nw-gm">
       <h3>Goal money in savings</h3>
@@ -133,7 +139,7 @@ export function view() {
       <p class="ind-sub">Earmarked money is already included in savings.</p>
     </div>` : ""}</details>` : "";
 
-  const review = L.length ? `<details class="ind-card ind-detail nw-review" id="nwReview"${open("nwReview")}>
+  const review = L.length ? `<details class="ind-card ind-detail nw-review mx-more" id="nwReview"${open("nwReview")}>
     <summary><span>Review balances</span><small>${K("nw.rev.when")}</small></summary>
     ${K("nw.rev", "chip")}
     ${ro ? "" : `<div class="nw-rv-act"><button class="ind-primary" type="button" id="revToday">Reviewed today</button>
@@ -151,13 +157,13 @@ export function view() {
     const known = GROUPS.flatMap(g => g.types), other = L.filter(a => !known.includes(a.type));
     const groups = [...GROUPS, ...(other.length ? [{ key: "unknown", title: "Not counted", types: null }] : [])];
     list = `<section class="sp-list">
-      <div class="b-row sec"><h2>Accounts</h2></div>
+      <div class="b-row sec"><h2 class="sr-only">Accounts</h2></div>
       ${groups.map(g => {
         const items = g.types ? L.filter(a => g.types.includes(a.type)) : other; if (!items.length) return "";
         const col = g.col || "var(--faint)";
-        return `<div class="ex-group" style="--cat:${col}"><div class="ex-gh"><h3>${esc(g.title)}</h3>
+        return `<div class="ex-group" style="--cat:${col}"><div class="ex-gh"><span class="nw-dot" aria-hidden="true"></span><h3>${esc(g.title)}</h3>
           <span class="ex-gt">${g.tot ? K(g.tot) : ""}</span></div>
-          <ul class="ind-card ex-list">${items.map(a => row(a, ui, L.indexOf(a), L)).join("")}</ul></div>`;
+          <ul class="ex-list">${items.map(a => row(a, ui, L.indexOf(a), L)).join("")}</ul></div>`;
       }).join("")}
       ${ro ? "" : `<button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder accounts</button>`}
     </section>`;
@@ -173,7 +179,7 @@ export function view() {
     <li>An account with no balance yet isn’t counted, and isn’t treated as $0. The total says so until you add it.</li>
     <li>Update balances roughly monthly and press “Reviewed today”.</li>
   </ul></details>`;
-  return `<div class="nw-page"><div class="nw-side">${hero}<p class="nw-over" data-k="nw.gm.over" data-base="nw-over" role="status"></p></div><div class="nw-main">${list}${review}${breakdown}${help}</div></div>`;
+  return `<div class="nw-page mx-page"><div class="nw-side">${hero}<p class="nw-over" data-k="nw.gm.over" data-base="nw-over" role="status"></p></div><div class="nw-main">${list}${review}${breakdown}${help}</div></div>`;
 }
 
 function reviewedWhen(s, today) {
@@ -241,6 +247,15 @@ export function fill(D, C) {
 
 export function draw(C) {
   document.querySelector("#nwHead")?.classList.toggle("neg", C.nw.net < -0.004);
+  // Phase 14: own vs owe. Own is split by group (the same groups and colours as the list); owe is drawn to scale.
+  const own = document.querySelector("#nwOwn"), owe = document.querySelector("#nwOwe");
+  if (own && owe) {
+    const parts = [["Cash and savings", C.nw.cash, GROUP_UI.cash.col], ["Investments and KiwiSaver", C.nw.inv + C.nw.sup, GROUP_UI.long.col], ["Property", C.nw.prop, GROUP_UI.prop.col], ["Other", C.nw.other, GROUP_UI.other.col]].filter(p => p[1] > 0.004);
+    const A = parts.reduce((t, p) => t + p[1], 0), D = Math.max(0, C.nw.debt), top = Math.max(A, D);
+    own.innerHTML = parts.map(p => `<i style="flex:${p[1]};background:${p[2]}"></i>`).join("");
+    own.style.width = top > 0 ? (A / top) * 100 + "%" : "0"; own.setAttribute("aria-label", `Own ${money(A)}${parts.length ? ": " + parts.map(p => `${p[0]} ${money(p[1])}`).join(", ") : ""}`);
+    owe.style.width = top > 0 ? (D / top) * 100 + "%" : "0"; owe.setAttribute("aria-label", `Owe ${money(D)}`);
+  }
   const el = document.querySelector("#nwBar"); if (!el) return;
   // Phase 9C.1: what you own, by kind, as a small doughnut. Only assets: what's owed is never a slice.
   const parts = NW_TYPES.filter(t => t.key !== "Debt").map(t => ({ name: t.label, label: t.label, v: { Operating: C.nw.op, Savings: C.nw.sav, Investment: C.nw.inv, Super: C.nw.sup, Property: C.nw.prop, Asset: C.nw.other }[t.key], col: t.col }))

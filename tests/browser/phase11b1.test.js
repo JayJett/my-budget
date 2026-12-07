@@ -45,8 +45,10 @@ test("Home distinguishes zero income, a missing date, shortfalls and unallocated
   for (const [opts, yes, no] of [
     [{missingPay:true}, /No regular pay yet/, /Next payday|\$0(?!\.)/],
     [{missingDate:true}, /No payday set[\s\S]*\$2,480(?!\.)/, /In \d+ days/],
-    [{shortfall:true}, /Expenses are over budget[\s\S]*\$458\.40 per fortnight short[\s\S]*Pay fully allocated/, /Expenses are covered/],
-    [{under:true}, /Pay still to allocate[\s\S]*\$99\.20 per fortnight/, /Pay fully allocated/]
+    // (Phase 14: Home only shows what needs attention, so "Pay fully allocated" is no longer said there)
+    [{shortfall:true}, /Expenses are over budget[\s\S]*\$458\.40 per fortnight short/, /Expenses are covered/],
+    // (Phase 14: on your own, the unplanned pay is said once, under the payday ring, not again as a row)
+    [{under:true}, /\$99\.20 unplanned/, /Pay fully allocated|Pay still to allocate/]
   ]) {
     const {page,errors,ctx} = await openHome(fixture(opts));
     const text = await page.locator("#homeRoot").innerText();
@@ -61,7 +63,7 @@ test("the later payday opens its own amount and private checklist from Home", { 
   assert.match(await page.locator(".ho-pay").innerText(), /\$2,480(?!\.)/);
   const later = page.locator(".ho-group button[data-pb-open]");
   assert.match(await later.innerText(), /Eli[\s\S]*30 Nov/);
-  assert.doesNotMatch(await later.innerText(), /\$1,920/);
+  assert.match(await later.innerText(), /\$1,920(?!\.)/); // (Phase 14, 14A.1: each later payday shows its amount)
   await later.click();
   const dialog = page.getByRole("dialog", { name:"Payday Playbook" });
   assert.match(await dialog.locator(".pb-pay").innerText(), /\$1,920\.00[\s\S]*Monthly pay/);

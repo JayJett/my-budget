@@ -83,16 +83,21 @@ test("header: no 'Moni Money', a house for the household, a quiet save status; S
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("pages: no big titles (still there for screen readers); Home says Kia ora with your first name", { skip }, async () => {
+// Phase 14 (approved 14A.1 mockups): Home opens on the payday ring (no greeting; its heading is for screen readers),
+// Budget, Expenses and Goals have one short visible title, and Wealth keeps its Accounts / Investments / History tabs.
+test("pages: one short title each (Home and Wealth for screen readers); no greeting on Home", { skip }, async () => {
   const { page, errors, ctx } = await open(rich(), { ...phone, storage: ALL_DONE, hash: "home", waitFor: "#app .home" });
   await settle(page);
-  assert.equal(await page.textContent("#homeRoot .ho-greet"), "Kia ora, Jarden");
+  assert.equal(await page.locator("#homeRoot .ho-greet").count(), 0);
+  assert.equal(await page.locator('#homeRoot h1.sr-only:text-is("Home")').count(), 1);
   assert.doesNotMatch(await page.textContent(".ho-pay"), /Take-home pay/);
-  for (const [h, t] of [["budget", "Budget"], ["expenses", "Expenses"], ["goals", "Goals"], ["wealth/accounts", "Wealth"]]) {
+  for (const [h, t] of [["budget", "Budget"], ["expenses", "Expenses"], ["goals", "Goals"]]) {
     await go(page, h);
-    assert.equal(await page.locator("#app .ind-title").count(), 0, `${h}: no visible title`);
-    assert.equal(await page.locator(`#app h2.sr-only:text-is("${t}")`).count(), 1, `${h}: a heading for screen readers`);
+    assert.equal(await page.locator(`#app h1.mx-title:text-is("${t}")`).count(), 1, `${h}: one visible title`);
+    assert.equal(await page.locator("#app .ind-title").count(), 0, `${h}: no old big title`);
   }
+  await go(page, "wealth/accounts");
+  assert.equal(await page.locator(`#app h2.sr-only:text-is("Wealth")`).count(), 1, "wealth: a heading for screen readers");
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -117,10 +122,11 @@ test("no old green anywhere a person can see, light and dark", { skip }, async (
       await go(page, h);
       const greens = await page.evaluate(() => {
         // the old palette's greens (accent, hero, success): hue 130–175, not a person's or an object's chosen colour
+        // (Phase 14: nor a goal tile's pastel from the approved 14A.1 palette, which is set per tile as --tile)
         const hue = s => { const m = s.match(/rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?/); if (!m || (m[4] !== undefined && Number(m[4]) < .2)) return null;
           const [r, g, b] = [m[1], m[2], m[3]].map(x => x / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < .12) return null;
           const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
-        return [...document.querySelectorAll(".top *, #app *, #tabs *")].filter(e => e.offsetParent && !e.closest("[data-oc],.person,[class*='pc-'],svg,.viz,.flow-wrap,canvas,[style*='background']"))
+        return [...document.querySelectorAll(".top *, #app *, #tabs *")].filter(e => e.offsetParent && !e.closest("[data-oc],.person,[class*='pc-'],svg,.viz,.flow-wrap,canvas,[style*='background'],[style*='--tile']"))
           .flatMap(e => { const c = getComputedStyle(e); return [c.color, c.backgroundColor].map(v => [e.className, v, hue(v)]); })
           .filter(([, , h]) => h !== null && h >= 130 && h <= 175).slice(0, 5);
       });

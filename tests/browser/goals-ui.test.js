@@ -31,11 +31,14 @@ test("a couple: summary, emergency fund, joint and each person's goals as cards,
   const { page, errors, ctx } = await goalsTab(CASES.rich, { width: 390 });
   assert.equal(await text(page, "gl.saved"), "$13,200");
   assert.equal(await text(page, "gl.saved.sub"), "of $103,600 total target");
-  assert.deepEqual(await page.$$eval(".gl-group h3", els => els.map(e => e.textContent)), ["Joint goals", "Jarden’s goals", "Madi’s goals"]);
+  // (Phase 14: one mosaic; whose goal it is shows as avatars, named for screen readers, instead of a heading per list)
+  const who = await page.$$eval(".gl-who", els => [...new Set(els.map(e => e.getAttribute("aria-label")))]);
+  for (const w of ["Shared: Jarden and Madi", "Jarden’s", "Madi’s"]) assert.ok(who.includes(w), `${w} in ${who.join(" | ")}`);
   assert.equal(await page.locator(".gl-main input, .gl-main select").count(), 0);
   assert.equal(await page.locator(".viewas").isVisible(), false, "period switch belongs to Funding overview");
   assert.equal(await text(page, "g.g2.amt"), "$200 of $2,000");
-  assert.match(await page.textContent('[data-edit-goal="gj"][data-i="g1"]'), /Reached[\s\S]*\$3,000 of \$3,000/);
+  assert.match(await page.textContent('[data-edit-goal="gj"][data-i="g1"]'), /\$3,000 of \$3,000/);
+  assert.match(await page.getAttribute('[data-edit-goal="gj"][data-i="g1"]', "aria-label"), /reached/);
   await editGoal(page, "gj", "g2"); await page.click("#sheet .ind-sheet-details > summary");
   assert.equal(await page.textContent('#sheet [data-k="g.g2.line"]'), "$392/fn · incl. $215 from Holiday");
   assert.equal(await page.textContent('#sheet [data-k="g.g2.st"]'), "Deadline passed");
@@ -53,7 +56,7 @@ test("a couple: summary, emergency fund, joint and each person's goals as cards,
 
 test("one person: no couple wording, no empty partner sections", { skip }, async () => {
   const { page, errors, ctx } = await goalsTab(CASES.mixed);
-  assert.deepEqual(await page.$$eval(".gl-group h3", els => els.map(e => e.textContent)), ["Goals", "Personal goals"]);
+  assert.equal(await page.locator(".gl-who").count(), 0, "no ownership avatars on your own");
   assert.doesNotMatch(await page.textContent("#app"), /Joint|Madi|both of you|partner/i);
   assert.equal(await text(page, "g.g1.accflag"), "Not in a savings account", "a goal kept in an everyday account is flagged");
   await editGoal(page, "ef", "ef");
@@ -69,7 +72,7 @@ test("edge cases: overfunded, no target, no plan, no spending data, no saved amo
   b.spend = {};                                                        // no spending, so no months of cover
   let o = await goalsTab(b);
   assert.equal(await text(o.page, "g.g3.amt"), "$2,000 of $1,500", "the real saved amount, not clamped");
-  assert.equal(await o.page.$eval('[data-k="g.g3.bar"]', e => e.style.width), "100%");
+  assert.equal(await o.page.locator('.gl-donerow[data-i="g3"]').count(), 1, "shown as reached (Phase 14: the reached list)");
   assert.equal(await text(o.page, "g.g1.amt"), "$1,000 saved");
   await editGoal(o.page, "gj", "g1"); await o.page.click("#sheet .ind-sheet-details > summary");
   assert.equal(await o.page.textContent('#sheet [data-k="g.g1.st"]'), "Needs a target");

@@ -15,7 +15,7 @@ export const accIconKey = a => a.icon && itemIcon(a.icon) ? a.icon
   || (a.type === "Investment" ? "trend" : /debt|loan|card/i.test(a.name || "") ? "card" : /spend|fun/i.test(a.name || "") ? "wallet" : "coins");
 export const accIcon = a => itemIcon(accIconKey(a));
 import { WORDS, VIEWS, perYear, freqToView } from "../../model/periods.js";
-import { money, m0, pct, listNames } from "../../model/format.js";
+import { money, m0, pct, listNames, possessive } from "../../model/format.js";
 import { drawDonuts, drawFlow, drawSplit, personVar } from "../charts.js";
 import { paydays } from "../../model/home.js";
 import { parseDate } from "../../model/util.js";
@@ -23,6 +23,7 @@ import { spendLabel } from "./labels.js";
 import { budgetUI } from "../budget-sheets.js";
 import { planCheckHTML, refreshPlanCheck } from "../insight-view.js";
 import { coverage } from "../../model/intelligence.js";
+import { bar, hitIndex } from "../primitives.js";
 
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const TYPE_WORD = { Joint: "Joint", Personal: "Personal", Investment: "Investment" };
@@ -70,23 +71,26 @@ export function view() {
       ${multi ? `<div class="bi-bar split" id="incBar" role="img"></div>` : ""}${people}
       <ul class="bi-pays">${P.map(p => `<li class="${pc(p)}"><b>${esc(p.name || "Unnamed")}</b><span>${K(`pp.${p.id}.line`)}</span><small>${K(`inc.${p.id}.sub`)}</small></li>`).join("")}</ul>
       ${!ro && P.length < MAX_PEOPLE ? `<button class="link-btn bi-add" type="button" data-person-new>+ Add a person</button>` : ""}</div>`;
-  const income = `<section class="ind-card b-income">
-    <div class="bi-top"><span class="ind-kicker">${multi ? "Household income" : "Income"}</span></div>
-    <p class="bi-amt"><span class="amt">${K("inc.c")}</span><span class="per">${esc(w.per)}</span></p>
-    ${seg}
+  // Phase 14 (14A.1): the pay as one big figure, and one proportional bar of where it goes. The bar is drawn
+  // in draw() from the same rows as the list below; the list is its legend. What's left is an open, hatched end.
+  const income = `<section class="b-income mx-hero">
+    <p class="mx-label bi-top">${multi ? "Household pay" : "Pay"}</p>
+    <p class="bi-amt"><span class="amt mx-fig">${K("inc.c")}</span><span class="per sr-only">${esc(w.per)}</span></p>
+    <div class="b-bar" id="bBar"></div><div class="b-axis" id="bAxis" aria-hidden="true"></div>
+    <div class="b-open" id="bOpen" aria-live="polite"><span class="b-open-t" data-k="b.open" data-base="b-open-t"></span>${ro ? "" : `<span class="b-assign">${P.map(p => `<span data-k="fill.${esc(p.id)}"></span>`).join("")}</span>`}</div>
     <div class="b-inc-acts"><button class="link-btn bi-more-btn" type="button" data-inc-more aria-expanded="${incMore}" aria-controls="incMore">Pay details${DOWN}</button></div>
     ${more}
   </section>`;
 
   // 2. Status: one card. How much has a plan (people only listed when someone isn't done), whether the
   //    entered expenses fit their budget (its own check, never implied by the first), and the next payday.
-  const status = `<section class="ind-card b-status" id="allocStatus" aria-live="polite">
-    <div class="bs-top"><span data-k="st.ic" data-base="bs-ic" class="bs-ic" aria-hidden="true"></span>
+  const status = `<section class="b-status mx-quiet" id="allocStatus" aria-live="polite">
+    <div class="bs-top sr-only"><span data-k="st.ic" data-base="bs-ic" class="bs-ic" aria-hidden="true"></span>
       <div class="bs-t"><p class="bs-h">${K("st.display")}</p><p class="bs-s">${K("st.sub")}</p></div></div>
-    <ul class="st-list" hidden>${P.map(p => `<li class="${pc(p)}" data-st="${esc(p.id)}">
+    <ul class="st-list sr-only" hidden>${P.map(p => `<li class="${pc(p)}" data-st="${esc(p.id)}">
       ${multi ? `<span class="st-name">${esc(p.name || "Unnamed")}</span>` : ""}
       <span class="st-bar"><span data-k="st.${esc(p.id)}.bar"></span></span>
-      <span class="st-v">${K(`st.${p.id}.t`, "st-t")}</span>${ro ? "" : `<span data-k="fill.${esc(p.id)}"></span>`}</li>`).join("")}</ul>
+      <span class="st-v">${K(`st.${p.id}.t`, "st-t")}</span></li>`).join("")}</ul>
     ${planCheckHTML(S, app.C)}
   </section>`;
   const payday = anyPay ? `<button class="bs-pay ind-row" type="button" data-pb-open><span class="bs-pay-ic">${CAL}</span><span class="bs-pay-t"><b>Payday plan</b><small>${K("pd.when")}</small></span>${CHEV}</button>` : "";
@@ -101,20 +105,26 @@ export function view() {
     const label = `${full}${joint ? ", shared" : owner ? `, ${owner.name || "Unnamed"}’s` : ""}: edit`;
     return `<li class="alloc">
       <button class="alloc-row" type="button" data-edit-acc="${esc(a.id)}"${ui.reorder ? " disabled" : ""} aria-label="${esc(label)}" aria-describedby="allocation-value-${encodeURIComponent(a.id)}">
-        <span class="a-ic" data-k="acc.${esc(a.id)}.ic" aria-hidden="true">${a.icon || a.colour ? accIcon(a) : ""}</span>
+        <span class="a-ic${a.icon ? " has-icon" : ""}" data-k="acc.${esc(a.id)}.ic" aria-hidden="true">${a.icon ? accIcon(a) : ""}</span>
         <span class="a-main"><span class="a-name"${short !== full ? ` title="${esc(full)}"` : ""}>${esc(short)}</span>${meta}</span>
         <span class="a-amt" id="allocation-value-${encodeURIComponent(a.id)}">${K(`acc.${a.id}.t`)}</span>${ui.reorder ? "" : CHEV}</button>
       ${ui.reorder ? `<span class="mv-row"><button class="mv-btn" type="button" data-move="up" data-l="acc" data-i="${esc(a.id)}" aria-label="Move ${esc(full)} up"${i === 0 ? " disabled" : ""}>↑</button><button class="mv-btn" type="button" data-move="down" data-l="acc" data-i="${esc(a.id)}" aria-label="Move ${esc(full)} down"${i === S.accounts.length - 1 ? " disabled" : ""}>↓</button></span>` : ""}
     </li>`;
   };
-  const allocs = `${transitionNote()}<section class="b-allocs">
-    <div class="b-row sec"><h2 class="b-h2">Allocations</h2>${head ? `<span class="b-acts">${head}</span>` : ""}</div>
+  // Grouped by whose money it is (Joint, then each person), each group headed by its colour and total.
+  // Reordering works on the whole list, so it shows one list.
+  const groups = ui.reorder || !isShared(S) || !multi ? [{ key: "all", title: "", items: S.accounts }]
+    : [{ key: "joint", title: "Joint", col: "var(--joint)", items: S.accounts.filter(a => !(a.type === "Personal" && a.owner)) },
+       ...P.map(p => ({ key: p.id, title: p.name || "Unnamed", col: personVar(p), items: S.accounts.filter(a => a.type === "Personal" && a.owner === p.id) }))].filter(g => g.items.length);
+  const allocs = `${transitionNote()}<section class="b-allocs${groups.length > 1 ? " grouped" : ""}">
+    <div class="b-row sec"><h2 class="b-h2 sr-only">Allocations</h2>${head ? `<span class="b-acts">${head}</span>` : ""}</div>
     ${ui.reorder ? `<p class="dim small-note">Use the arrows to move an allocation up or down.</p>` : ""}
-    <ul class="ind-card alloc-list${ui.reorder ? " reordering" : ""}">${S.accounts.map(row).join("")}</ul>
+    ${groups.map(g => `<div class="b-grp">${g.title ? `<div class="mx-gh b-gh"><span class="b-sq" style="background:${g.col}"></span>${esc(g.title)}<span class="mx-t">${K(`b.grp.${g.key}`)}</span></div>` : ""}
+    <ul class="alloc-list${ui.reorder ? " reordering" : ""}">${g.items.map(a => row(a, S.accounts.indexOf(a))).join("")}</ul></div>`).join("")}
   </section>`;
 
   // 4. Fair split: the verdict and each person's share in two short lines; the bars and sums on request.
-  const fair = `<details class="ind-card ind-detail b-fair" id="fairSec" hidden>
+  const fair = `<details class="ind-card ind-detail b-fair mx-more" id="fairSec" hidden>
     <summary>Fair split</summary>
     <p class="fair-verdict">${K("fair.verdict")}</p>
     <ul class="fs-rows">${P.map(p => `<li class="${pc(p)}"><span class="fs-name">${esc(p.name || "Unnamed")}</span><span class="fs-v">${K(`fs.${p.id}`)}</span></li>`).join("")}</ul>
@@ -156,7 +166,8 @@ export function view() {
 
   // Phones: one column in this order. Wide screens: income, status and fair split on the left; allocations on the right.
   const canRebalance = !ro && S.accounts.length > 1 && app.C?.incTotal > 0;
-  return `<div class="ind-finance budget"><div class="ind-page-head"><h2 class="sr-only">Budget</h2>${canRebalance ? '<button class="ind-link" data-rb-open type="button">Rebalance</button>' : ""}</div>
+  return `<div class="ind-finance budget mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Budget</h1>${canRebalance ? '<button class="ind-link" data-rb-open type="button">Rebalance</button>' : ""}</div>
+    ${seg}
     <div class="b-col">${income}${status}</div><div class="b-col">${allocs}${!ro && !ui.reorder ? '<button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder allocations</button>' : ""}${payday}${multi ? fair : `<div id="fairSec" hidden></div>`}${insights.replace(/<\/section>$/, note + "</section>")}</div></div>`;
 }
 
@@ -165,6 +176,7 @@ function equivalents(annual, skip) {
   return "≈ " + [...VIEWS.filter(v => v !== skip).map(v => `${m0(annual / perYear(v))} a ${WORDS[v].noun}`), `${m0(annual)} a year`].join(", ");
 }
 const FREQ_WORD = { weekly: "weekly", fortnightly: "fortnightly", monthly: "monthly" };
+const k0 = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const DAY3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function fill(D, C) {
@@ -195,10 +207,20 @@ export function fill(D, C) {
     D[`acc.${r.id}.none`] = r.t > 0.004 ? "" : `${TYPE_WORD[r.type] || "Joint"} · no share of pay yet`; // (joint rows: nobody puts anything in yet)
     D[`acc.${r.id}.t`] = money(v(r.t)); D[`acc.${r.id}.tb`] = { pw: C.incTotal ? r.t / C.incTotal : 0 };
     D[`acc.${r.id}.sw`] = { bg: app.colours[r.id] }; D[`acc.${r.id}.ic`] = { oc: app.colours[r.id] };
+    // Phase 14: the allocation sheet's summary: its share of all pay, and who it comes from (a split bar)
+    D[`acc.${r.id}.share`] = C.incTotal > 0.004 ? `${pct(r.t / C.incTotal, 1)} of ${C.people.length > 1 ? "household " : ""}pay` : "";
+    C.people.forEach(p => { D[`acc.${r.id}.from.${p.id}`] = { w: r.t > 0.004 ? Math.max(0, r.by[p.id] || 0) / r.t : 0 }; });
   });
   const check100 = x => Math.round(x * 1e4) === 1e4 ? { t: "100%", c: "ok" } : { t: pct(x, 1), c: "bad" };
   C.people.forEach(p => { D[`tot.p.${p.id}`] = pct(C.tot.pct[p.id], 1); D[`tot.a.${p.id}`] = money(v(C.tot.amt[p.id])); D[`tot.c.${p.id}`] = check100(C.tot.pct[p.id]); });
   D["tot.t"] = money(v(C.tot.t));
+  // Phase 14: each group's total (Joint, each person), and what's still unplanned (or over), for the bar's line
+  const S = app.state, byKey = { joint: 0 }; C.people.forEach(p => { byKey[p.id] = 0; });
+  C.rows.forEach(r => { const a = S.accounts.find(x => x.id === r.id); const k = a && a.type === "Personal" && a.owner && k0(byKey, a.owner) ? a.owner : "joint"; byKey[k] += r.t; });
+  Object.entries(byKey).forEach(([k, t]) => { D[`b.grp.${k}`] = money(v(t)); });
+  const unplanned = C.people.reduce((t, p) => t + (p.annual > 0 ? Math.max(0, p.annual - C.tot.amt[p.id]) : 0), 0);
+  const overBy = C.people.reduce((t, p) => t + (p.annual > 0 ? Math.max(0, C.tot.amt[p.id] - p.annual) : 0), 0);
+  D["b.open"] = overBy > 0.5 ? { t: `${money(v(overBy))} over`, c: "bad" } : unplanned > 0.5 ? { t: `${money(v(unplanned))} unplanned`, c: "warn" } : { t: C.incTotal > 0 ? "Every dollar planned" : "", c: "ok" };
 
   // Allocation status, from the same totals the old meter used
   const st = C.people.map(p => {
@@ -266,12 +288,52 @@ export function fill(D, C) {
   // "Fill" buttons, where someone's pay isn't fully allocated
   C.people.forEach(p => {
     const rem = 1 - C.tot.pct[p.id];
-    document.querySelectorAll(`[data-k="fill.${CSS.escape(p.id)}"]`).forEach(el => el.innerHTML = rem > 0.00005 && p.annual > 0 ? `<button class="fill-btn" type="button" data-fill="${esc(p.id)}">Fill ${pct(rem, 1)}</button>` : "");
+    // Phase 14: "Assign" next to the unplanned amount (the same Fill flow: pick where the rest of this pay goes)
+    const who = C.people.filter(x => x.annual > 0 && 1 - C.tot.pct[x.id] > 0.00005).length > 1 ? ` ${possessive(p.name || "their")}` : "";
+    document.querySelectorAll(`[data-k="fill.${CSS.escape(p.id)}"]`).forEach(el => el.innerHTML = rem > 0.00005 && p.annual > 0 ? `<button class="fill-btn ind-link" type="button" data-fill="${esc(p.id)}" aria-label="Assign the remaining ${pct(rem, 1)} of ${esc(possessive(p.name || "their"))} pay">Assign${esc(who)}</button>` : "");
   });
 }
 
+/* Phase 14: the proportional allocation bar. Segments in list order (Joint, then each person), each exactly
+   its share of the pay, in the allocation's own colour; the rest is an open, hatched end. Tapping a segment
+   (or near a thin one) opens that allocation, the same as tapping its row. */
+let barSel = null;
+function drawBar(C) {
+  const el = document.getElementById("bBar"); if (!el) return;
+  const S = app.state, P = S.people, v = C.v, total = C.incTotal, rows = new Map(C.rows.map(r => [r.id, r]));
+  const owner = a => a.type === "Personal" && a.owner && P.some(p => p.id === a.owner) ? a.owner : "joint";
+  const order = ["joint", ...P.map(p => p.id)];
+  const accs = [...S.accounts].sort((a, b) => order.indexOf(owner(a)) - order.indexOf(owner(b)));
+  const label = a => { const o = P.find(p => p.id === owner(a)); return `${o ? o.name || "Unnamed" : isShared(S) && P.length > 1 ? "Joint" : ""}${o || (isShared(S) && P.length > 1) ? " · " : ""}${a.name || "Unnamed"} ${money(v(rows.get(a.id)?.t || 0))}`; };
+  const segs = accs.map(a => ({ id: a.id, label: label(a), value: Math.max(0, rows.get(a.id)?.t || 0), color: app.colours[a.id] || "var(--accent)" }));
+  const sum = segs.reduce((t, x) => t + x.value, 0);
+  el.innerHTML = total > 0 ? bar(segs, { total, selected: barSel, label: `Where ${money(v(total))} ${WORDS[C.view].per} goes` }) : "";
+  el.classList.toggle("over", sum > total + 0.5);
+  // the axis: who each stretch of the bar belongs to (shared budgets with more than one person)
+  const ax = document.getElementById("bAxis");
+  if (ax) {
+    const span = Math.max(total, sum);
+    const parts = isShared(S) && P.length > 1 && span > 0 ? order.map(k => ({ k, t: segs.filter(x => owner(accs.find(a => a.id === x.id)) === k).reduce((a, b) => a + b.value, 0) })).filter(x => x.t > 0) : [];
+    ax.innerHTML = parts.map(x => { const p = P.find(q => q.id === x.k); return `<span style="width:${(x.t / span) * 100}%;color:${p ? personVar(p) : "var(--joint)"}">${esc(p ? p.name || "Unnamed" : "Joint")}</span>`; }).join("");
+    ax.hidden = !parts.length;
+  }
+}
+export function selectSegment(id) { barSel = id; const C = app.C; if (C) drawBar(C); }
+if (typeof document !== "undefined") document.addEventListener("click", e => {
+  const r0 = e.target.closest && e.target.closest("#app .alloc-row[data-edit-acc]");
+  if (r0 && !r0.disabled) { selectSegment(r0.dataset.editAcc); return; } // the row's own handler opens the sheet
+  const b = e.target.closest && e.target.closest("#bBar .mx-bar"); if (!b) return;
+  const segs = [...b.querySelectorAll(".mx-seg")], w = segs.map(x => parseFloat(x.style.width) || 0), r = b.getBoundingClientRect();
+  const i = hitIndex(w, ((e.clientX - r.left) / r.width) * 100, (44 / r.width) * 100);
+  const id = i >= 0 && segs[i] && segs[i].dataset.seg; if (!id) return;
+  const row = document.querySelector(`#app .alloc-row[data-edit-acc="${CSS.escape(id)}"]`);
+  if (row && !row.disabled) { selectSegment(id); row.click(); }
+});
+if (typeof document !== "undefined") document.getElementById("sheet")?.addEventListener("close", () => { if (barSel) selectSegment(null); });
+
 export function draw(C) {
   const v = C.v, $ = s => document.querySelector(s);
+  drawBar(C);
   // Phase 9C.1: each person's share of the household's pay, as a small doughnut (it was a thin bar)
   // Phase 10A: each person's share of the household's pay, as one slim bar (with the same words for screen readers)
   const ib = $("#incBar");

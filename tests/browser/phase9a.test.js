@@ -76,7 +76,7 @@ test("Home (shared): each person's own payday and pay, never added together; fig
   const b = JSON.parse(JSON.stringify(RICH));
   const ids = Object.keys(b.people); b.people[ids[0]].payday = "2026-11-06"; b.people[ids[1]].payday = "";
   const { page, errors, ctx } = await open(b, { ...phone(), storage: ALL_DONE, hash: "", waitFor: "#app .home" });
-  assert.equal(await page.textContent("#homeRoot .ind-title"), "Kia ora, Jarden"); // Phase 13A: a greeting, not "Home"
+  assert.equal(await page.textContent("#homeRoot h1.sr-only"), "Home"); // (Phase 14: opens on the payday ring; the heading is for screen readers)
   const pay = await page.textContent(".ho-pay");
   assert.match(pay, /Next payday/); assert.match(pay, /In \d+ days|Today|Tomorrow/);
   assert.match(await page.textContent("#homeRoot"), /No payday yet/, "the other person has no date, and none is made up");
@@ -99,10 +99,10 @@ test("Home for a brand-new solo budget: no made-up balances or dates; next steps
   // Phase 9C.2: setup asks for the last payday, so the payday card counts down from the start
   assert.match(await page.textContent(".ho-pay"), /\$2,000/); assert.match(await page.textContent(".ho-pay"), /Next payday/);
   assert.doesNotMatch(await page.textContent(".ho-pay"), /Set a payday/);
-  assert.match(await page.textContent("#homeRoot"), /Pay fully allocated/);
+  assert.match(await page.textContent("#homeRoot"), /Every dollar planned/); // (Phase 14 wording)
   assert.equal(await page.locator(".ho-fig").count(), 0, "no placeholder net worth");
   await shot(page, "home-new-solo");
-  assert.match(await page.textContent("#homeRoot"), /No regular bills to plan for/, "said no bills in setup: no nag");
+  assert.doesNotMatch(await page.textContent("#homeRoot"), /Add expenses/, "said no bills in setup: no nag"); // (Phase 14: Home shows only what needs attention)
   assert.deepEqual(errors, []); await ctx.close();
 });
 
