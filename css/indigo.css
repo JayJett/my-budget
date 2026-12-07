@@ -1112,7 +1112,7 @@ div.su-row-main{ cursor:default; }
    It lives in its own space at the right-hand end of the tab bar, so it never sits over the page,
    whatever the scroll position. The space is kept whenever you can add things (also on Investments,
    History and in reorder mode, where the + is hidden), so the tabs never move between screens. */
-body.fab-slot #tabs:not(:empty) { padding-right:calc(var(--mx-nav-side) + var(--mx-fab) + 8px); }
+body.fab-slot #tabs:not(:empty) { padding-right:calc(var(--mx-nav-side) + var(--mx-fab) + 4px); column-gap:0; } /* tabs have no visible box, so no gap is needed; keeps every tab ≥ 44 px wide at 320 px */
 .fab {
   position:fixed; z-index:9; right:var(--mx-nav-side);
   bottom:calc(env(safe-area-inset-bottom, 0px) + 7px + (var(--nav-h) - 12px - env(safe-area-inset-bottom, 0px) - var(--mx-fab)) / 2);
