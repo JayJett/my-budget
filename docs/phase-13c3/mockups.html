@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wealth mock-ups (13C.3 Stage A)</title>
+<!-- Stage A design mock-ups only. Not app code: static HTML using the app's Indigo tokens.
+     All names and figures are synthetic. Open with ?theme=dark for dark mode, ?only=<id> for one screen. -->
+<style>
+:root{
+  --canvas:#f2f4fb; --surface:#fff; --ink:#18213b; --muted:#4b5871; --faint:#8790a6; --line:#dce2ee; --soft:#e9edf8;
+  --hero:#e5ebff; --hero-end:#f0f4ff; --accent:#414cc5; --accent-soft:#e7ebff; --on-accent:#fff; --warn:#87361d; --warn-bg:#fbe9de;
+  --cash:#2F6DB5; --inv:#7A4AAE; --sup:#A9720A; --prop:#1E7A72; --other:#4F6B7A; --owe:#C0603C;
+  --font:Inter,"Segoe UI",system-ui,sans-serif;
+}
+:root[data-theme="dark"]{
+  --canvas:#101626; --surface:#192238; --ink:#f0f3ff; --muted:#b9c5dc; --faint:#8a96b0; --line:#34415b; --soft:#232f49;
+  --hero:#232e56; --hero-end:#1b2443; --accent:#a6b5ff; --accent-soft:#2a365c; --on-accent:#111722; --warn:#ffc3a9; --warn-bg:#482e2b;
+  --cash:#7FA9E0; --inv:#B898E0; --sup:#E0B45A; --prop:#6CC4BA; --other:#A9C0CC; --owe:#EE9A7A;
+}
+*{ box-sizing:border-box; }
+body{ margin:0; background:#c9cfdf; font-family:var(--font); color:var(--ink); -webkit-font-smoothing:antialiased; }
+:root[data-theme="dark"] body{ background:#060a14; }
+.wall{ display:flex; flex-wrap:wrap; gap:28px; padding:28px; align-items:flex-start; }
+.screen{ width:390px; flex:none; }
+.screen > h6{ margin:0 0 8px; font:600 13px/1.3 var(--font); color:#39425a; letter-spacing:.01em; }
+:root[data-theme="dark"] .screen > h6{ color:#9aa6c2; }
+.phone{ width:390px; height:844px; background:var(--canvas); border-radius:28px; overflow:hidden; position:relative; box-shadow:0 1px 0 rgba(0,0,0,.04); }
+.desk{ width:1180px; height:760px; background:var(--canvas); border-radius:16px; overflow:hidden; position:relative; }
+.desk-in{ display:grid; grid-template-columns:360px 1fr; gap:28px; max-width:1040px; margin:0 auto; padding:24px 20px; }
+.desk-in .hero{ position:sticky; top:0; }
+.pad{ padding:0 16px; }
+.top{ display:flex; align-items:center; gap:10px; padding:18px 20px 10px; font-weight:650; font-size:16px; }
+.hh{ width:30px; height:30px; border-radius:9px; background:#9c3a5e; display:grid; place-items:center; color:#fff; font-size:13px; }
+.seg{ display:flex; background:var(--soft); border-radius:14px; padding:4px; margin:6px 16px 14px; }
+.seg span{ flex:1; text-align:center; padding:10px 0; font-weight:600; font-size:15px; color:var(--muted); border-radius:11px; }
+.seg span.on{ background:var(--surface); color:var(--accent); }
+.card{ background:var(--surface); border-radius:22px; }
+.hero{ padding:18px 18px 16px; margin-bottom:18px; }
+.kick{ margin:0; font-size:15px; font-weight:600; }
+.big{ font:700 34px/1.15 var(--font); letter-spacing:-.02em; margin:4px 0 12px; font-variant-numeric:tabular-nums; }
+.ad{ display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--line); padding-top:10px; }
+.ad div + div{ border-left:1px solid var(--line); padding-left:12px; }
+.ad small{ display:block; color:var(--muted); font-size:13px; }
+.ad b{ font-size:16px; font-variant-numeric:tabular-nums; }
+.est{ margin:12px 0 0; font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; }
+.est i{ font-style:normal; font-size:11px; font-weight:700; border:1px solid var(--line); border-radius:6px; padding:0 5px; color:var(--muted); }
+.sec{ display:flex; align-items:baseline; justify-content:space-between; margin:4px 2px 10px; }
+.sec h2{ margin:0; font-size:20px; }
+.link{ color:var(--accent); font-weight:600; font-size:15px; }
+.gh{ display:flex; align-items:center; justify-content:space-between; padding:0 4px 6px; }
+.gh h3{ margin:0; font-size:15px; font-weight:650; color:var(--muted); }
+.gh b{ font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.list{ list-style:none; margin:0 0 16px; padding:4px; }
+.row{ display:flex; align-items:center; gap:12px; padding:10px; min-height:58px; border-radius:14px; }
+.list li + li{ border-top:1px solid var(--line); }
+.ic{ width:34px; height:34px; border-radius:11px; flex:none; display:grid; place-items:center; color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent); }
+.ic svg{ width:18px; height:18px; }
+.main{ flex:1; min-width:0; }
+.nm{ display:block; font-weight:650; font-size:16px; }
+.sub{ display:block; font-size:13px; color:var(--muted); margin-top:2px; }
+.amt{ font-weight:700; font-size:16px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+.amt small{ display:block; font-size:12px; font-weight:500; color:var(--muted); }
+.amt.owed{ color:var(--owe); }
+.chev{ width:14px; height:14px; color:var(--faint); flex:none; }
+.tag{ display:inline-block; font-size:11px; font-weight:700; border:1px solid var(--line); border-radius:6px; padding:0 5px; color:var(--muted); margin-left:4px; vertical-align:1px; }
+.eq{ margin:0 10px 10px 56px; padding:10px 12px; background:var(--soft); border-radius:12px; font-size:13px; }
+.eq p{ display:flex; justify-content:space-between; margin:0; padding:2px 0; color:var(--muted); font-variant-numeric:tabular-nums; }
+.eq p.t{ color:var(--ink); font-weight:700; border-top:1px solid var(--line); margin-top:4px; padding-top:6px; }
+.bar{ display:flex; height:6px; border-radius:6px; overflow:hidden; background:color-mix(in srgb, var(--owe) 45%, transparent); margin:8px 0 2px; }
+.bar i{ background:var(--prop); }
+.nav{ position:absolute; left:0; right:0; bottom:0; height:78px; background:var(--surface); border-top:1px solid var(--line); display:flex; justify-content:space-around; padding-top:10px; font-size:12px; color:var(--muted); font-weight:600; }
+.nav span.on{ color:var(--accent); }
+/* sheets */
+.scrim{ position:absolute; inset:0; background:rgba(16,22,38,.38); }
+.sheet{ position:absolute; left:0; right:0; bottom:0; background:var(--surface); border-radius:24px 24px 0 0; padding:8px 20px 28px; }
+.grab{ width:38px; height:5px; border-radius:5px; background:var(--line); margin:0 auto 10px; }
+.sh{ display:flex; align-items:center; justify-content:space-between; min-height:44px; margin-bottom:6px; }
+.sh h2{ margin:0; font-size:20px; }
+.x{ width:34px; height:34px; border-radius:50%; background:var(--soft); display:grid; place-items:center; color:var(--muted); font-size:18px; }
+.back{ color:var(--accent); font-weight:600; font-size:15px; display:flex; align-items:center; gap:2px; }
+.choice{ display:flex; align-items:center; gap:14px; padding:16px; border:1px solid var(--line); border-radius:18px; margin-bottom:10px; }
+.choice .ic{ width:44px; height:44px; border-radius:14px; } .choice .ic svg{ width:22px; height:22px; }
+.choice b{ display:block; font-size:17px; } .choice small{ display:block; color:var(--muted); font-size:14px; margin-top:2px; }
+.cats h4{ margin:14px 2px 6px; font-size:13px; font-weight:650; color:var(--muted); text-transform:none; }
+.grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.tile{ display:flex; align-items:center; gap:10px; padding:10px 12px; min-height:52px; border:1px solid var(--line); border-radius:14px; font-weight:600; font-size:15px; }
+.tile .ic{ width:30px; height:30px; border-radius:9px; } .tile .ic svg{ width:16px; height:16px; }
+.f{ margin-bottom:14px; }
+.f label{ display:block; font-weight:600; font-size:15px; margin-bottom:6px; }
+.f label small{ font-weight:500; color:var(--muted); }
+.in{ height:52px; border:1px solid var(--line); background:var(--canvas); border-radius:14px; display:flex; align-items:center; padding:0 14px; font-size:17px; gap:6px; }
+.in.money{ font-size:22px; font-weight:700; } .in .ph{ color:var(--faint); font-weight:500; }
+.in.sel{ justify-content:space-between; }
+.help{ display:block; margin-top:6px; font-size:13px; color:var(--muted); }
+.pills{ display:flex; gap:6px; flex-wrap:wrap; }
+.pill{ padding:9px 14px; border-radius:99px; border:1px solid var(--line); font-weight:600; font-size:15px; }
+.pill.on{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+.more{ display:flex; justify-content:space-between; align-items:center; padding:14px 2px; border-top:1px solid var(--line); color:var(--muted); font-weight:600; font-size:15px; }
+.btn{ height:54px; border-radius:16px; background:var(--accent); color:var(--on-accent); display:grid; place-items:center; font-weight:700; font-size:17px; margin-top:8px; }
+.note{ display:flex; gap:8px; padding:10px 12px; background:var(--soft); border-radius:12px; font-size:13px; color:var(--muted); margin:0 0 14px; }
+.linked{ border:1px solid var(--line); border-radius:14px; margin-bottom:8px; }
+.linked .row{ min-height:52px; }
+.hint{ font-size:12px; color:var(--faint); margin:-6px 0 12px 2px; }
+</style>
+</head>
+<body>
+<div class="wall" id="wall"></div>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+const S = (d, extra = "") => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
+const I = {
+  card: S('<rect x="2" y="4" width="12" height="8.5" rx="1.8"/><path d="M2 7h12M4.5 10h2.5"/>'),
+  piggy: S('<path d="M3 9.5a5 4 0 0 1 5-4h1.5a4.5 4 0 0 1 3.4 1.6l1.1-.4v2.6l-1 .4a4.5 4 0 0 1-1.5 1.8V13H10v-1h-3v1H5.5v-1.6A4 4 0 0 1 3 9.5z"/>'),
+  lock: S('<rect x="3" y="7" width="10" height="6.5" rx="1.6"/><path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7"/>'),
+  trend: S('<path d="M2.5 12l3.5-4 3 2.5 4.5-6"/><path d="M10.5 4.5h3v3"/>'),
+  pie: S('<path d="M8 2.5v5.5h5.5A5.5 5.5 0 1 1 8 2.5z"/><path d="M10 1.8a5 5 0 0 1 4.2 4.2H10z"/>'),
+  leaf: S('<path d="M8 14V8"/><path d="M8 8c0-2.8 1.8-4.5 4.8-4.5 0 3-1.8 4.5-4.8 4.5zM8 9.5C8 7.4 6.6 6 4 6c0 2.3 1.4 3.5 4 3.5z"/>'),
+  home: S('<path d="M2.5 7.5L8 3l5.5 4.5"/><path d="M4 6.5v6.5h8V6.5"/><path d="M6.8 13V10h2.4v3"/>'),
+  keys: S('<path d="M2.5 13.5V7l4-3 4 3v6.5z"/><path d="M10.5 9h3v4.5h-3"/><path d="M5.3 10.5h2.4"/>'),
+  car: S('<path d="M3 10.5l1.2-3.6A1.5 1.5 0 0 1 5.6 6h4.8a1.5 1.5 0 0 1 1.4.9L13 10.5"/><rect x="2" y="10" width="12" height="2.8" rx="1"/><path d="M4.5 12.8v1M11.5 12.8v1"/>'),
+  biz: S('<rect x="2.5" y="5" width="11" height="8" rx="1.6"/><path d="M6 5V3.8A.8.8 0 0 1 6.8 3h2.4a.8.8 0 0 1 .8.8V5M2.5 8.5h11"/>'),
+  dot: S('<circle cx="8" cy="8" r="4.5"/>'),
+  mort: S('<path d="M2.5 7.5L8 3l5.5 4.5"/><path d="M4 6.5v6.5h8V6.5"/><path d="M6.5 10h3"/>'),
+  cap: S('<path d="M1.5 6.5L8 3.5l6.5 3-6.5 3z"/><path d="M4 8v3c1.2 1 2.6 1.5 4 1.5s2.8-.5 4-1.5V8"/>'),
+  owe: S('<rect x="2.5" y="3" width="11" height="10" rx="1.8"/><path d="M5.5 6.5h5M5.5 9.5h3"/>'),
+  cc: S('<rect x="2" y="4" width="12" height="8.5" rx="1.8"/><path d="M2 7h12"/><path d="M10 10h2"/>'),
+  clock: S('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>'),
+  plus: S('<path d="M8 3v10M3 8h10"/>'),
+  minus: S('<path d="M3 8h10"/>'),
+  info: S('<circle cx="8" cy="8" r="5.5"/><path d="M8 7.3V11M8 5.2v.1"/>'),
+  link: S('<path d="M6.5 9.5l3-3"/><path d="M7 4.8l1-1a2.6 2.6 0 0 1 3.7 3.7l-1 1M9 11.2l-1 1a2.6 2.6 0 0 1-3.7-3.7l1-1"/>'),
+};
+const chev = `<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ic = (k, c) => `<span class="ic" style="--c:var(--${c})">${I[k]}</span>`;
+const row = (k, c, name, sub, amt, o = {}) => `<li><div class="row">${ic(k, c)}<span class="main"><span class="nm">${name}${o.est ? '<span class="tag">Est.</span>' : ""}</span><span class="sub">${sub}</span></span><span class="amt${o.owed ? " owed" : ""}">${amt}${o.owed ? "<small>owed</small>" : ""}</span>${chev}</div>${o.after || ""}</li>`;
+
+const hero = `<section class="card hero">
+  <p class="kick">Net worth</p><div class="big">$321,350.18</div>
+  <div class="ad"><div><small>Assets</small><b>$891,190.18</b></div><div><small>Owed</small><b>$569,840.00</b></div></div>
+  <p class="est"><i>Est.</i> Includes $794,000 of estimated values</p></section>`;
+const equity = `<div class="eq"><div class="bar"><i style="width:29.4%"></i></div>
+  <p><span>Value</span><span>$780,000</span></p><p><span>Mortgages (2)</span><span>−$550,400</span></p><p class="t"><span>Equity</span><span>$229,600</span></p></div>`;
+const groups = `
+  <div class="sec"><h2>Accounts</h2><span class="link">+ Add</span></div>
+  <div class="gh"><h3>Cash and savings</h3><b>$21,740.18</b></div>
+  <ul class="card list">${row("card", "cash", "Everyday", "Shared · Everyday", "$3,240.18")}${row("piggy", "cash", "Rainy day", "Shared · Savings · $6,000 for goals", "$8,500.00")}${row("lock", "cash", "Term deposit", "Sam · Term deposit", "$10,000.00")}</ul>
+  <div class="gh"><h3>Investments and KiwiSaver</h3><b>$75,450.00</b></div>
+  <ul class="card list">${row("trend", "inv", "Share portfolio", "Alex · Shares and ETFs", "$5,300.00")}${row("leaf", "sup", "KiwiSaver", "Sam · KiwiSaver", "$41,200.00")}${row("leaf", "sup", "KiwiSaver", "Alex · KiwiSaver", "$28,950.00")}</ul>
+  <div class="gh"><h3>Property</h3><b>$780,000.00</b></div>
+  <ul class="card list">${row("home", "prop", "Our home", "Shared · Home · valued Oct 2026", "$780,000", { est: true, after: equity })}</ul>
+  <div class="gh"><h3>Other assets</h3><b>$14,000.00</b></div>
+  <ul class="card list">${row("car", "other", "Corolla", "Shared · Vehicle · valued Nov 2026", "$14,000", { est: true })}</ul>
+  <div class="gh"><h3>Owed</h3><b>$569,840.00</b></div>
+  <ul class="card list">${row("mort", "owe", "Home loan", "Shared · Mortgage · Our home", "$512,400.00", { owed: true })}${row("mort", "owe", "Top-up loan", "Shared · Mortgage · Our home", "$38,000.00", { owed: true })}${row("cap", "owe", "Student loan", "Alex · Student loan", "$18,200.00", { owed: true })}${row("cc", "owe", "Credit card", "Sam · Credit card", "$1,240.00", { owed: true })}</ul>`;
+const chrome = inner => `<div class="top"><span class="hh">⌂</span>Sam &amp; Alex</div><div class="seg"><span class="on">Accounts</span><span>Investments</span><span>History</span></div><div class="pad">${inner}</div><div class="nav"><span>Home</span><span>Budget</span><span>Expenses</span><span>Goals</span><span class="on">Wealth</span></div>`;
+
+const sheet = (inner, h = "") => `<div class="phone">${chrome(hero)}<div class="scrim"></div><div class="sheet"${h}><div class="grab"></div>${inner}</div></div>`;
+const f = (label, input, help = "") => `<div class="f"><label>${label}</label>${input}${help ? `<small class="help">${help}</small>` : ""}</div>`;
+const money = (v, ph) => `<div class="in money">$ ${v ? v : `<span class="ph">${ph || "0.00"}</span>`}</div>`;
+const tile = (k, c, t) => `<div class="tile">${ic(k, c)}${t}</div>`;
+const whose = (on = "Shared") => f("Whose", `<div class="pills">${["Shared", "Sam", "Alex"].map(p => `<span class="pill${p === on ? " on" : ""}">${p}</span>`).join("")}</div>`);
+
+const SCREENS = [
+  ["wealth", "1. Wealth › Accounts (phone, top)", `<div class="phone">${chrome(hero + groups)}</div>`],
+  ["wealth2", "1b. Wealth › Accounts (scrolled: property, other, owed)", `<div class="phone" style="--s:0"><div class="pad" style="padding-top:16px">${groups.slice(groups.indexOf('<div class="gh"><h3>Property'))}</div><div class="nav"><span>Home</span><span>Budget</span><span>Expenses</span><span>Goals</span><span class="on">Wealth</span></div></div>`],
+  ["add", "2. Add › step 1", sheet(`<div class="sh"><h2>What would you like to add?</h2><span class="x">×</span></div>
+    <div class="choice">${ic("plus", "accent")}<span><b>An asset</b><small>Something you own: bank accounts, KiwiSaver, property, a car</small></span>${chev}</div>
+    <div class="choice">${ic("minus", "owe")}<span><b>A liability</b><small>Something you owe: a mortgage, loans, credit cards</small></span>${chev}</div>`)],
+  ["assetcats", "3. Add › an asset (categories)", sheet(`<div class="sh"><span class="back">‹ Back</span><span class="x">×</span></div><div class="sh" style="margin-top:-6px"><h2>Add an asset</h2></div>
+    <div class="cats"><h4>Money</h4><div class="grid">${tile("card", "cash", "Everyday")}${tile("piggy", "cash", "Savings")}${tile("lock", "cash", "Term deposit")}</div>
+    <h4>Investments</h4><div class="grid">${tile("trend", "inv", "Shares and ETFs")}${tile("pie", "inv", "Managed fund")}${tile("leaf", "sup", "KiwiSaver or super")}</div>
+    <h4>Property</h4><div class="grid">${tile("home", "prop", "Home")}${tile("keys", "prop", "Investment property")}</div>
+    <h4>Other</h4><div class="grid">${tile("car", "other", "Vehicle")}${tile("biz", "other", "Business")}${tile("dot", "other", "Other asset")}</div></div>`)],
+  ["savings", "4. Savings account: the quick path (3 taps + typing)", sheet(`<div class="sh"><span class="back">‹ Back</span><span class="x">×</span></div><div class="sh" style="margin-top:-6px"><h2>Savings account</h2></div>
+    ${f("Name", `<div class="in">Rainy day</div>`)}
+    ${f("Balance <small>(optional)</small>", money("8,500.00"), "What’s in it now, from your banking app.")}
+    ${whose()}
+    <div class="more"><span>Icon and colour</span>${chev}</div>
+    <div class="btn">Add account</div>`)],
+  ["property", "5. Home: value, date and mortgage link", sheet(`<div class="sh"><span class="back">‹ Back</span><span class="x">×</span></div><div class="sh" style="margin-top:-6px"><h2>Home</h2></div>
+    ${f("Name", `<div class="in">Our home</div>`)}
+    ${f("Estimated value", money("780,000"), "Your best guess, like a recent valuation. You can update it any time.")}
+    ${f("Valued <small>(optional)</small>", `<div class="in sel"><span>October 2026</span>${I.clock.replace("<svg", '<svg width="18" height="18"')}</div>`)}
+    ${f("Mortgage on this home", `<div class="linked"><div class="row">${ic("mort", "owe")}<span class="main"><span class="nm">Home loan</span><span class="sub">$512,400 owed</span></span></div></div><div class="link" style="padding:6px 2px">+ Link or add a mortgage</div>`)}
+    <div class="btn">Add home</div>`, ' style="top:120px"')],
+  ["liabcats", "6. Add › a liability (categories)", sheet(`<div class="sh"><span class="back">‹ Back</span><span class="x">×</span></div><div class="sh" style="margin-top:-6px"><h2>Add a liability</h2></div>
+    <div class="cats"><div class="grid">${tile("mort", "owe", "Home mortgage")}${tile("keys", "owe", "Investment property mortgage")}${tile("cap", "owe", "Student loan")}${tile("owe", "owe", "Personal loan")}${tile("cc", "owe", "Credit card")}${tile("car", "owe", "Vehicle finance")}${tile("clock", "owe", "Buy now, pay later")}${tile("dot", "owe", "Other debt")}</div></div>`)],
+  ["mortgage", "7. Home mortgage: amount owed, linked home", sheet(`<div class="sh"><span class="back">‹ Back</span><span class="x">×</span></div><div class="sh" style="margin-top:-6px"><h2>Home mortgage</h2></div>
+    ${f("Name", `<div class="in">Home loan</div>`)}
+    ${f("Amount owed", money("512,400.00"), "What you still owe, as a positive number. We subtract it.")}
+    ${f("Which property? <small>(optional)</small>", `<div class="in sel"><span>Our home</span>${chev}</div>`)}
+    <p class="note">${I.info.replace("<svg", '<svg width="16" height="16" style="flex:none"')}<span>Your repayments are separate. If you’d like them in your plan, add them to your bills.</span></p>
+    <div class="btn">Add mortgage</div>`, ' style="top:150px"')],
+  ["student", "8. Student loan (NZ wording)", sheet(`<div class="sh"><span class="back">‹ Back</span><span class="x">×</span></div><div class="sh" style="margin-top:-6px"><h2>Student loan</h2></div>
+    ${f("Amount owed", money("18,200.00"), "From myIR or your latest statement.")}
+    ${whose("Alex")}
+    <p class="note">${I.info.replace("<svg", '<svg width="16" height="16" style="flex:none"')}<span>Repayments that come out of your pay automatically don’t need to go in your bills.</span></p>
+    <div class="more"><span>Name, icon and colour</span>${chev}</div>
+    <div class="btn">Add student loan</div>`)],
+];
+const only = q.get("only");
+const wall = document.getElementById("wall");
+if (only === "desktop") {
+  wall.innerHTML = `<div class="desk"><div class="top"><span class="hh">⌂</span>Sam &amp; Alex</div><div class="seg" style="max-width:520px;margin:6px auto 0"><span class="on">Accounts</span><span>Investments</span><span>History</span></div><div class="desk-in"><div>${hero}</div><div>${groups}</div></div></div>`;
+} else {
+  wall.innerHTML = SCREENS.filter(s => !only || only.split(",").includes(s[0])).map(([id, t, h]) => `<div class="screen" id="${id}"><h6>${t}</h6>${h}</div>`).join("");
+}
+</script>
+</body>
+</html>
