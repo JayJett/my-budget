@@ -10,9 +10,9 @@
    - Budget, Expenses, Goals, Wealth > Accounts: the tab's own create flow.
    - Wealth > Investments and History, viewers, reorder mode, the setup guide, signed out: no button.
 
-   Placement: in its own space at the right-hand end of the tab bar (inside the safe area), so it never
-   covers anything on the page. The tab bar's real height is measured (it grows with larger text) and the
-   + stays centred in it. */
+   Placement (14A.1): floating just above the bottom-right corner of the tab bar, separate from the five
+   tabs. The tab bar's real height is measured (it grows with larger text and includes the iPhone home
+   indicator), so the + always sits clear of it, and pages scroll far enough that their last row clears it. */
 import { app, readOnly } from "./ctx.js";
 import { $ } from "./dom.js";
 import { budgetUI } from "./budget-sheets.js";
@@ -44,7 +44,7 @@ const shown = () => !!(app.session && app.household && !app.setup && !readOnly()
 /** Called after every render: show, hide and point the + at this tab's create flow. */
 export function updateFab() {
   const b = $("#fab"); if (!b) return;
-  // the tab bar keeps the +'s space whenever this person can add things, so tabs don't shift between screens
+  // pages keep room at the bottom for the + whenever this person can add things, so the layout doesn't jump between tabs
   document.body.classList.toggle("fab-slot", !!(app.session && app.household && !app.setup && !readOnly() && !document.body.classList.contains("signed-out")));
   const cfg = shown() ? fabFor(app.tab) : null;
   for (const a of ["data-acc-new", "data-sp-new", "data-goal-new", "data-nw-new"]) b.removeAttribute(a); // a hidden + carries no create hook
