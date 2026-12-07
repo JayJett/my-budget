@@ -231,7 +231,7 @@ for (const scheme of ["light", "dark"]) {
     const { page, errors, ctx } = await open(RICH, { ...phone(390, 844, scheme), hash: "home", waitFor: "#app .home" });
     for (const t of TABS) {
       if (t !== "home") await goTab(page, t);
-      await page.waitForSelector("#fab:not([hidden])"); await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForSelector("#fab:not([hidden])"); await page.evaluate(() => { scrollTo(0, 0); document.activeElement?.blur(); }); await page.mouse.move(5, 5); await page.waitForTimeout(150); // no leftover hover tooltip
       await page.screenshot({ path: join(SHOTS, `p14b-fab-${t}-${scheme}.png`) });
     }
     await page.click('[data-tab="home"]'); await page.click("#fab"); await page.waitForSelector("#fabMenu:not([hidden])");

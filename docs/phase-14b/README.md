@@ -54,8 +54,8 @@ All test data is the synthetic "RICH" household from the test fixtures.
 
 | Suite | Result |
 |---|---|
-| Unit (`npm test`) | RESULT_UNIT |
-| Browser (`npm run test:browser`) | RESULT_BROWSER |
+| Unit (`npm test`) | 419 / 419 pass |
+| Browser (`npm run test:browser`) | 428 / 428 pass |
 | Database (`npm run test:sql`, local throwaway Postgres) | 124 / 124 pass |
 
 ### New browser tests (`tests/browser/phase14b.test.js`)
@@ -91,4 +91,5 @@ The tests' assertions about what gets saved are unchanged.
 - **A create flow opened from the +:**
   - `goal-from-fab.png` (Goals → which pot → goal sheet)
   - `wealth-add-from-fab.png` (Add asset or debt)
+- **Known, by design:** at the top of a page the + can sit over the right end of a row (for example a Budget amount) until you scroll. Nothing stays under it: the positioning tests scroll every tab to the bottom and check that every row, amount and button clears the +.
 - **320 px, scrolled to the bottom of each tab:** `320-bottom-{home,budget,spending,goals,networth}.png`
