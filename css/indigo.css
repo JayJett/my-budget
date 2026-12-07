@@ -1175,3 +1175,5 @@ body.fab-on #app { padding-bottom:calc(var(--nav-h) + var(--mx-fab) + var(--mx-f
 .mx-row:active, .mx-tap:active { transform:scale(.99); }
 @media (prefers-reduced-motion:reduce) { .mx-row, .mx-bar > .mx-seg, .mx-ring circle { transition:none; } .mx-row:active, .mx-tap:active { transform:none; } }
 :root[data-motion="reduce"] .mx-row, :root[data-motion="reduce"] .mx-bar > .mx-seg, :root[data-motion="reduce"] .mx-ring circle { transition:none; }
+/* Phase 14B: a page header that only holds its screen-reader heading (its "+ Add" moved to the + button) takes no room */
+.ind-finance .ind-page-head:not(:has(> :not(.sr-only))) { min-height:0 !important; }
