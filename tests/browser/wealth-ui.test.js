@@ -373,7 +373,7 @@ test("exports: the CSV lists category, estimate, valued date and linked property
   // restoring it into a household still on format 4: the budget moves to 5 with the property and links
   const o = await nwTab(B("savingsKiwi"), { width: 1280 });
   await o.page.setInputFiles("#importFile", { name: bk.name, mimeType: "application/json", buffer: Buffer.from(bk.body) });
-  if (await o.page.locator("#dlgYes").isVisible().catch(() => false)) await o.page.click("#dlgYes");
+  await o.page.click("#dlgYes"); // the household has data, so "Replace the current budget?" always asks (waits for it to open)
   await o.page.waitForFunction(() => window.__fake.budget.nw.accounts.h1, null, { timeout: 8000 });
   const b = await saved(o.page);
   assert.equal(b.version, 5); assert.equal(b.nw.accounts.m2.property, "h1");
