@@ -119,7 +119,7 @@ Replaced by 14A.1. The 14A type scale (weight 800 display), gradient heroes, rol
 | Desktop ≥ 1200 | Wider content column; the + sits just beside the content column, not in the far corner |
 
 - **Safe areas:** `env(safe-area-inset-*)` on the nav, FAB and sheets.
-- **+ clearance:** every page gets bottom padding of the tab bar's measured height + the + (58 px) + 18 px + 24 px, so the last row, amount or button always scrolls clear of the + and the tab bar. The tab bar's real height is measured, so it still works when larger text makes the bar taller.
+- **+ placement:** the + sits in its own space at the right-hand end of the tab bar, so it never covers the page. The tab bar's real height is measured, so the + stays centred and pages scroll clear of the bar when larger text makes it taller.
 - **No hiding tricks:** the + does not hide while scrolling and does not collapse or expand. Sheets are modal and cover it while they're open.
 
 ---
@@ -127,8 +127,8 @@ Replaced by 14A.1. The 14A type scale (weight 800 display), gradient heroes, rol
 ## 4. Contextual FAB: interaction map and migration
 
 ### Behaviour
-- **Look:** one 58 px circle with a + icon only. No visible text, ever. No expand or collapse on scroll.
-- **Position:** bottom-right, 16 px from the edge (plus the safe area) and 18 px above the tab bar, the same on every tab that has it.
+- **Look:** one 54 px circle with a + icon only. No visible text, ever. No expand or collapse on scroll.
+- **Position:** the right-hand end of the tab bar (inside the safe area), the same on every tab that has it; never over the page.
 - **Name:** a contextual accessible name: "Add to your budget" (Home), "Add allocation", "Add expense", "Add goal", "Add asset or debt".
 - **Keyboard order:** after the page content, before the menus.
 - **Focus:** each create flow keeps its existing focus (the name field for allocations, expenses and goals; the first choice in Add asset or debt). Every sheet is announced by its own title (`aria-labelledby`, which fixes "Settings"). On close, focus returns to the +.
@@ -189,7 +189,7 @@ Replaced by 14A.1. The 14A type scale (weight 800 display), gradient heroes, rol
 
 **Mitigations (14A.1):**
 - a clear contextual name for screen readers on every tab
-- bottom clearance so nothing is ever left under the + (tested at 320, 375, 390 and 430 px, and with larger text)
+- the + has its own space in the tab bar, so nothing on the page is ever under it (tested at 320, 375, 390 and 430 px, and with larger text)
 - on Home, the + opens a short menu whose items are labelled
 - empty states keep their own labelled button
 

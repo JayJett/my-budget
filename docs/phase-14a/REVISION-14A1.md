@@ -33,7 +33,7 @@ This replaces the visual direction in `README.md` (14A), which was not approved.
    - Wealth: a balance
 
 ## The FAB (icon-only)
-- **Look:** a 58 px circle with a + only and no text, ever. It's the same size, colour and position on every tab where it appears: 16 px from the right edge and 18 px above the navigation, inside the safe area.
+- **Look:** a 54 px circle with a + only and no text, ever. It's the same size, colour and position on every tab where it appears: in its own space at the right-hand end of the tab bar, inside the safe area. (Refined in 14B review: it no longer floats above the bar, so it never covers anything on the page.)
 - **Screen readers:** it has a contextual name: "Add to your budget" (Home), "Add allocation", "Add expense", "Add goal" and "Add asset or debt".
 - **Where it appears:**
 
@@ -43,8 +43,8 @@ This replaces the visual direction in `README.md` (14A), which was not approved.
   | Budget, Expenses, Goals, Wealth → Accounts | One action each, so it opens that tab's create sheet directly (same flows as in the 14A migration table, which still applies). |
   | Wealth → Investments and History | Not shown, because there's nothing to create there. |
   | Any tab, for viewers | Not shown. |
-- **Content clearance:** each screen gets enough bottom padding (the measured tab bar + the + + gaps) that the last row, amount or button scrolls clear of the + and the tab bar.
-- **No hiding while scrolling, no expand or collapse.** While you scroll, the + can pass over a row for a moment, as any fixed button does; nothing is ever stuck under it, because every row can scroll clear. 14B tests this at 320, 375, 390 and 430 px and with larger text.
+- **Never over the page:** the tab bar keeps the +'s space whenever you can add things (also where the + is hidden, so tabs don't move between screens). Amounts, rows and controls are never under the +, at rest or while scrolling. 14B tests this at 320, 375, 390 and 430 px and with larger text.
+- **No hiding while scrolling, no expand or collapse.**
 
 ## Each tab
 For each tab: what's essential at a glance, what supports it, what moves behind a tap, what's removed, the new composition, why it's easier to take in, and whether everything is still reachable.
