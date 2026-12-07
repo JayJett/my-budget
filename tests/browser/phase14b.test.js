@@ -34,9 +34,12 @@ test("one round + on each tab: same size and place, no visible words, a name tha
     assert.equal(await page.$eval("#fab", e => getComputedStyle(e).borderRadius), "50%");
     if (!first) first = b; else assert.deepEqual([Math.round(b.x), Math.round(b.y)], [Math.round(first.x), Math.round(first.y)], `${t}: same place`);
     const nav = await page.locator("#tabs").boundingBox();
-    assert.ok(b.y >= nav.y && b.y + b.height <= nav.y + nav.height, `${t}: sits inside the tab bar, never over the page`);
-    const tabs = await page.$$eval("#tabs .tab", (els, f) => els.filter(e => { const r = e.getBoundingClientRect(); return r.left < f.x + f.width && r.right > f.x; }).length, b);
-    assert.equal(tabs, 0, `${t}: and not over any tab`);
+    assert.ok(b.y + b.height <= nav.y - 8, `${t}: floats above the tab bar, not inside it`);
+    assert.ok(b.x + b.width > nav.x + nav.width * 0.75 && b.x + b.width <= nav.x + nav.width, `${t}: over the bar's right-hand corner`);
+    assert.equal(await page.locator("#tabs #fab, #tabs .fab").count(), 0, "not part of the navigation");
+    const ws = await page.$$eval("#tabs .tab", els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect().width));
+    assert.equal(ws.length, 5, "exactly five tabs");
+    assert.ok(Math.max(...ws) - Math.min(...ws) < 1, `${t}: the five tabs are evenly spread (${ws.map(Math.round)})`);
   }
   // Wealth > Investments and History: nothing to create there, so no +
   for (const t of ["invest", "progress"]) { await goTab(page, t); assert.equal(await page.isVisible("#fab"), false, t); }
@@ -125,6 +128,13 @@ test("Home Quick Add: a short menu, keyboard friendly, and every item reaches it
   assert.equal(await page.getAttribute("#fab", "aria-expanded"), "true");
   assert.deepEqual(await page.$$eval("#fabMenu [role=menuitem]", e => e.map(x => x.textContent.trim())), ["Expense", "Goal", "Allocation", "Asset or debt"]);
   for (const h of await page.$$eval("#fabMenu [role=menuitem]", e => e.map(x => x.getBoundingClientRect().height))) assert.ok(h >= 48, "each item is a real tap target");
+  { // compact, directly above the +
+    const m = await page.locator("#fabMenu").boundingBox(), f = await fabBox(page);
+    assert.ok(m.y + m.height <= f.y && f.y - (m.y + m.height) <= 20, "sits just above the +");
+    assert.ok(Math.abs((m.x + m.width) - (f.x + f.width)) < 1, "lined up with the +'s right edge");
+    assert.ok(m.width <= 240 && m.height <= 230, `compact (${Math.round(m.width)}×${Math.round(m.height)})`);
+    assert.ok(m.x >= 8, "inside the screen");
+  }
   assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), "Expense", "focus moves into the menu");
   await page.keyboard.press("ArrowDown"); assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), "Goal");
   await page.keyboard.press("End"); assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), "Asset or debt");
@@ -193,10 +203,11 @@ test("each sheet is announced by its own title", { skip }, async () => {
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-/* Positioning: at the bottom of every page, nothing you can read or tap is under the + or the tab bar.
-   Run at the four phone widths and with larger text (130%). */
+/* Positioning: the + floats above the five-tab bar; the tabs keep even widths; and every page scrolls far
+   enough that nothing you can read or tap is left under the + or the tab bar. Phone widths, larger text (130%),
+   tablet and desktop. */
 for (const [w, h, big] of [[320, 568, false], [375, 667, false], [390, 844, false], [430, 932, false], [320, 568, true], [390, 844, true], [768, 1024, false], [1280, 900, false]]) {
-  test(`${w}px${big ? ", larger text" : ""}: the + never covers the page (top, middle and bottom of each tab), and the end of each page clears the tab bar`, { skip }, async () => {
+  test(`${w}px${big ? ", larger text" : ""}: five even tabs, the + floating above them, and the end of each page clears both`, { skip }, async () => {
     const { page, errors, ctx } = await open(RICH, { ...phone(w, h), hash: "home", waitFor: "#app .home" });
     if (big) await page.evaluate(() => { document.documentElement.style.fontSize = "130%"; dispatchEvent(new Event("resize")); });
     for (const t of TABS) {
@@ -212,19 +223,25 @@ for (const [w, h, big] of [[320, 568, false], [375, 667, false], [390, 844, fals
           const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
           const els = [...document.querySelectorAll("#app button, #app a, #app summary, #app input, #app select, #app .amt, #app .ind-amount, #app [class*='amt'], #app li, #app h2, #app h3, #app p")]
             .filter(e => { const b = box(e); return b.width > 0 && b.height > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true }) && b.bottom > 0 && b.top < innerHeight; }); // closed <details> content is not on screen
+          const tabs = [...document.querySelectorAll("#tabs .tab")].map(box).filter(b => b.width > 0);
           return {
-            // the visible page ends where the tab bar starts; the + is inside the bar, so it can't cover the page
-            fabInBar: fab.top >= nav.top - 0.5 && fab.bottom <= nav.bottom + 0.5 && fab.right <= innerWidth && fab.left >= 0,
+            fabAbove: fab.bottom <= nav.top - 8 && fab.right <= innerWidth - 8 && fab.left >= 0,
+            minTab: Math.min(...tabs.map(b => b.width)), tabCount: tabs.length,
+            evenTabs: tabs.length === 5 && Math.max(...tabs.map(b => b.width)) - Math.min(...tabs.map(b => b.width)) < 1 && Math.min(...tabs.map(b => b.width)) >= 44,
             overTab: [...document.querySelectorAll("#tabs .tab")].filter(e => hit(box(e), fab)).map(e => e.textContent.trim()),
             underFab: els.filter(e => { const b = box(e), seen = { left: b.left, right: b.right, top: b.top, bottom: Math.min(b.bottom, nav.top) }; return seen.bottom > seen.top && hit(seen, fab); }) /* only the part not already behind the tab bar */.map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
             underNav: els.filter(e => hit(box(e), nav)).map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
             sideways: document.documentElement.scrollWidth > innerWidth + 1,
           };
         });
-        assert.ok(r.fabInBar, `${t} (${at}): the + sits inside the tab bar`);
+        assert.ok(r.fabAbove, `${t} (${at}): the + floats above the tab bar, inside the screen`);
+        // with larger text a long label (Expenses) may take a little more room rather than being cut off
+        if (!big) assert.ok(r.evenTabs, `${t} (${at}): five even tabs, each at least 44px wide`);
+        else assert.ok(r.minTab >= 44 && r.tabCount === 5, `${t} (${at}): five tabs, each at least 44px wide`);
         assert.deepEqual(r.overTab, [], `${t} (${at}): the + doesn't cover a tab`);
-        assert.deepEqual(r.underFab, [], `${t} (${at}): nothing visible on the page is under the +`);
-        if (at === "bottom") assert.deepEqual(r.underNav, [], `${t}: the end of the page scrolls clear of the tab bar`);
+        // Anything the + floats over while scrolling can always be scrolled out from under it: at the end of the
+        // page, nothing is under the + or the tab bar.
+        if (at === "bottom") { assert.deepEqual(r.underFab, [], `${t}: the end of the page scrolls clear of the +`); assert.deepEqual(r.underNav, [], `${t}: and of the tab bar`); }
         assert.equal(r.sideways, false, `${t}: no sideways scroll`);
         if (!big && at === "top" && (w === 320 || w === 390)) await page.screenshot({ path: join(SHOTS, `p14b-${w}-top-${t}.png`) });
       }
@@ -234,16 +251,16 @@ for (const [w, h, big] of [[320, 568, false], [375, 667, false], [390, 844, fals
 }
 
 /* Screenshots for review: the + on each tab, light and dark. */
-for (const scheme of ["light", "dark"]) {
-  test(`screenshots: the + on each tab (${scheme})`, { skip }, async () => {
-    const { page, errors, ctx } = await open(RICH, { ...phone(390, 844, scheme), hash: "home", waitFor: "#app .home" });
+for (const [w, h] of [[320, 568], [390, 844]]) for (const scheme of ["light", "dark"]) {
+  test(`screenshots: the + on each tab (${w}px, ${scheme})`, { skip }, async () => {
+    const { page, errors, ctx } = await open(RICH, { ...phone(w, h, scheme), hash: "home", waitFor: "#app .home" });
     for (const t of TABS) {
       if (t !== "home") await goTab(page, t);
       await page.waitForSelector("#fab:not([hidden])"); await page.evaluate(() => { scrollTo(0, 0); document.activeElement?.blur(); }); await page.mouse.move(5, 5); await page.waitForTimeout(150); // no leftover hover tooltip
-      await page.screenshot({ path: join(SHOTS, `p14b-fab-${t}-${scheme}.png`) });
+      await page.screenshot({ path: join(SHOTS, `p14b-fab-${w}-${t}-${scheme}.png`) });
     }
     await page.click('[data-tab="home"]'); await page.click("#fab"); await page.waitForSelector("#fabMenu:not([hidden])");
-    await page.screenshot({ path: join(SHOTS, `p14b-quickadd-${scheme}.png`) });
+    await page.screenshot({ path: join(SHOTS, `p14b-quickadd-${w}-${scheme}.png`) });
     assert.deepEqual(errors, []); await ctx.close();
   });
 }

@@ -1080,7 +1080,7 @@ div.su-row-main{ cursor:default; }
   --mx-fig-xl:3.25rem; --mx-fig-l:3rem; --mx-fig-m:2.875rem; --mx-title:2rem; --mx-body:1rem; --mx-label:.875rem; --mx-small:.8125rem;
   /* space and shape */
   --mx-gutter:20px; --mx-gap:12px; --mx-section:30px; --mx-r-hero:32px; --mx-r-tile:26px; --mx-r-panel:18px; --mx-r-bar:16px;
-  --mx-target:44px; --mx-fab:54px; --nav-h:63px;
+  --mx-target:44px; --mx-fab:56px; --mx-fab-gap:14px; --nav-h:63px;
   /* the tab bar's side inset (same formula as #tabs), so the + lines up with the bar's content */
   --mx-nav-side:max(max(6px, calc((100vw - 620px) / 2)), env(safe-area-inset-right, 0px));
   --mx-ease:cubic-bezier(.2,.7,.2,1); --mx-fast:.16s;
@@ -1109,13 +1109,12 @@ div.su-row-main{ cursor:default; }
 }
 
 /* ---- The + button: one circle, a plus, no words. Same size and place on every tab that has it. ----
-   It lives in its own space at the right-hand end of the tab bar, so it never sits over the page,
-   whatever the scroll position. The space is kept whenever you can add things (also on Investments,
-   History and in reorder mode, where the + is hidden), so the tabs never move between screens. */
-body.fab-slot #tabs:not(:empty) { padding-right:calc(var(--mx-nav-side) + var(--mx-fab) + 4px); column-gap:0; } /* tabs have no visible box, so no gap is needed; keeps every tab ≥ 44 px wide at 320 px */
+   It floats just above the bottom-right corner of the tab bar (14A.1), separate from the five tabs, so the
+   tabs keep their full, even widths. --nav-h is the bar's measured height, which already includes the iPhone
+   home-indicator area, so the + always clears it. Pages scroll far enough that their last row clears the +. */
 .fab {
-  position:fixed; z-index:9; right:var(--mx-nav-side);
-  bottom:calc(env(safe-area-inset-bottom, 0px) + 7px + (var(--nav-h) - 12px - env(safe-area-inset-bottom, 0px) - var(--mx-fab)) / 2);
+  position:fixed; z-index:9; right:calc(var(--mx-nav-side) + 14px);
+  bottom:calc(var(--nav-h) + var(--mx-fab-gap));
   width:var(--mx-fab); height:var(--mx-fab); padding:0; border:0; border-radius:50%; display:grid; place-items:center;
   background:var(--accent); color:var(--on-accent); cursor:pointer;
   box-shadow:0 8px 22px -6px color-mix(in srgb, var(--accent) 70%, transparent), 0 2px 5px rgba(15,19,38,.18);
@@ -1127,20 +1126,20 @@ body.fab-slot #tabs:not(:empty) { padding-right:calc(var(--mx-nav-side) + var(--
 .fab:focus-visible { outline:3px solid var(--mx-ink); outline-offset:3px; }
 .fab svg { transition:transform var(--mx-fast) var(--mx-ease); }
 .fab.open svg { transform:rotate(45deg); }
-/* Every page scrolls far enough for its last row to clear the tab bar, even when larger text makes the bar taller. */
-body.fab-slot #app { padding-bottom:max(calc(70px + 1.875rem + env(safe-area-inset-bottom, 0px)), calc(var(--nav-h) + 1.875rem)) !important; }
+/* Every page scrolls far enough for its last row to clear the tab bar and the + above it, even with larger text. */
+body.fab-slot #app { padding-bottom:max(calc(70px + 1.875rem + env(safe-area-inset-bottom, 0px)), calc(var(--nav-h) + var(--mx-fab-gap) + var(--mx-fab) + 1rem)) !important; }
 
-/* Quick Add (Home): a short menu that grows from the + */
+/* Quick Add (Home): a compact menu directly above the +, growing from it */
 .fab-back { position:fixed; inset:0; z-index:8; background:rgba(15,19,38,.28); }
 .fab-back[hidden] { display:none; }
 .fab-menu {
-  position:fixed; z-index:10; right:var(--mx-nav-side); bottom:calc(var(--nav-h) + 10px);
-  width:min(240px, calc(100vw - 32px)); padding:6px; border-radius:22px; background:var(--ind-surface); color:var(--ind-ink);
+  position:fixed; z-index:10; right:calc(var(--mx-nav-side) + 14px); bottom:calc(var(--nav-h) + var(--mx-fab-gap) + var(--mx-fab) + 12px);
+  width:min(224px, calc(100vw - 32px)); padding:6px; border-radius:22px; background:var(--ind-surface); color:var(--ind-ink);
   box-shadow:0 10px 30px rgba(15,19,38,.16), 0 2px 6px rgba(15,19,38,.08); transform-origin:100% 100%; animation:mx-pop var(--mx-fast) var(--mx-ease);
 }
 .fab-menu[hidden] { display:none; }
 .fab-menu.calm { animation:none; }
-.fab-menu [role=menuitem] { display:flex; align-items:center; gap:14px; width:100%; min-height:52px; padding:0 14px; border:0; border-radius:16px; background:none; color:inherit; font:600 1rem/1.2 var(--ind-font); text-align:left; cursor:pointer; }
+.fab-menu [role=menuitem] { display:flex; align-items:center; gap:14px; width:100%; min-height:48px; padding:0 14px; border:0; border-radius:16px; background:none; color:inherit; font:600 1rem/1.2 var(--ind-font); text-align:left; cursor:pointer; }
 .fab-menu [role=menuitem] + [role=menuitem] { box-shadow:inset 0 1px 0 var(--ind-line); }
 .fab-menu [role=menuitem]:hover, .fab-menu [role=menuitem]:focus-visible { background:var(--ind-soft); outline:none; box-shadow:none; }
 .fab-menu svg { color:var(--accent); flex:none; }
