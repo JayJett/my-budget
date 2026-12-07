@@ -75,7 +75,7 @@ From reading the Undo code, there's a further consequence I did not test on the 
 | Suite | Result |
 |---|---|
 | Unit (`npm test`) | 419 / 419 pass |
-| Browser (`npm run test:browser`) | RESULT_BROWSER |
+| Browser (`npm run test:browser`) | 433 / 433 pass |
 | Database (`npm run test:sql`, local throwaway Postgres) | 124 / 124 pass |
 
 ### New browser tests (`tests/browser/phase14b.test.js`)
