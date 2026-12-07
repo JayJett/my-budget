@@ -141,7 +141,8 @@ test("one person: no partner fields, no fair split, plain wording", { skip }, as
 for (const width of [320, 375, 390, 430, 768, 1280]) {
   test(`${width}px wide: nothing sideways, sheets fit, long names don't break it`, { skip }, async () => {
     const long = JSON.parse(JSON.stringify(RICH)); long.people.m.name = "Madeleine-Alexandrina Featherstonehaugh"; long.accounts.js.name = "Our very long joint everyday spending and bills account";
-    const { page, errors, ctx } = await open(long, { width });
+    // Layout check only: the "New to Budget?" tip is marked as seen so it can't pop up mid-click on a slow runner.
+    const { page, errors, ctx } = await open(long, { width, storage: { "mb-tours-u-me": JSON.stringify({ tabs: { budget: "done" } }) } });
     await settle(page);
     const sideways = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     assert.equal(await sideways(), false);
