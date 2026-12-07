@@ -58,7 +58,7 @@ test("Budget: the proportional bar matches the allocations, segments select rows
   assert.ok(Math.abs(parts.reduce((a, c) => a + c, 0) + 2 - whole) < 4, "the parts fill the bar");
   assert.equal(await page.getAttribute(`#bBar .mx-seg[data-seg="${id}"]`, "aria-pressed"), "true", "the segment shows as selected");
   await closeSheet(page);
-  assert.equal(await page.locator("#bBar .mx-seg[aria-pressed=true]").count(), 0, "closing clears the selection");
+  await page.waitForFunction(() => !document.querySelector("#bBar .mx-seg[aria-pressed=true]"), null, { timeout: 3000 }); // closing clears the selection
   // a thin segment is still easy to hit: a tap on its middle picks it (the bar gives every segment at least 44px)
   const thin = segs.reduce((m, s) => s.w < m.w ? s : m);
   const box = await page.locator(`#bBar .mx-seg[data-seg="${thin.id}"]`).boundingBox();
