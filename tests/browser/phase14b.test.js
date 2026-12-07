@@ -30,11 +30,13 @@ test("one round + on each tab: same size and place, no visible words, a name tha
     assert.equal(await page.getAttribute("#fab", "aria-label"), NAMES[t], t);
     assert.equal((await page.textContent("#fab")).trim(), "", "no visible text");
     const b = await fabBox(page);
-    assert.ok(Math.abs(b.width - b.height) < 0.5 && b.width >= 56, `a circle at least 56px (${b.width})`);
+    assert.ok(Math.abs(b.width - b.height) < 0.5 && b.width >= 48, `a circle at least 48px (${b.width})`);
     assert.equal(await page.$eval("#fab", e => getComputedStyle(e).borderRadius), "50%");
     if (!first) first = b; else assert.deepEqual([Math.round(b.x), Math.round(b.y)], [Math.round(first.x), Math.round(first.y)], `${t}: same place`);
     const nav = await page.locator("#tabs").boundingBox();
-    assert.ok(b.y + b.height <= nav.y - 8, `${t}: sits above the tab bar`);
+    assert.ok(b.y >= nav.y && b.y + b.height <= nav.y + nav.height, `${t}: sits inside the tab bar, never over the page`);
+    const tabs = await page.$$eval("#tabs .tab", (els, f) => els.filter(e => { const r = e.getBoundingClientRect(); return r.left < f.x + f.width && r.right > f.x; }).length, b);
+    assert.equal(tabs, 0, `${t}: and not over any tab`);
   }
   // Wealth > Investments and History: nothing to create there, so no +
   for (const t of ["invest", "progress"]) { await goTab(page, t); assert.equal(await page.isVisible("#fab"), false, t); }
@@ -194,32 +196,38 @@ test("each sheet is announced by its own title", { skip }, async () => {
 /* Positioning: at the bottom of every page, nothing you can read or tap is under the + or the tab bar.
    Run at the four phone widths and with larger text (130%). */
 for (const [w, h, big] of [[320, 568, false], [375, 667, false], [390, 844, false], [430, 932, false], [320, 568, true], [390, 844, true], [768, 1024, false], [1280, 900, false]]) {
-  test(`${w}px${big ? ", larger text" : ""}: at the bottom of each tab nothing is hidden under the + or the tab bar`, { skip }, async () => {
+  test(`${w}px${big ? ", larger text" : ""}: the + never covers the page (top, middle and bottom of each tab), and the end of each page clears the tab bar`, { skip }, async () => {
     const { page, errors, ctx } = await open(RICH, { ...phone(w, h), hash: "home", waitFor: "#app .home" });
     if (big) await page.evaluate(() => { document.documentElement.style.fontSize = "130%"; dispatchEvent(new Event("resize")); });
     for (const t of TABS) {
       if (t !== "home") await goTab(page, t);
       await page.waitForSelector("#fab:not([hidden])");
       // open every collapsible section too, so the longest version of the page is checked
-      await page.evaluate(() => { document.querySelectorAll("#app details").forEach(d => { d.open = true; }); scrollTo(0, document.documentElement.scrollHeight); });
-      await page.waitForTimeout(80);
-      const r = await page.evaluate(() => {
-        const box = e => e.getBoundingClientRect(), fab = box(document.querySelector("#fab")), nav = box(document.querySelector("#tabs"));
-        const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-        const els = [...document.querySelectorAll("#app button, #app a, #app summary, #app input, #app select, #app .amt, #app .ind-amount, #app [class*='amt'], #app li, #app h2, #app h3, #app p")]
-          .filter(e => { const b = box(e); return b.width > 0 && b.height > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true }) && b.bottom > 0 && b.top < innerHeight; }); // closed <details> content is not on screen
-        return {
-          underFab: els.filter(e => hit(box(e), fab)).map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
-          underNav: els.filter(e => hit(box(e), nav)).map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
-          fabAboveNav: fab.bottom <= nav.top, onScreen: fab.right <= innerWidth && fab.left >= 0,
-          sideways: document.documentElement.scrollWidth > innerWidth + 1,
-        };
-      });
-      assert.deepEqual(r.underFab, [], `${t}: nothing under the +`);
-      assert.deepEqual(r.underNav, [], `${t}: nothing under the tab bar`);
-      assert.ok(r.fabAboveNav && r.onScreen, `${t}: + above the tab bar, on screen`);
-      assert.equal(r.sideways, false, `${t}: no sideways scroll`);
-      if (w === 320 && !big) await page.screenshot({ path: join(SHOTS, `p14b-320-bottom-${t}.png`) });
+      await page.evaluate(() => document.querySelectorAll("#app details").forEach(d => { d.open = true; }));
+      for (const at of ["top", "middle", "bottom"]) {
+        await page.evaluate(at => { const H = document.documentElement.scrollHeight - innerHeight; scrollTo(0, at === "top" ? 0 : at === "middle" ? H / 2 : H); }, at);
+        await page.waitForTimeout(60);
+        const r = await page.evaluate(() => {
+          const box = e => e.getBoundingClientRect(), fab = box(document.querySelector("#fab")), nav = box(document.querySelector("#tabs"));
+          const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          const els = [...document.querySelectorAll("#app button, #app a, #app summary, #app input, #app select, #app .amt, #app .ind-amount, #app [class*='amt'], #app li, #app h2, #app h3, #app p")]
+            .filter(e => { const b = box(e); return b.width > 0 && b.height > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true }) && b.bottom > 0 && b.top < innerHeight; }); // closed <details> content is not on screen
+          return {
+            // the visible page ends where the tab bar starts; the + is inside the bar, so it can't cover the page
+            fabInBar: fab.top >= nav.top - 0.5 && fab.bottom <= nav.bottom + 0.5 && fab.right <= innerWidth && fab.left >= 0,
+            overTab: [...document.querySelectorAll("#tabs .tab")].filter(e => hit(box(e), fab)).map(e => e.textContent.trim()),
+            underFab: els.filter(e => { const b = box(e), seen = { left: b.left, right: b.right, top: b.top, bottom: Math.min(b.bottom, nav.top) }; return seen.bottom > seen.top && hit(seen, fab); }) /* only the part not already behind the tab bar */.map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
+            underNav: els.filter(e => hit(box(e), nav)).map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
+            sideways: document.documentElement.scrollWidth > innerWidth + 1,
+          };
+        });
+        assert.ok(r.fabInBar, `${t} (${at}): the + sits inside the tab bar`);
+        assert.deepEqual(r.overTab, [], `${t} (${at}): the + doesn't cover a tab`);
+        assert.deepEqual(r.underFab, [], `${t} (${at}): nothing visible on the page is under the +`);
+        if (at === "bottom") assert.deepEqual(r.underNav, [], `${t}: the end of the page scrolls clear of the tab bar`);
+        assert.equal(r.sideways, false, `${t}: no sideways scroll`);
+        if (!big && at === "top" && (w === 320 || w === 390)) await page.screenshot({ path: join(SHOTS, `p14b-${w}-top-${t}.png`) });
+      }
     }
     assert.deepEqual(errors, []); await ctx.close();
   });
@@ -239,3 +247,89 @@ for (const scheme of ["light", "dark"]) {
     assert.deepEqual(errors, []); await ctx.close();
   });
 }
+
+/* ---------- Creating through the + and changing your mind ----------
+   A new allocation (or expense, or goal) is not saved until you type or choose something in it. Opening it
+   and closing it again leaves nothing: no blank item, no save, no history entry and no Undo step. */
+const writes = page => fake(page, () => window.__fake.rpcCalls.filter(c => c.name === "apply_budget_ops").length);
+const accIds = async page => Object.keys((await stored(page)).accounts).sort();
+const hiddenUndo = page => page.evaluate(() => { const b = document.querySelector("#undoBtn"); return !b || b.hidden; });
+
+test("Budget: + then cancel without saving (Close, Escape, or after a pause) leaves nothing behind and nothing to undo", { skip }, async () => {
+  const { page, errors, ctx } = await open(RICH, { ...phone(), hash: "budget" });
+  const before = await accIds(page), w0 = await writes(page), rows = await page.locator("#app [data-edit-acc]").count();
+  for (const how of ["close", "escape"]) {
+    await page.click("#fab"); await page.waitForSelector("#sheet .bsheet [data-l=acc][data-f=name]:focus");
+    await page.waitForTimeout(1500); // longer than the 0.8 s save delay: a blank item must still not be saved
+    if (how === "close") await page.click('#sheet [data-sheet="close"]'); else await page.keyboard.press("Escape");
+    await page.waitForSelector("#sheet", { state: "hidden" }); await page.waitForTimeout(1200);
+    assert.equal(await writes(page), w0, `${how}: nothing was saved at any point`);
+    assert.deepEqual(await accIds(page), before, `${how}: no blank allocation stored`);
+    assert.equal(await page.locator("#app [data-edit-acc]").count(), rows, `${how}: no blank row on screen`);
+    assert.equal(await hiddenUndo(page), true, `${how}: nothing to undo`);
+    assert.equal(await page.evaluate(async () => (await import("./js/ui/ctx.js")).app.state.accounts.some(a => !a.name)), false, `${how}: not in the budget in memory either`);
+  }
+  // and a reload doesn't bring one back
+  await page.reload(); await page.waitForSelector("#app .viewas");
+  assert.equal(await page.locator("#app [data-edit-acc]").count(), rows);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test("Budget: typing a name and then clearing it before closing also leaves nothing (the removal is saved too)", { skip }, async () => {
+  const { page, errors, ctx } = await open(RICH, { ...phone(), hash: "budget" });
+  const before = await accIds(page);
+  await page.click("#fab"); await page.waitForSelector("#sheet .bsheet [data-l=acc][data-f=name]:focus");
+  await page.keyboard.type("Holi"); await page.waitForFunction(() => document.querySelector("#saveText")?.textContent === "Saved", null, { timeout: 5000 });
+  assert.equal((await accIds(page)).length, before.length + 1, "a typed name is a real edit, so it saved");
+  await page.fill("#sheet .bsheet [data-l=acc][data-f=name]", ""); await page.dispatchEvent("#sheet .bsheet [data-l=acc][data-f=name]", "input");
+  await page.click('#sheet [data-sheet="close"]'); await page.waitForSelector("#sheet", { state: "hidden" });
+  await page.waitForFunction(n => Object.keys(window.__fake.budget.accounts).length === n, before.length, { timeout: 5000 });
+  assert.deepEqual(await accIds(page), before, "the blank allocation was removed from the saved budget too");
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test("Budget: an intentional add is saved, and Undo removes it again", { skip }, async () => {
+  const { page, errors, ctx } = await open(RICH, { ...phone(), hash: "budget" });
+  const before = await accIds(page);
+  await page.click("#fab"); await page.waitForSelector("#sheet .bsheet [data-l=acc][data-f=name]:focus");
+  await page.keyboard.type("Holiday fund");
+  await page.click('#sheet [data-sheet="close"]'); await page.waitForSelector("#sheet", { state: "hidden" });
+  await page.waitForFunction(() => Object.values(window.__fake.budget.accounts).some(a => a.name === "Holiday fund"), null, { timeout: 5000 });
+  assert.equal(await page.isVisible("#app [data-edit-acc]:has-text('Holiday fund')"), true);
+  await page.waitForSelector("#undoBtn:not([hidden]):not([disabled])"); await page.click("#undoBtn");
+  await page.waitForFunction(n => Object.keys(window.__fake.budget.accounts).length === n, before.length, { timeout: 5000 });
+  assert.deepEqual(await accIds(page), before, "Undo took the new allocation away; no blank one is left");
+  assert.equal(await page.isVisible("#app [data-edit-acc]:has-text('Holiday fund')"), false);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test("Budget: someone else saving while a new allocation is open keeps both their change and yours", { skip }, async () => {
+  const { page, errors, ctx } = await open(RICH, { ...phone(), hash: "budget" });
+  const before = await accIds(page);
+  await page.click("#fab"); await page.waitForSelector("#sheet .bsheet [data-l=acc][data-f=name]:focus");
+  await fake(page, () => window.__fake.remote([{ op: "set", path: ["note"], value: "From the other person" }], "u-other"));
+  await page.waitForFunction(async () => (await import("./js/ui/ctx.js")).app.state.note === "From the other person", null, { timeout: 5000 });
+  assert.equal(await page.isVisible("#sheet .bsheet [data-l=acc][data-f=name]"), true, "the new allocation's sheet is still open");
+  await page.click("#sheet .bsheet [data-l=acc][data-f=name]"); await page.keyboard.type("Car fund");
+  await page.click('#sheet [data-sheet="close"]'); await page.waitForSelector("#sheet", { state: "hidden" });
+  await page.waitForFunction(() => Object.values(window.__fake.budget.accounts).some(a => a.name === "Car fund"), null, { timeout: 5000 });
+  const b = await stored(page);
+  assert.equal(b.note, "From the other person");
+  assert.equal(Object.keys(b.accounts).length, before.length + 1);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test("Expenses and Goals: + then close without typing saves nothing either", { skip }, async () => {
+  const { page, errors, ctx } = await open(RICH, { ...phone(), hash: "expenses", waitFor: "#app .sp-page" });
+  const w0 = await writes(page), b0 = JSON.stringify(await stored(page));
+  await page.click("#fab"); await page.waitForSelector("#sheet .bsheet [data-l=sp][data-f=name]:focus");
+  await page.waitForTimeout(1500); await page.keyboard.press("Escape"); await page.waitForSelector("#sheet", { state: "hidden" });
+  await goTab(page, "goals");
+  if (await page.getAttribute("#fab", "data-goal-new") === "pick") { await page.click("#fab"); await page.locator("#pop [data-pick-goal]").first().click(); } else await page.click("#fab");
+  await page.waitForSelector("#sheet[open]"); await page.waitForTimeout(1500);
+  await page.keyboard.press("Escape"); await page.waitForSelector("#sheet", { state: "hidden" }); await page.waitForTimeout(1200);
+  assert.equal(await writes(page), w0, "no saves");
+  assert.equal(JSON.stringify(await stored(page)), b0, "the saved budget is exactly as it was");
+  assert.equal(await hiddenUndo(page), true);
+  assert.deepEqual(errors, []); await ctx.close();
+});

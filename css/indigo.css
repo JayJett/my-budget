@@ -1080,7 +1080,9 @@ div.su-row-main{ cursor:default; }
   --mx-fig-xl:3.25rem; --mx-fig-l:3rem; --mx-fig-m:2.875rem; --mx-title:2rem; --mx-body:1rem; --mx-label:.875rem; --mx-small:.8125rem;
   /* space and shape */
   --mx-gutter:20px; --mx-gap:12px; --mx-section:30px; --mx-r-hero:32px; --mx-r-tile:26px; --mx-r-panel:18px; --mx-r-bar:16px;
-  --mx-target:44px; --mx-fab:58px; --mx-fab-gap:18px; --nav-h:72px;
+  --mx-target:44px; --mx-fab:54px; --nav-h:63px;
+  /* the tab bar's side inset (same formula as #tabs), so the + lines up with the bar's content */
+  --mx-nav-side:max(max(6px, calc((100vw - 620px) / 2)), env(safe-area-inset-right, 0px));
   --mx-ease:cubic-bezier(.2,.7,.2,1); --mx-fast:.16s;
 }
 :root[data-theme="dark"] {
@@ -1106,9 +1108,14 @@ div.su-row-main{ cursor:default; }
   }
 }
 
-/* ---- The + button: one circle, a plus, no words. Same size and place on every tab that has it. ---- */
+/* ---- The + button: one circle, a plus, no words. Same size and place on every tab that has it. ----
+   It lives in its own space at the right-hand end of the tab bar, so it never sits over the page,
+   whatever the scroll position. The space is kept whenever you can add things (also on Investments,
+   History and in reorder mode, where the + is hidden), so the tabs never move between screens. */
+body.fab-slot #tabs:not(:empty) { padding-right:calc(var(--mx-nav-side) + var(--mx-fab) + 8px); }
 .fab {
-  position:fixed; z-index:8; right:calc(16px + env(safe-area-inset-right, 0px)); bottom:calc(var(--nav-h) + var(--mx-fab-gap));
+  position:fixed; z-index:9; right:var(--mx-nav-side);
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 7px + (var(--nav-h) - 12px - env(safe-area-inset-bottom, 0px) - var(--mx-fab)) / 2);
   width:var(--mx-fab); height:var(--mx-fab); padding:0; border:0; border-radius:50%; display:grid; place-items:center;
   background:var(--accent); color:var(--on-accent); cursor:pointer;
   box-shadow:0 8px 22px -6px color-mix(in srgb, var(--accent) 70%, transparent), 0 2px 5px rgba(15,19,38,.18);
@@ -1120,15 +1127,14 @@ div.su-row-main{ cursor:default; }
 .fab:focus-visible { outline:3px solid var(--mx-ink); outline-offset:3px; }
 .fab svg { transition:transform var(--mx-fast) var(--mx-ease); }
 .fab.open svg { transform:rotate(45deg); }
-@media (min-width:700px) { .fab { right:max(24px, calc((100vw - 860px) / 2 - 76px)); } }
-/* Every page scrolls far enough for its last row, amount or button to clear the + and the tab bar. */
-body.fab-on #app { padding-bottom:calc(var(--nav-h) + var(--mx-fab) + var(--mx-fab-gap) + 24px) !important; }
+/* Every page scrolls far enough for its last row to clear the tab bar, even when larger text makes the bar taller. */
+body.fab-slot #app { padding-bottom:max(calc(70px + 1.875rem + env(safe-area-inset-bottom, 0px)), calc(var(--nav-h) + 1.875rem)) !important; }
 
 /* Quick Add (Home): a short menu that grows from the + */
 .fab-back { position:fixed; inset:0; z-index:8; background:rgba(15,19,38,.28); }
 .fab-back[hidden] { display:none; }
 .fab-menu {
-  position:fixed; z-index:9; right:calc(16px + env(safe-area-inset-right, 0px)); bottom:calc(var(--nav-h) + var(--mx-fab-gap) + var(--mx-fab) + 14px);
+  position:fixed; z-index:10; right:var(--mx-nav-side); bottom:calc(var(--nav-h) + 10px);
   width:min(240px, calc(100vw - 32px)); padding:6px; border-radius:22px; background:var(--ind-surface); color:var(--ind-ink);
   box-shadow:0 10px 30px rgba(15,19,38,.16), 0 2px 6px rgba(15,19,38,.08); transform-origin:100% 100%; animation:mx-pop var(--mx-fast) var(--mx-ease);
 }
@@ -1138,7 +1144,6 @@ body.fab-on #app { padding-bottom:calc(var(--nav-h) + var(--mx-fab) + var(--mx-f
 .fab-menu [role=menuitem] + [role=menuitem] { box-shadow:inset 0 1px 0 var(--ind-line); }
 .fab-menu [role=menuitem]:hover, .fab-menu [role=menuitem]:focus-visible { background:var(--ind-soft); outline:none; box-shadow:none; }
 .fab-menu svg { color:var(--accent); flex:none; }
-@media (min-width:700px) { .fab-menu { right:max(24px, calc((100vw - 860px) / 2 - 76px)); } }
 @keyframes mx-pop { from { opacity:0; transform:scale(.92) translateY(6px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion:reduce) { .fab, .fab svg, .fab-menu { transition:none; animation:none; } }
 :root[data-motion="reduce"] .fab, :root[data-motion="reduce"] .fab svg, :root[data-motion="reduce"] .fab-menu { transition:none; animation:none; }

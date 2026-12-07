@@ -10,8 +10,9 @@
    - Budget, Expenses, Goals, Wealth > Accounts: the tab's own create flow.
    - Wealth > Investments and History, viewers, reorder mode, the setup guide, signed out: no button.
 
-   Placement: fixed above the tab bar, inside the safe area. The tab bar's real height is measured
-   (it can grow with larger text), and pages get enough bottom padding to scroll every row clear of it. */
+   Placement: in its own space at the right-hand end of the tab bar (inside the safe area), so it never
+   covers anything on the page. The tab bar's real height is measured (it grows with larger text) and the
+   + stays centred in it. */
 import { app, readOnly } from "./ctx.js";
 import { $ } from "./dom.js";
 import { budgetUI } from "./budget-sheets.js";
@@ -43,6 +44,8 @@ const shown = () => !!(app.session && app.household && !app.setup && !readOnly()
 /** Called after every render: show, hide and point the + at this tab's create flow. */
 export function updateFab() {
   const b = $("#fab"); if (!b) return;
+  // the tab bar keeps the +'s space whenever this person can add things, so tabs don't shift between screens
+  document.body.classList.toggle("fab-slot", !!(app.session && app.household && !app.setup && !readOnly() && !document.body.classList.contains("signed-out")));
   const cfg = shown() ? fabFor(app.tab) : null;
   for (const a of ["data-acc-new", "data-sp-new", "data-goal-new", "data-nw-new"]) b.removeAttribute(a); // a hidden + carries no create hook
   if (!cfg) { closeMenu(false); b.hidden = true; document.body.classList.remove("fab-on"); return; }
