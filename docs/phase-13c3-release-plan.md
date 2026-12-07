@@ -12,6 +12,11 @@ Read-only checks on production, 7 December 2026. Nothing has been changed.
 | `send-reminders` | v8, `verify_jwt` off, identical to `main` | v9 from the PR, `verify_jwt` off |
 | Backups | Free plan: **no** daily backups or point-in-time recovery available to restore | No change |
 
+## Progress
+- 7 Dec: read-only preflight passed; before-fingerprints taken (3 budgets, all format 4).
+- 7 Dec: **step 3 done, PASS.** `undo_keeps_format` applied (recorded as `20261207005559`). Budget fingerprints and all row counts identical before and after; no edits in between. New function fingerprints: undo `9f194da3…`, restore `f08aec16…`, `_keep_format` `0242f982…`, identical to the versions the SQL tests run. Permissions and RLS unchanged.
+- Next: step 4 (reminders v9), awaiting approval.
+
 ## 1. Is the database change needed?
 
 **What it protects:** the live 13C.2 app offers Undo on every history entry. Suppose someone on a phone still running 13C.2 undoes the save that added the household's first property, after later edits added more new-style data (a mortgage link, say). The budget drops back to format 4 while that data is still in it. The old app would then open it, leave property out of net worth, and could edit those items.
