@@ -73,6 +73,12 @@ This branch is built on the **+ correction** (PR #52). Its diff includes that co
 - The Week / Fortnight / Month switch had shrunk below a comfortable tap size. It’s back to 44 px.
 - The allocation sheet’s big figure caused sideways scrolling with very large text. It now scales to the screen.
 - The new success colour was a green. It now uses the household accent, like the rest of the app.
+- On GitHub's test machines (which use a wider stand-in font), the Wealth tabs didn't wrap at 320 px with large text. The page got wider than the screen and the phone browser zoomed out. Now nothing on any tab widens the page at 320 px with 150% text and a wider font:
+  - the Wealth tabs and page titles wrap onto a second line
+  - the period switch, goal tiles and the payday ring scale to fit
+  - the bottom tab bar's labels stop growing at a size that fits (this one was already on the live app)
+
+  A new test checks this on every tab.
 
 ## Screenshots (`shots/`)
 Real browser (Chromium), synthetic household, not a real iPhone:

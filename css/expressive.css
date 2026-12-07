@@ -43,8 +43,8 @@ body { --mx-good:var(--ind-good); }
 .home .ho-ring .mx-ring { width:var(--ring) !important; height:var(--ring) !important; }
 .home .ho-ring .mx-ring svg { width:100%; height:100%; }
 .home .ho-ring circle { stroke-linecap:round; }
-.home .ho-big { font-size:clamp(2.5rem, 13vw, 3rem); }
-.home .ho-date { margin:8px 0 0; font-size:.9375rem; color:var(--mx-ink-2); }
+.home .ho-big { font-size:min(clamp(2.5rem, 13vw, 3rem), calc(var(--ring) * .22)); white-space:nowrap; } /* sized to the ring, so very large text can't spill out of it */
+.home .ho-date { margin:8px 0 0; font-size:min(.9375rem, calc(var(--ring) * .075)); white-space:nowrap; color:var(--mx-ink-2); }
 .home .ho-plan { margin:14px 0 0; font-weight:600; color:var(--ind-ink); }
 .home .ho-ready { display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:2px auto 0; padding:0 8px; border:0; background:none; color:var(--mx-ink-2); font:500 var(--mx-label)/1.2 var(--mx-font); cursor:pointer; }
 .home .ho-ready.todo { color:var(--mx-warn); font-weight:600; }
@@ -186,7 +186,7 @@ body { --mx-good:var(--ind-good); }
 /* featured */
 .gl-page .gl-feature { overflow:hidden; min-height:clamp(230px, 64vw, 270px); padding:22px; border-radius:var(--mx-r-hero); background:var(--tile); color:var(--tile-ink); }
 .gl-page .gl-feature .gl-name { font:650 1.125rem/1.25 var(--mx-display); color:var(--ind-ink); }
-.gl-page .gl-feature .gl-pc { font-size:clamp(3.75rem, 19vw, 5.25rem); letter-spacing:-.05em; color:var(--tile-ink); }
+.gl-page .gl-feature .gl-pc { font-size:min(clamp(3.75rem, 19vw, 5.25rem), 24vw); letter-spacing:-.05em; color:var(--tile-ink); }
 .gl-page .gl-feature .gl-bar { display:block; height:12px; margin-top:16px; border-radius:6px; background:color-mix(in srgb, #fff 55%, transparent); overflow:hidden; }
 .gl-page .gl-feature .gl-bar > span { display:block; height:100%; border-radius:6px; background:var(--tile-ink); }
 .gl-page .gl-feature .gl-foot { margin-top:10px; font-size:var(--mx-label); color:var(--mx-ink-2); font-variant-numeric:tabular-nums; }
@@ -194,7 +194,7 @@ body { --mx-good:var(--ind-good); }
 .gl-page .gl-art { position:absolute; right:-26px; top:34px; width:190px; height:190px; color:var(--tile-ink); opacity:.16; pointer-events:none; }
 .gl-page .gl-art svg { width:100%; height:100%; stroke-width:.9; }
 /* mosaic */
-.gl-page .gl-mosaic { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; align-items:start; }
+.gl-page .gl-mosaic { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; margin-top:12px; align-items:start; }
 .gl-page .gl-mosaic.one { grid-template-columns:1fr; }
 .gl-page .gl-col { display:grid; gap:12px; }
 .gl-page .gl-col:empty { display:none; }
@@ -205,7 +205,7 @@ body { --mx-good:var(--ind-good); }
 .gl-page .gl-tile .gl-ic svg { width:26px; height:26px; }
 .gl-page .gl-tring .gl-ic { width:24px; height:24px; } .gl-page .gl-tring .gl-ic svg { width:22px; height:22px; }
 .gl-page .gl-tring .mx-ring circle { stroke-linecap:round; }
-.gl-page .gl-tile .gl-pc { font-size:2.75rem; letter-spacing:-.05em; color:var(--tile-ink); }
+.gl-page .gl-tile .gl-pc { font-size:min(2.75rem, 12.5vw); letter-spacing:-.05em; color:var(--tile-ink); }
 .gl-page .gl-tile .gl-name { margin-top:8px; font:650 1rem/1.25 var(--mx-font); color:var(--ind-ink); overflow-wrap:anywhere; }
 .gl-page .gl-tile .gl-line { margin-top:2px; font-size:.84375rem; color:var(--mx-ink-2); font-variant-numeric:tabular-nums; }
 .gl-page .gl-tile .gl-line b { color:var(--tile-ink); }
@@ -292,3 +292,12 @@ body { --mx-good:var(--ind-good); }
 @media (min-width:1000px) {
   .ind-finance.gl-page.mx-page:not(:has(> .gl-side)) { display:block !important; max-width:760px !important; }
 }
+/* the tab bar never gets wider than the screen: with very large text, the five labels stop growing at a size
+   that fits (about 11px on a 320px phone, more on bigger screens), and a tab can shrink below its label's width */
+#tabs .tab { min-width:0; font-size:min(.6875rem, 3.45vw); }
+.home.mx-page { grid-template-columns:minmax(0, 1fr); }
+.home.mx-page > * { min-width:0; }
+/* page heads wrap (title, then Rebalance / "$X saved" underneath) rather than widen the page with very large text */
+.mx-page > .mx-head { flex-wrap:wrap; row-gap:4px; min-width:0; }
+.mx-page > * { min-width:0; }
+.gl-page .mx-head .gl-sum { white-space:normal; }

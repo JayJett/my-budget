@@ -135,7 +135,7 @@ test("no sideways scrolling and nothing clipped at 320px, with larger text and o
     // big text, and a wider stand-in font (CI machines don't have Inter): a phone browser zooms the whole page out
     // when something is wider than the screen, so also check the page is still exactly the screen's width
     if (o.big) await page.addStyleTag({ content: "*{font-family:'DejaVu Sans',sans-serif !important}" });
-    if (o.big) await page.evaluate(() => { document.documentElement.style.fontSize = "130%"; dispatchEvent(new Event("resize")); });
+    if (o.big) await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; dispatchEvent(new Event("resize")); });
     for (const t of [...TABS, "invest", "progress"]) {
       if (t !== "home") await goTab(page, t);
       await page.waitForTimeout(150);
