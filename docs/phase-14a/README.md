@@ -1,5 +1,7 @@
 # Phase 14A: Indigo Expressive design proposal
 
+> **Superseded visually by [Phase 14A.1](REVISION-14A1.md).** The 14A visual direction below was not approved: it was too crowded, and the FAB had text labels. The audit, the FAB migration table, the terminology table and the data constraints in this document still apply. The visuals, the design-system styling and the 14B plan are replaced by 14A.1.
+
 **What this is:** an audit and design exploration only. This PR changes **no app code, no database and nothing in production.** Everything is in `docs/phase-14a/`.
 
 **Where the figures come from:** every figure in every screenshot belongs to one made-up household, "Aroha & Sam" (`tools/household.mjs`). The "current" screenshots come from the real app running locally against the fake Supabase used by the browser tests. The mockup figures were worked out by the app's own calculation engine (`js/model/calc.js`) for Monday 7 December 2026. Current and proposed therefore show the same money.
