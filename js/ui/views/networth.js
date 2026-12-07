@@ -151,12 +151,12 @@ export function view() {
     const known = GROUPS.flatMap(g => g.types), other = L.filter(a => !known.includes(a.type));
     const groups = [...GROUPS, ...(other.length ? [{ key: "unknown", title: "Not counted", types: null }] : [])];
     list = `<section class="sp-list">
-      <div class="b-row sec"><h2>Accounts</h2>${ro ? "" : `<button class="ind-link add-row" type="button" data-nw-new>+ Add</button>`}</div>
+      <div class="b-row sec"><h2>Accounts</h2></div>
       ${groups.map(g => {
         const items = g.types ? L.filter(a => g.types.includes(a.type)) : other; if (!items.length) return "";
         const col = g.col || "var(--faint)";
         return `<div class="ex-group" style="--cat:${col}"><div class="ex-gh"><h3>${esc(g.title)}</h3>
-          <span class="ex-gt">${g.tot ? K(g.tot) : ""}</span>${ro || !g.side ? "" : `<button class="icon-add" type="button" data-nw-new="${g.key}" aria-label="Add ${g.key === "owed" ? "something you owe" : `to ${esc(g.title.toLowerCase())}`}">+</button>`}</div>
+          <span class="ex-gt">${g.tot ? K(g.tot) : ""}</span></div>
           <ul class="ind-card ex-list">${items.map(a => row(a, ui, L.indexOf(a), L)).join("")}</ul></div>`;
       }).join("")}
       ${ro ? "" : `<button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder accounts</button>`}

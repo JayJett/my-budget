@@ -97,12 +97,12 @@ test("setup: two earners each need their own date (never copied over); a partner
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("Expenses empty state: suggestions and the header Add expense remain easy to reach", { skip }, async () => {
+test("Expenses empty state: suggestions and the + (Add expense) remain easy to reach", { skip }, async () => {
   for (const w of [320, 390]) {
     const { page, errors, ctx } = await open(solo(), { ...phone(w, 760), storage: ALL_DONE, hash: "expenses", waitFor: "#app .sp-empty" });
-    const r = await page.evaluate(() => { const b = document.querySelector(".sp-empty [data-xp-open]").getBoundingClientRect(), l = document.querySelector(".ind-page-head [data-sp-new]").getBoundingClientRect(), c = document.querySelector(".sp-empty").getBoundingClientRect();
-      return { above: l.bottom <= b.top, inside: b.left >= c.left && b.right <= c.right && l.left >= 0 && l.right <= innerWidth, tall: b.height >= 44 && l.height >= 44 }; });
-    assert.deepEqual(r, { above: true, inside: true, tall: true }, `${w}`);
+    const r = await page.evaluate(() => { const b = document.querySelector(".sp-empty [data-xp-open]").getBoundingClientRect(), l = document.querySelector("#fab[data-sp-new]").getBoundingClientRect(), c = document.querySelector(".sp-empty").getBoundingClientRect();
+      return { above: !(l.left < b.right && l.right > b.left && l.top < b.bottom && l.bottom > b.top), inside: b.left >= c.left && b.right <= c.right && l.left >= 0 && l.right <= innerWidth, tall: b.height >= 44 && l.height >= 44 }; });
+    assert.deepEqual(r, { above: true, inside: true, tall: true }, `${w}`); // above: the + never covers the suggestions button
     if (w === 320) await shot(page, "empty-320");
     assert.deepEqual(errors, []); await ctx.close();
   }

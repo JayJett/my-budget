@@ -93,7 +93,7 @@ export function view() {
 
   // 3. Allocations: the main list. Amounts are all per the chosen period, said once in the heading.
   const head = ro ? "" : ui.reorder ? `<button class="btn small ghost" type="button" data-reorder aria-pressed="true">Done</button>`
-    : `<button class="ind-link b-add" type="button" data-acc-new><span aria-hidden="true">+</span> Add allocation</button>`;
+    : ""; // Phase 14B: adding an allocation is the + button
   const row = (a, i) => {
     const joint = isShared(S) && !(a.type === "Personal" && a.owner), full = a.name || "Unnamed", short = shortName(a, P, S);
     const owner = a.owner && multi ? P.find(p => p.id === a.owner) : null;

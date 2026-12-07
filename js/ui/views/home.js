@@ -147,7 +147,9 @@ export function initHome() {
       if (!current() || readOnly()) return;
       if (person) import("../budget-sheets.js").then(m => { if (current() && !readOnly()) m.openPersonSheet(person, { focusName:false }); });
       else if (selector) {
-        const target = document.querySelector("#app " + selector.split(",").map(s => s.trim()).join(", #app "));
+        // Phase 14B: creating things moved to the + button, which carries the same hooks outside #app
+        const fab = document.querySelector("#fab:not([hidden])");
+        const target = document.querySelector("#app " + selector.split(",").map(s => s.trim()).join(", #app ")) || (fab && fab.matches(selector) ? fab : null);
         if (target) target.click();
       }
     };

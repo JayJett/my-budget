@@ -35,7 +35,7 @@ export const TOURS = {
       { sel: ["#app .viewas"], title: "Pick your period", text: "Every amount can be shown per week, fortnight or month. It doesn’t change the plan, just how you see it." },
       { sel: ["#app .b-income"], title: "Income", text: "Everyone’s take-home pay, added up. Open Pay details and tap a person to change their pay, how often it arrives, or their colour." },
       { sel: ["#allocStatus"], title: "Where things stand", text: "See which pay is allocated and whether expenses are covered. An expense shortfall can still need attention when pay is fully allocated." },
-      { sel: ["#app .b-allocs", "#app .alloc-list"], title: "Your allocations", text: "Where the pay goes, account by account. Tap one to change its share of pay. Use Add allocation to create one, Rebalance in the header to adjust shares, or Reorder allocations to change the list order." },
+      { sel: ["#app .b-allocs", "#app .alloc-list"], title: "Your allocations", text: "Where the pay goes, account by account. Tap one to change its share of pay. Use the + button to add one, Rebalance in the header to adjust shares, or Reorder allocations to change the list order." },
       { sel: ["#tabs"], title: "Getting around", text: "Home is your overview. Expenses is where the bills money goes, Goals is what you’re saving for, and Wealth has your accounts, investments and history." },
       { sel: ["#menuBtn"], title: "Your settings", text: "Tap your initial for your profile, appearance, reminders and tours. Tap the household’s name to switch or manage households." },
     ],
@@ -66,7 +66,7 @@ export const TOURS = {
       { sel: ["#app .gl-group.joint", "#app .gl-first"], title: () => (isShared(app.state) ? "Joint goals" : "Your goals"),
         text: () => has("#app .gl-first") ? "Create your first goal here: a holiday, a car, a house deposit. Each goal gets a share of the money going to goals." : "Each goal gets a share of the money going to goals, and shows how close it is. Higher in the list is funded first." },
       { sel: ["#app .gl-group:not(.ef):not(.joint)"], title: "Personal goals", text: "Each person’s own goals, funded from their own share of pay." },
-      { sel: ["#app .ind-page-head [data-goal-new]"], title: "Adding a goal", text: "Saved is money you’ve already put aside. Choosing which account it’s in doesn’t move any money, and it’s never counted twice." },
+      { sel: ["#fab:not([hidden])"], title: "Adding a goal", text: "Tap + to add a goal. Saved is money you’ve already put aside. Choosing which account it’s in doesn’t move any money, and it’s never counted twice." },
     ],
   },
   invest: {

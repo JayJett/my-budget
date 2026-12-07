@@ -47,7 +47,7 @@ test("under budget, exactly on budget, no budget, and no expenses each read clea
     assert.doesNotMatch(await page.textContent("#app"), /NaN|Infinity|undefined/, name);
     if (name === "exact") assert.equal(await page.locator("#poolsplit .half").count(), 0);
     if (name === "nopool") { assert.equal(await page.isVisible(".sp-nopool"), true); assert.equal(await text(page, "sp.used"), "—"); }
-    if (name === "empty") { assert.equal(await page.isVisible("text=No expenses yet"), true); assert.equal(await page.locator(".ind-page-head [data-sp-new]").count(), 1); }
+    if (name === "empty") { assert.equal(await page.isVisible("text=No expenses yet"), true); assert.equal(await page.locator("#fab[data-sp-new]:not([hidden])").count(), 1); }
     assert.deepEqual(errors, [], name); await ctx.close();
   }
 });
@@ -90,18 +90,19 @@ test("expense sheet: every field saves; sinking fields only for yearly sinking b
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("add: from a group it starts with that type; closing a blank one leaves nothing behind; delete asks first", { skip }, async () => {
+test("add (via the 14B + button): starts as flexible, the type is chosen in the sheet; closing a blank one leaves nothing behind; delete asks first", { skip }, async () => {
   const { page, errors, ctx } = await spendTab(CASES.over);
   const before = Object.keys((await saved(page)).spend).length;
-  await page.click('[data-sp-new="Fixed"]');
+  await page.click('#fab[data-sp-new]');
   await page.waitForSelector('#sheet [data-f="name"]:focus');
-  assert.equal(await page.isChecked('#sheet input[value="Fixed"]'), true);
+  assert.equal(await page.isChecked('#sheet input[value="Flexible"]'), true, "same start as the old Add expense");
   await closeSheet(page);                                                       // changed my mind
   await settle(page);
   assert.equal(Object.keys((await saved(page)).spend).length, before, "no empty expense left behind");
-  await page.click('[data-sp-new="Fixed"]');
+  await page.click('#fab[data-sp-new]');
   await page.waitForSelector('#sheet [data-f="name"]:focus');
   await page.keyboard.type("Phone plan");
+  await page.check('#sheet input[value="Fixed"]', { force: true });
   await setField(page, '#sheet [data-f="amount"]', "45");
   await page.selectOption('#sheet [data-f="period"]', "Month");
   await closeSheet(page);

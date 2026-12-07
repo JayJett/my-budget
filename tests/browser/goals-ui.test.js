@@ -127,13 +127,14 @@ test("emergency fund sheet: no name box or delete; suggested targets still work;
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("add: closing a blank goal leaves nothing; the + Add goal menu picks the list; delete asks and keeps accounts", { skip }, async () => {
+test("add: closing a blank goal leaves nothing; the + button picks the list; delete asks and keeps accounts", { skip }, async () => {
   const { page, errors, ctx } = await goalsTab(CASES.rich);
-  await page.click('.ex-gh [data-goal-new="gj"]');
+  // Phase 14B: the per-list "+" buttons became the one + button, which asks which list
+  await page.click('#fab[data-goal-new="pick"]'); await page.click('#pop [data-pick-goal="gj"]');
   await page.waitForSelector('#sheet [data-f="name"]:focus');
   await closeSheet(page); await settle(page);
   assert.equal(Object.keys((await saved(page)).goals.joint).length, 3, "no empty goal left behind");
-  await page.click('.ind-page-head [data-goal-new="pick"]');
+  await page.click('#fab[data-goal-new="pick"]');
   assert.deepEqual(await page.$$eval("#pop [data-pick-goal] span", els => els.map(e => e.textContent)), ["Joint goals", "Jarden’s goals", "Madi’s goals"]);
   await page.click('#pop [data-pick-goal="gp:m"]');
   await page.waitForSelector('#sheet [data-f="name"]:focus');

@@ -183,7 +183,24 @@ export function openGoalSheet(l, id, { focusName } = {}) {
   pickerOpen.v = false; UI.sheet = { kind: "goal", l, id, tab: app.tab }; draw(); app.refresh();
   if (focusName) { const el = $(`#sheet [data-f="name"]`); if (el) el.focus(); }
 }
-function newGoal(l) { const id = addRow(l); UI.fresh = { id }; changed({ full: true }); openGoalSheet(l, id, { focusName: true }); }
+/* Phase 14B: a new allocation, expense or goal is not saved until you type or choose something in it.
+   Opening + and closing again leaves nothing behind: no blank item, no save, no history entry, no Undo step.
+   (Before, the blank item was saved straight away and removed again on close, so Undo could bring it back.) */
+function startFresh(l, init) {
+  const id = addRow(l), row = list(l).find(x => x.id === id);
+  if (init) init(row);
+  // On close, was anything saved since? (an edit in the sheet, or an edit still waiting to save)
+  const saved = () => { const st = app.store; return !!st && (st.hasUnsaved() || JSON.stringify(st.serverCopy()).includes(JSON.stringify(id))); };
+  UI.fresh = { id, l, row, saved };
+  app.hasData = true; app.render(); // on screen now; saved by the first edit, like any other change
+  return id;
+}
+/** Someone else's change arriving while a new, still-unsaved item is open keeps that item (it isn't on the server yet). */
+function keepFresh() {
+  const f = UI.fresh; if (!f || !f.row || !UI.sheet) return;
+  const L = list(f.l); if (L && !L.some(x => x.id === f.id)) L.push(f.row);
+}
+function newGoal(l) { const id = startFresh(l); openGoalSheet(l, id, { focusName: true }); }
 export function openAccountSheet(id, { focusName } = {}) {
   UI.sheet = { kind: "acc", id, tab: app.tab }; draw(); app.refresh();
   if (focusName) { const el = $(`#sheet [data-f="name"]`); if (el) el.focus(); }
@@ -210,7 +227,7 @@ function restoreFocus() {
 export function initBudgetSheets() {
   document.addEventListener("click", e => { const t = e.target.closest && e.target.closest(TRIGGERS); if (t && !t.disabled) rememberOpener(t); }, true);
   // After every full redraw: keep an open sheet in step (a new type, a new colour, a person removed…)
-  app.beforeRefresh = () => { if (UI.sheet && isOurs()) draw(); else if (UI.sheet) UI.sheet = null; };
+  app.beforeRefresh = () => { keepFresh(); if (UI.sheet && isOurs()) draw(); else if (UI.sheet) UI.sheet = null; };
   // Closing a sheet redraws the tab, so names and labels typed in it show in the list too.
   // Closing a sheet redraws the tab, so names typed in it show in the list too. A row that was just
   // added and left completely blank is removed again, so cancelling leaves nothing behind.
@@ -225,7 +242,13 @@ export function initBudgetSheets() {
         : was.kind === "nw" ? x.balance == null
         : was.kind === "goal" ? x.target == null && x.saved == null && !x.deadline && x.pct == null && !Object.values(x.split || {}).some(v => v != null)
         : !Object.values(x.split || {}).some(v => v != null));
-      if (blankRow) { L.splice(i, 1); changed({ full: true }); return; }
+      if (blankRow) {
+        L.splice(i, 1);
+        // Phase 14B: a new item that was never saved goes away without a save, so the household's history and
+        // your Undo get nothing (no "added" then "removed"). If something was saved meanwhile, the removal is saved too.
+        if (fresh.saved()) changed({ full: true }); else app.render();
+        return;
+      }
     }
     app.render();
   });
@@ -258,12 +281,11 @@ export function initBudgetSheets() {
       changed({ full: true }); return;
     }
     if (t.closest("[data-reorder]")) { const on = !(UI.reorder && UI.reorderTab === app.tab); UI.reorder = on; UI.reorderTab = app.tab; app.render(); return; }
-    if (t.closest("[data-acc-new]")) { const id = addRow("acc"); UI.fresh = { id }; changed({ full: true }); openAccountSheet(id, { focusName: true }); return; }
+    if (t.closest("[data-acc-new]")) { const id = startFresh("acc"); openAccountSheet(id, { focusName: true }); return; }
     const sn = t.closest("[data-sp-new]");
     if (sn) {
-      const id = addRow("sp"), x = app.state.spend.find(e => e.id === id);
-      if (SP_TYPES.some(ty => ty.key === sn.dataset.spNew)) x.type = sn.dataset.spNew; // added from a group: start with that type
-      UI.fresh = { id }; changed({ full: true }); openExpenseSheet(id, { focusName: true }); return;
+      const id = startFresh("sp", x => { if (SP_TYPES.some(ty => ty.key === sn.dataset.spNew)) x.type = sn.dataset.spNew; }); // added from a group: start with that type
+      openExpenseSheet(id, { focusName: true }); return;
     }
     const nn = t.closest("[data-nw-new]");
     if (nn) { openWealthAdd(nn.dataset.nwNew || "", nn); return; } // Phase 13C.3: the Add flow (nothing is saved until you press Add)

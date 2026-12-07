@@ -79,13 +79,13 @@ export function view() {
       ${groups.map(g => {
         const items = L.filter(s => (s.type || "") === g); if (!items.length) return "";
         const t = typeInfo(g);
-        return `<div class="ex-group" style="--cat:${t.col}"><div class="ex-gh"><h3>${esc(g || "Other")}</h3>${ro ? "" : `<button class="icon-add" type="button" data-sp-new="${esc(g)}" aria-label="Add a ${esc(g.toLowerCase())} expense">+</button>`}</div>
+        return `<div class="ex-group" style="--cat:${t.col}"><div class="ex-gh"><h3>${esc(g || "Other")}</h3></div>
           <ul class="ind-card ex-list">${items.map(s => row(s, ui, L.indexOf(s), L)).join("")}</ul></div>`;
       }).join("")}
       ${ro ? "" : `<p class="sp-more"><button class="ind-link" type="button" data-xp-open>Choose suggested expenses</button></p>`}
     </section>`;
   }
-  return `<div class="ind-finance sp-page"><div class="ind-page-head"><h2 class="sr-only">Expenses</h2>${ro || ui.reorder ? "" : '<button class="ind-link" type="button" data-sp-new="Flexible">+ Add expense</button>'}</div><div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}</div></div>`;
+  return `<div class="ind-finance sp-page"><div class="ind-page-head"><h2 class="sr-only">Expenses</h2></div><div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}</div></div>`;
 }
 
 /** "over", "under", "even" (matches to the cent shown) or "nopool". */

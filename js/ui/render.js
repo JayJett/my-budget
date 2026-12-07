@@ -1,5 +1,6 @@
 /* Drawing the page. render() rebuilds the current tab; refresh() only updates the calculated
    numbers (so typing in a box never loses focus). */
+import { updateFab } from "./fab.js";
 import { app, readOnly, WEALTH } from "./ctx.js";
 import { $, $$, esc } from "./dom.js";
 import { pc } from "./inputs.js";
@@ -88,7 +89,7 @@ const welcomeBox = () => `<div class="welcome"><h3>Start your budget</h3><p>Noth
 export function render() {
   if (!VIEWS_BY_TAB[app.tab]) app.tab = "budget";
   applyUI();
-  if (app.setup) { renderBrand(); app.setup.render(); if (app.afterRender) app.afterRender(); return; } // the setup guide has the page to itself
+  if (app.setup) { renderBrand(); app.setup.render(); updateFab(); if (app.afterRender) app.afterRender(); return; } // the setup guide has the page to itself
   app.C = compute(app.state, app.today);
   app.colours = accountColours(app.state);
   // Phase 9A: five places. Wealth is lit for any of its three sections.
@@ -102,6 +103,7 @@ export function render() {
   const ro = readOnly();
   document.body.classList.toggle("readonly", ro);
   if (ro) $$("#app [data-f], #app [data-add], #app [data-del], #app [data-addperson], #app [data-rmperson], #app [data-colour], #app [data-viewas]").forEach(el => el.disabled = true);
+  updateFab(); // Phase 14B: the + button follows the tab, your role and reorder mode
   if (app.afterRender) app.afterRender(); // guided tours (ui/tour.js): keep a running tour in step, maybe offer one
 }
 
