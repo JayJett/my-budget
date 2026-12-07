@@ -55,7 +55,7 @@ function tile(S, g, grp, i, kind) {
     ? `<span class="gl-tring">${ring([{ value: progress(g), color: "var(--tile-ink)" }], 1, { size: 64, stroke: 7, track: "color-mix(in srgb, var(--tile-ink) 16%, transparent)", center: badge(g, grp) })}</span>`
     : badge(g, grp);
   const body = kind === "ring"
-    ? `<span class="gl-name">${esc(g.name || "Unnamed goal")}</span><span class="gl-line"><b>${K(`g.${g.id}.pcx`)}</b> · <span class="gl-amt">${K(`g.${g.id}.k`)}</span></span>`
+    ? `<span class="gl-name">${esc(g.name || "Unnamed goal")}</span><span class="gl-line"><b>${K(`g.${g.id}.pcx`)}</b></span><span class="gl-line gl-amt">${K(`g.${g.id}.k`)}</span>`
     : `<span class="gl-pc mx-fig">${K(`g.${g.id}.pcx`)}</span><span class="gl-name">${esc(g.name || "Unnamed goal")}</span><span class="gl-line gl-amt">${K(`g.${g.id}.k`)}</span>`;
   return `<button class="gl-card gl-tile ${kind}" style="${tint(g, i)}" type="button" data-edit-goal="${esc(grp.key)}" data-i="${esc(g.id)}" aria-label="${esc(label)}" aria-describedby="goal-value-${encodeURIComponent(g.id)}">
     <span class="gl-top">${top}${owners(S, grp)}</span><span class="gl-grow"></span>${body}

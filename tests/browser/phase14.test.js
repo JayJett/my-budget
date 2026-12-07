@@ -163,7 +163,7 @@ test("screenshots: five tabs at 320 and 390, light and dark, plus the allocation
     await page.screenshot({ path: join(SHOTS, `${w}-budget-sheet-${scheme}.png`) });
     await closeSheet(page);
     await goTab(page, "goals"); await page.waitForTimeout(200);
-    await page.locator(".gl-feature").scrollIntoViewIfNeeded();
+    await page.locator(".gl-feature").scrollIntoViewIfNeeded(); await page.mouse.move(1, 1); await page.waitForTimeout(200);
     await page.screenshot({ path: join(SHOTS, `${w}-goals-mosaic-${scheme}.png`) });
     assert.deepEqual(errors, []);
     await ctx.close();
