@@ -76,7 +76,7 @@ test("add a mortgage, then the home it's for: one save each, the format moves to
   const { page, errors, ctx } = await nwTab(B("savingsKiwi"), { width: 390 });
   assert.equal((await saved(page)).version, 4);
   let w = await writes(page);
-  await page.click(".add-row[data-nw-new]");
+  await page.click("#fab[data-nw-new]");
   await page.click('#sheet [data-wa-side="liability"]');
   assert.equal(await page.locator("#sheet .wa-tile").count(), 8);
   await page.click('#sheet [data-wa-cat="mortgage"]');
@@ -91,7 +91,7 @@ test("add a mortgage, then the home it's for: one save each, the format moves to
   assert.equal(b.version, 5); assert.equal(await writes(page), w + 1);
   w = await writes(page);
   // the home: estimate on by default, dated today, and the mortgage offered for linking
-  await page.click(".add-row[data-nw-new]");
+  await page.click("#fab[data-nw-new]");
   await page.click('#sheet [data-wa-side="asset"]');
   await page.click('#sheet [data-wa-cat="home"]');
   assert.equal(await page.isChecked("#waEst"), true);
@@ -113,7 +113,7 @@ test("add a mortgage, then the home it's for: one save each, the format moves to
 test("the Add form checks amounts before anything is saved", { skip }, async () => {
   const { page, errors, ctx } = await nwTab(B("everydayOnly"), { width: 390 });
   const w = await writes(page);
-  await page.click(".add-row[data-nw-new]");
+  await page.click("#fab[data-nw-new]");
   await page.click('#sheet [data-wa-side="asset"]'); await page.click('#sheet [data-wa-cat="vehicle"]');
   for (const [v, msg] of [["-5", "Enter 0 or more"], ["abc", "Enter a number"], ["100000001", "That’s more than $100 million. Check the number"]]) {
     await page.fill("#waAmt", v); await page.click("#sheet .wa-add");
@@ -218,7 +218,7 @@ for (const [width, scheme] of [[320, "light"], [390, "dark"], [430, "light"], [7
     assert.equal(await sideways(), false);
     const clipped = await page.$$eval(".ex-amt, .nw-head .amt, .ex-gt, .nw-eq span", els => els.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
     assert.deepEqual(clipped, []);
-    await page.click(".add-row[data-nw-new]");
+    await page.click("#fab[data-nw-new]");
     await page.click('#sheet [data-wa-side="asset"]');
     const fits = () => page.evaluate(() => { const s = document.querySelector("#sheet"); return s.scrollWidth <= s.clientWidth + 1; });
     assert.equal(await fits(), true, "categories fit");
@@ -302,7 +302,7 @@ test("Progress: Property appears when it applies, a newly added home is explaine
 
 test("a new mortgage starts linked only to a property of the matching kind", { skip }, async () => {
   const { page, errors, ctx } = await nwTab(B("couple"), { width: 390 }); // one property: a home
-  const pick = async cat => { await page.click(".add-row[data-nw-new]"); await page.click('#sheet [data-wa-side="liability"]'); await page.click(`#sheet [data-wa-cat="${cat}"]`); const v = await page.inputValue("#waProp"); await page.click('#sheet [data-sheet="close"]'); await page.waitForSelector("#sheet", { state: "hidden" }); return v; };
+  const pick = async cat => { await page.click("#fab[data-nw-new]"); await page.click('#sheet [data-wa-side="liability"]'); await page.click(`#sheet [data-wa-cat="${cat}"]`); const v = await page.inputValue("#waProp"); await page.click('#sheet [data-sheet="close"]'); await page.waitForSelector("#sheet", { state: "hidden" }); return v; };
   assert.equal(await pick("mortgage"), "h1");
   assert.equal(await pick("rentalMortgage"), "", "an investment property mortgage isn't assumed to be on the home");
   assert.deepEqual(errors, []); await ctx.close();
@@ -310,7 +310,7 @@ test("a new mortgage starts linked only to a property of the matching kind", { s
 
 test("the suggested name is one nobody else uses (goals find accounts by name)", { skip }, async () => {
   const { page, errors, ctx } = await nwTab(B("savingsKiwi"), { width: 390 }); // already has "KiwiSaver"
-  await page.click(".add-row[data-nw-new]"); await page.click('#sheet [data-wa-side="asset"]'); await page.click('#sheet [data-wa-cat="kiwisaver"]');
+  await page.click("#fab[data-nw-new]"); await page.click('#sheet [data-wa-side="asset"]'); await page.click('#sheet [data-wa-cat="kiwisaver"]');
   assert.equal(await page.inputValue("#waName"), "KiwiSaver 2");
   assert.deepEqual(errors, []); await ctx.close();
 });
@@ -318,7 +318,7 @@ test("the suggested name is one nobody else uses (goals find accounts by name)",
 test("offline: a home added with no connection is kept on this device and saved (format 5) on reconnecting", { skip }, async () => {
   const { page, errors, ctx } = await nwTab(B("savingsKiwi"), { width: 390 });
   await ctx.setOffline(true);
-  await page.click(".add-row[data-nw-new]"); await page.click('#sheet [data-wa-side="asset"]'); await page.click('#sheet [data-wa-cat="home"]');
+  await page.click("#fab[data-nw-new]"); await page.click('#sheet [data-wa-side="asset"]'); await page.click('#sheet [data-wa-cat="home"]');
   await page.fill("#waName", "Our home"); await page.fill("#waAmt", "650000");
   await page.click("#sheet .wa-add"); await sheetGone(page);
   assert.equal(await text(page, "nw.grp.prop"), "$650,000", "shown straight away");

@@ -1057,3 +1057,121 @@ div.su-row-main{ cursor:default; }
 .ex > .nw-eq { box-sizing:border-box; flex:0 0 auto; width:calc(100% - 64px); }
 /* very narrow phones: "owed" goes under the amount, so names keep their room */
 @media (max-width:359px) { .ex-amt.owed small { display:block; margin:0; text-align:right; } }
+
+/* ===================================================================================================
+   Phase 14B: shared foundations for the approved 14A.1 direction ("less UI, more design").
+   Tokens and primitives only. Pages adopt them in 14C–14E; the one visible change in 14B is the + button.
+   =================================================================================================== */
+:root {
+  /* surfaces and type */
+  --mx-canvas:#f7f7fa; --mx-raised:#ffffff; --mx-ink:#0f1326; --mx-ink-2:#555b72; --mx-ink-3:#6b7088; --mx-line:#e6e7ee; --mx-track:#e9eaf1;
+  --mx-warn:#9a4e00; --mx-warn-bg:#fff2e2; --mx-good:#13704f;
+  /* allocation hue families: joint = indigo ramp, person A = teal ramp, person B = coral ramp */
+  --mx-j1:#252d8f; --mx-j2:#3f49c4; --mx-j3:#6670dc; --mx-j4:#7c84e4; --mx-pa1:#0d6b60; --mx-pa2:#1a9585; --mx-pb1:#a3402a; --mx-pb2:#d4623e;
+  /* goal pastels (gradient pairs) and their ink */
+  --mx-g1:linear-gradient(155deg,#e6dfff 0%,#f4dcf6 55%,#ffdce6 100%); --mx-g1-ink:#3b2a9e;
+  --mx-g2:linear-gradient(160deg,#fff1c9 0%,#ffe0c4 100%); --mx-g2-ink:#8a4b00;
+  --mx-g3:linear-gradient(160deg,#dcebff 0%,#e3e1ff 100%); --mx-g3-ink:#2f3fa8;
+  --mx-g4:linear-gradient(160deg,#d5f3e6 0%,#ddf1f6 100%); --mx-g4-ink:#0d6b60;
+  --mx-g5:linear-gradient(160deg,#ffe0d3 0%,#ffe6ec 100%); --mx-g5-ink:#a3402a;
+  /* type scale: figures are display weight 650 with tight tracking and tabular digits */
+  --mx-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
+  --mx-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,system-ui,sans-serif;
+  --mx-fig-xl:3.25rem; --mx-fig-l:3rem; --mx-fig-m:2.875rem; --mx-title:2rem; --mx-body:1rem; --mx-label:.875rem; --mx-small:.8125rem;
+  /* space and shape */
+  --mx-gutter:20px; --mx-gap:12px; --mx-section:30px; --mx-r-hero:32px; --mx-r-tile:26px; --mx-r-panel:18px; --mx-r-bar:16px;
+  --mx-target:44px; --mx-fab:58px; --mx-fab-gap:18px; --nav-h:72px;
+  --mx-ease:cubic-bezier(.2,.7,.2,1); --mx-fast:.16s;
+}
+:root[data-theme="dark"] {
+  --mx-canvas:#0c0e1a; --mx-raised:#171a2b; --mx-ink:#f1f2f8; --mx-ink-2:#b3b7cb; --mx-ink-3:#9599b0; --mx-line:#252942; --mx-track:#262a43;
+  --mx-warn:#f4b866; --mx-warn-bg:#2e2312; --mx-good:#55c99e;
+  --mx-j1:#c3c7ff; --mx-j2:#9ba2ff; --mx-j3:#7a82f2; --mx-j4:#5e66d8; --mx-pa1:#5ed3c1; --mx-pa2:#2fa593; --mx-pb1:#ffa184; --mx-pb2:#e07452;
+  --mx-g1:linear-gradient(155deg,#2e275e 0%,#3a2552 55%,#45233f 100%); --mx-g1-ink:#cfc4ff;
+  --mx-g2:linear-gradient(160deg,#3a3016 0%,#3c2618 100%); --mx-g2-ink:#ffd48a;
+  --mx-g3:linear-gradient(160deg,#1b2b4d 0%,#24224f 100%); --mx-g3-ink:#afc2ff;
+  --mx-g4:linear-gradient(160deg,#143a31 0%,#163640 100%); --mx-g4-ink:#7fe0cf;
+  --mx-g5:linear-gradient(160deg,#40241b 0%,#3d2028 100%); --mx-g5-ink:#ffb49c;
+}
+@media(prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]) {
+    --mx-canvas:#0c0e1a; --mx-raised:#171a2b; --mx-ink:#f1f2f8; --mx-ink-2:#b3b7cb; --mx-ink-3:#9599b0; --mx-line:#252942; --mx-track:#262a43;
+    --mx-warn:#f4b866; --mx-warn-bg:#2e2312; --mx-good:#55c99e;
+    --mx-j1:#c3c7ff; --mx-j2:#9ba2ff; --mx-j3:#7a82f2; --mx-j4:#5e66d8; --mx-pa1:#5ed3c1; --mx-pa2:#2fa593; --mx-pb1:#ffa184; --mx-pb2:#e07452;
+    --mx-g1:linear-gradient(155deg,#2e275e 0%,#3a2552 55%,#45233f 100%); --mx-g1-ink:#cfc4ff;
+    --mx-g2:linear-gradient(160deg,#3a3016 0%,#3c2618 100%); --mx-g2-ink:#ffd48a;
+    --mx-g3:linear-gradient(160deg,#1b2b4d 0%,#24224f 100%); --mx-g3-ink:#afc2ff;
+    --mx-g4:linear-gradient(160deg,#143a31 0%,#163640 100%); --mx-g4-ink:#7fe0cf;
+    --mx-g5:linear-gradient(160deg,#40241b 0%,#3d2028 100%); --mx-g5-ink:#ffb49c;
+  }
+}
+
+/* ---- The + button: one circle, a plus, no words. Same size and place on every tab that has it. ---- */
+.fab {
+  position:fixed; z-index:8; right:calc(16px + env(safe-area-inset-right, 0px)); bottom:calc(var(--nav-h) + var(--mx-fab-gap));
+  width:var(--mx-fab); height:var(--mx-fab); padding:0; border:0; border-radius:50%; display:grid; place-items:center;
+  background:var(--accent); color:var(--on-accent); cursor:pointer;
+  box-shadow:0 8px 22px -6px color-mix(in srgb, var(--accent) 70%, transparent), 0 2px 5px rgba(15,19,38,.18);
+  transition:transform var(--mx-fast) var(--mx-ease), background var(--mx-fast) var(--mx-ease); -webkit-tap-highlight-color:transparent;
+}
+.fab[hidden], body.signed-out .fab { display:none; }
+.fab:hover { background:var(--accent-hover); }
+.fab:active { transform:scale(.94); }
+.fab:focus-visible { outline:3px solid var(--mx-ink); outline-offset:3px; }
+.fab svg { transition:transform var(--mx-fast) var(--mx-ease); }
+.fab.open svg { transform:rotate(45deg); }
+@media (min-width:700px) { .fab { right:max(24px, calc((100vw - 860px) / 2 - 76px)); } }
+/* Every page scrolls far enough for its last row, amount or button to clear the + and the tab bar. */
+body.fab-on #app { padding-bottom:calc(var(--nav-h) + var(--mx-fab) + var(--mx-fab-gap) + 24px) !important; }
+
+/* Quick Add (Home): a short menu that grows from the + */
+.fab-back { position:fixed; inset:0; z-index:8; background:rgba(15,19,38,.28); }
+.fab-back[hidden] { display:none; }
+.fab-menu {
+  position:fixed; z-index:9; right:calc(16px + env(safe-area-inset-right, 0px)); bottom:calc(var(--nav-h) + var(--mx-fab-gap) + var(--mx-fab) + 14px);
+  width:min(240px, calc(100vw - 32px)); padding:6px; border-radius:22px; background:var(--ind-surface); color:var(--ind-ink);
+  box-shadow:0 10px 30px rgba(15,19,38,.16), 0 2px 6px rgba(15,19,38,.08); transform-origin:100% 100%; animation:mx-pop var(--mx-fast) var(--mx-ease);
+}
+.fab-menu[hidden] { display:none; }
+.fab-menu.calm { animation:none; }
+.fab-menu [role=menuitem] { display:flex; align-items:center; gap:14px; width:100%; min-height:52px; padding:0 14px; border:0; border-radius:16px; background:none; color:inherit; font:600 1rem/1.2 var(--ind-font); text-align:left; cursor:pointer; }
+.fab-menu [role=menuitem] + [role=menuitem] { box-shadow:inset 0 1px 0 var(--ind-line); }
+.fab-menu [role=menuitem]:hover, .fab-menu [role=menuitem]:focus-visible { background:var(--ind-soft); outline:none; box-shadow:none; }
+.fab-menu svg { color:var(--accent); flex:none; }
+@media (min-width:700px) { .fab-menu { right:max(24px, calc((100vw - 860px) / 2 - 76px)); } }
+@keyframes mx-pop { from { opacity:0; transform:scale(.92) translateY(6px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .fab, .fab svg, .fab-menu { transition:none; animation:none; } }
+:root[data-motion="reduce"] .fab, :root[data-motion="reduce"] .fab svg, :root[data-motion="reduce"] .fab-menu { transition:none; animation:none; }
+.iv-hero > .iv-add { margin-top:14px; width:100%; }
+
+/* ---- Primitives for 14C–14E (used by js/ui/primitives.js) ---- */
+.mx-fig { font-family:var(--mx-display); font-weight:650; letter-spacing:-.04em; font-variant-numeric:tabular-nums; line-height:1; }
+.mx-label { font-size:var(--mx-label); color:var(--mx-ink-2); font-weight:500; }
+/* Proportional bar: segment widths are exactly their share; separators are drawn inside, so they add no width. */
+.mx-bar { position:relative; display:flex; overflow:hidden; height:var(--mx-bar-h, 64px); border-radius:var(--mx-r-bar); background:var(--mx-track); }
+.mx-bar > .mx-seg { flex:0 0 auto; height:100%; min-width:0; padding:0; border:0; margin:0; background:var(--c); box-shadow:inset 1.5px 0 0 var(--mx-canvas); cursor:pointer; transition:opacity var(--mx-fast) var(--mx-ease); }
+.mx-bar > .mx-seg:first-child { box-shadow:none; }
+.mx-bar > .mx-seg.mx-open { background:repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--mx-ink-3) 30%, transparent) 5px 6.5px); box-shadow:inset 0 0 0 1.5px var(--mx-ink-3); border-radius:0 var(--mx-r-bar) var(--mx-r-bar) 0; cursor:default; }
+.mx-bar.has-sel > .mx-seg:not([aria-pressed="true"]) { opacity:.22; }
+.mx-bar > .mx-seg:focus-visible { outline:3px solid var(--mx-ink); outline-offset:-3px; }
+.mx-bar.over::after { content:""; position:absolute; top:0; bottom:0; left:var(--mx-full); border-left:2px solid var(--mx-ink); }
+.mx-mark { height:6px; position:relative; } .mx-mark > i { position:absolute; top:0; width:2px; height:6px; border-radius:1px; background:var(--mx-ink); transform:translateX(-1px); }
+/* Ring progress */
+.mx-ring { position:relative; display:inline-grid; place-items:center; } .mx-ring svg { transform:rotate(-90deg); display:block; } .mx-ring > .mx-ring-c { position:absolute; inset:0; display:grid; place-items:center; text-align:center; }
+.mx-ring circle { transition:stroke-dasharray .5s var(--mx-ease); }
+/* List rows: the list is the legend */
+.mx-group + .mx-group { margin-top:var(--mx-section); }
+.mx-gh { display:flex; align-items:center; gap:8px; padding-bottom:6px; font-size:var(--mx-small); font-weight:600; color:var(--mx-ink-3); }
+.mx-gh .mx-t { margin-left:auto; font-variant-numeric:tabular-nums; }
+.mx-row { display:flex; align-items:center; gap:14px; width:100%; min-height:54px; padding:0; border:0; border-top:1px solid var(--mx-line); background:none; color:var(--mx-ink); font:500 var(--mx-body)/1.3 var(--mx-font); text-align:left; cursor:pointer; }
+.mx-row:first-of-type { border-top:0; }
+.mx-row .mx-nm { flex:1; min-width:0; } .mx-row .mx-nm small { display:block; font-size:var(--mx-small); color:var(--mx-ink-3); }
+.mx-row .mx-amt { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.mx-row .mx-strip { width:4px; height:26px; border-radius:2px; flex:none; background:var(--c); }
+.mx-row[aria-pressed="true"], .mx-row[aria-current="true"] { background:var(--mx-track); border-radius:14px; border-color:transparent; }
+/* Shared interactive states */
+.mx-row:hover { background:color-mix(in srgb, var(--mx-track) 60%, transparent); }
+.mx-row:focus-visible, .mx-tap:focus-visible { outline:3px solid var(--accent); outline-offset:2px; border-radius:12px; }
+.mx-row:active, .mx-tap:active { transform:scale(.99); }
+@media (prefers-reduced-motion:reduce) { .mx-row, .mx-bar > .mx-seg, .mx-ring circle { transition:none; } .mx-row:active, .mx-tap:active { transform:none; } }
+:root[data-motion="reduce"] .mx-row, :root[data-motion="reduce"] .mx-bar > .mx-seg, :root[data-motion="reduce"] .mx-ring circle { transition:none; }

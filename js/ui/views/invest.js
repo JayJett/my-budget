@@ -22,7 +22,7 @@ export function view() {
   const S = app.state, w = WORDS[S.viewAs], h = horizon(), ro = readOnly();
   const empty = !!app.C && !(app.C.inv.start > 0) && !(app.C.inv.annual > 0); // nothing to forecast: no $0 chart or $0 milestones
   const hero = `<section class="ind-card iv-hero" aria-live="polite">
-    ${empty ? `<div class="iv-empty"><h2>Nothing invested yet</h2><p class="ind-sub">Add an investment account in Wealth or allocate pay to investments in Budget.</p><span hidden>${K("iv.h.bal")}</span></div>`
+    ${empty ? `<div class="iv-empty"><h2>Nothing invested yet</h2><p class="ind-sub">Add an investment account in Wealth or allocate pay to investments in Budget.</p><span hidden>${K("iv.h.bal")}</span></div>${ro ? "" : `<button class="ind-primary iv-add" type="button" data-nw-new="long">Add an investment account</button>`}`
       : `<p class="ind-kicker">${K("iv.h.lab")}</p>
     <div class="sp-head"><span class="amt ind-amount">${K("iv.h.bal")}</span></div>
     <p class="ind-sub">Illustrative estimate after fees, not a guarantee.</p>

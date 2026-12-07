@@ -131,7 +131,10 @@ export function openPop(anchor, html, handler, { label = "Options" } = {}) {
   const b = anchor.getBoundingClientRect(), w = pop.offsetWidth;
   // opens under its button, lined up with whichever side of the screen the button is on
   const x = b.left + b.width / 2 < window.innerWidth / 2 ? b.left : b.right - w;
-  pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x)) + "px"; pop.style.top = (b.bottom + 6) + "px";
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x)) + "px";
+  // Phase 14B: a button near the bottom (the + button) opens its menu above it, so the menu stays on screen
+  const h = pop.offsetHeight, below = b.bottom + 6 + h <= window.innerHeight - 8 || b.top - 6 - h < 8;
+  pop.style.top = (below ? b.bottom + 6 : b.top - 6 - h) + "px";
 }
 /** Swap what an open menu shows (a sub-list), keeping it open. */
 export function setPopContent(html) {

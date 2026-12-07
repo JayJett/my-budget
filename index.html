@@ -54,10 +54,14 @@
 <nav class="tabs" role="tablist" id="tabs" aria-label="Main navigation"></nav>
 <div class="conn-wrap"><div class="conn" id="conn" hidden></div></div>
 <main id="app"></main>
+<!-- Phase 14B: the contextual + button. Its name and action are set for each tab by js/ui/fab.js. -->
+<div class="fab-back" id="fabBack" hidden></div>
+<div class="fab-menu" id="fabMenu" role="menu" aria-label="Add to your budget" hidden></div>
+<button class="fab" id="fab" type="button" aria-label="Add" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <div class="pop" id="pop" hidden></div>
 <div class="tt" id="tt" aria-hidden="true"></div><!-- visual only: each "?" carries the same words in its aria-label -->
-<dialog id="sheet" class="sheet" aria-label="Settings"></dialog>
-<dialog id="dlg"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="acts"><button class="btn" type="button" id="dlgNo">Keep it</button><button class="btn danger" type="button" id="dlgYes">Remove</button></div></dialog>
+<dialog id="sheet" class="sheet" aria-label="Details"></dialog>
+<dialog id="dlg" aria-labelledby="dlgT"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="acts"><button class="btn" type="button" id="dlgNo">Keep it</button><button class="btn danger" type="button" id="dlgYes">Remove</button></div></dialog>
 <input type="file" id="importFile" accept=".html,.htm,.json" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>

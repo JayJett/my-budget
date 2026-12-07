@@ -16,6 +16,8 @@ import { initHistory } from "./ui/history.js";
 import { initReminders } from "./ui/reminders.js";
 import { initAccent } from "./ui/accent.js";
 import { initBudgetSheets } from "./ui/budget-sheets.js";
+import { initFab } from "./ui/fab.js";
+import { initSheetNames } from "./ui/sheet-a11y.js";
 import { initWealthAdd } from "./ui/wealth-add.js";
 import { initWealthEdit } from "./ui/wealth-edit.js";
 import { initRebalance } from "./ui/rebalance.js";
@@ -47,6 +49,8 @@ initHistory();
 initReminders();
 initAccent();
 initBudgetSheets();
+initFab();
+initSheetNames();
 initWealthAdd();
 initWealthEdit();
 initRebalance(); // after the budget sheets: it chains their redraw hook

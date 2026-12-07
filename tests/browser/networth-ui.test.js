@@ -100,12 +100,12 @@ test("account sheet: balance, name and type save; renaming keeps goals linked; l
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("add (Phase 13C.3 flow): from a group it starts on that side; closing leaves nothing; nothing saves until Add; delete warns about linked goals", { skip }, async () => {
+test("add (Phase 13C.3 flow, via the 14B + button): it asks asset or liability; closing leaves nothing; nothing saves until Add; delete warns about linked goals", { skip }, async () => {
   const { page, errors, ctx } = await nwTab(CASES.mixed);
   const count = async () => Object.keys((await saved(page)).nw.accounts).length;
   const writes = () => fake(page, () => window.__fake.rpcCalls.filter(c => c.name === "apply_budget_ops").length);
   const before = await writes();
-  await page.click('.ex-gh [data-nw-new="owed"]');
+  await page.click('#fab[data-nw-new]'); await page.click('#sheet [data-wa-side="liability"]');
   await page.waitForSelector("#sheet .wa-cats");
   assert.equal(await page.textContent("#sheet .sheet-head h3"), "Add a liability");
   await page.click('#sheet [data-wa-cat="card"]');
@@ -113,7 +113,7 @@ test("add (Phase 13C.3 flow): from a group it starts on that side; closing leave
   await page.click('#sheet [data-sheet="close"]'); await page.waitForSelector("#sheet", { state: "hidden" }); await settle(page);
   assert.equal(await count(), 8, "no empty account left behind");
   assert.equal(await writes(), before, "cancelling saved nothing at all");
-  await page.click('.add-row[data-nw-new]');
+  await page.click('#fab[data-nw-new]');
   await page.waitForSelector('#sheet [data-wa-side="asset"]');
   await page.click('#sheet [data-wa-side="asset"]');
   await page.click('#sheet [data-wa-cat="savings"]');

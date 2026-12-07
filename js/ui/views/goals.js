@@ -86,13 +86,12 @@ function funding(S, grp) {
 
 function section(S, grp, ui, ro) {
   const isPerson = grp.kind !== "ef" && grp.kind !== "joint";
-  const addBtn = ro || grp.kind === "ef" || (grp.kind === "joint" && !anyGoals(S)) ? "" : `<button class="icon-add" type="button" data-goal-new="${esc(grp.key)}" aria-label="Add a goal to ${esc(grp.title)}">+</button>`;
   const body = grp.goals.length ? `<ul class="gl-list">${grp.goals.map((g, i) => card(g, grp, ui, i)).join("")}</ul>` : "";
   if (grp.kind === "ef" && blank(grp.goals[0].saved) && blank(grp.goals[0].target) && !ui.reorder) {
     return `<button class="ind-link gl-ef-setup" type="button" data-edit-goal="ef" data-i="${esc(grp.goals[0].id)}">Set up emergency fund</button>`;
   }
   return `<section class="gl-group ${isPerson ? pc(grp.kind) : grp.kind === "ef" ? "ef" : "joint"}">
-    ${grp.kind === "ef" ? "" : `<div class="ex-gh"><h3>${esc(grp.title)}</h3>${ui.reorder ? "" : addBtn}</div>`}
+    ${grp.kind === "ef" ? "" : `<div class="ex-gh"><h3>${esc(grp.title)}</h3></div>`}
     ${ui.reorder ? "" : K(`gl.${grp.key}.warning`, "gl-fund-alert")}${body}</section>`;
 }
 
@@ -108,14 +107,13 @@ export function view() {
   const head = ui.reorder ? `<div class="b-row sec"><h3>Goal priority</h3><button class="ind-link" type="button" data-reorder aria-pressed="true">Done</button></div>
     <p class="dim small-note">Goals at the top are funded first.</p>` : "";
   const sections = groups.filter(g => ui.reorder ? g.kind !== "ef" && g.goals.length : g.kind === "ef" || g.goals.length).map(g => section(S, g, ui, ro)).join("");
-  const addAny = ro || ui.reorder || !hasGoals ? "" : `<button class="ind-link" type="button" data-goal-new="${firstGoalKey(S)}">+ Add goal</button>`;
   const help = `<details class="help"><summary>How goals are funded</summary><ul>
     <li>The Budget tab decides how much goes to the emergency fund, ${isShared(S) ? "the joint goals fund and each person’s goals pool" : "and to your goals"}. Each goal gets a % of its fund.</li>
     <li>Goals higher in a list are funded first. When a goal is reached, its share moves to the next unfinished goal below it (or above, if it’s last). If every goal is reached, the money shows as spare.</li>
     <li>Saved is money already put aside, in the account you pick. Picking an account doesn’t move any money. The Net worth tab checks the goals in each savings account add up.</li>
     <li>Leave the deadline blank for an estimated finish date, or set one to see whether you’re on track.</li>
   </ul></details>`;
-  return `<div class="ind-finance gl-page"><div class="ind-page-head"><h2 class="sr-only">Goals</h2>${addAny}</div>
+  return `<div class="ind-finance gl-page"><div class="ind-page-head"><h2 class="sr-only">Goals</h2></div>
     <div class="gl-side">${summary}${empty}</div><div class="gl-main">${head}${sections}${!ro && hasGoals && !ui.reorder ? '<button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder goals</button>' : ""}
     ${ui.reorder ? "" : `<details class="ind-card ind-detail gl-pools"${fundingOpen ? " open" : ""}><summary>Funding overview</summary>${seg}${groups.map(g => funding(S, g)).join("")}${combineCard()}${help}</details>`}</div></div>`;
 }

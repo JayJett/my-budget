@@ -95,7 +95,7 @@ test("allocations: short names beside the owner's name, saved names untouched; o
   await closeSheet(page);
   assert.equal((await fake(page, () => window.__fake.budget)).accounts.jpg.name, "Jarden — Personal Goals");
   assert.equal(await page.isVisible('[data-k="acc.js.cov"]'), false, "the status card already says the expenses are covered");
-  await page.click(".b-allocs [data-acc-new]"); await page.waitForSelector('#sheet .bsheet [data-f="name"]:focus');
+  await page.click("#fab[data-acc-new]"); await page.waitForSelector('#sheet .bsheet [data-f="name"]:focus');
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -107,7 +107,7 @@ test("Manage: Rebalance and Reorder in one small menu; Done ends reordering", { 
   await page.click('.ind-page-head [data-rb-open]'); await page.waitForSelector("#sheet .rb");
   await page.click('#sheet [data-rb="close"]'); await page.waitForSelector("#sheet", { state: "hidden" });
   await budgetManage(page, "reorder");
-  assert.equal(await page.locator("[data-b-manage], .b-allocs [data-acc-new]").count(), 0, "just Done while reordering");
+  assert.equal(await page.locator("[data-b-manage], [data-acc-new], #fab:not([hidden])").count(), 0, "just Done while reordering (no + either)");
   await page.click('[data-move="down"][data-i="js"]'); await settle(page);
   assert.deepEqual(Object.values((await fake(page, () => window.__fake.budget)).accounts).sort((a, b) => a.pos - b.pos).slice(0, 2).map(a => a.id), ["ef", "js"]);
   await page.click(".b-allocs [data-reorder]");
