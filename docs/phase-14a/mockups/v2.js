@@ -37,8 +37,8 @@ function home(o = {}) {
   const body = `
   <div style="text-align:center;margin-top:34px">
     <div class="label">Next payday · 3 days</div>
-    <div style="display:flex;justify-content:center;margin-top:18px">${ring(93, 264, 12, "var(--brand)", `<div><div class="fig" style="font-size:58px">$2,400</div><div class="label" style="margin-top:10px;font-size:16px">Aroha · Thu 10 Dec</div></div>`)}</div>
-    <div style="margin-top:16px;font-weight:600"><span class="n">93%</span> planned</div>
+    <div style="display:flex;justify-content:center;margin-top:16px">${ring(93, 216, 12, "var(--brand)", `<div><div class="fig" style="font-size:48px">$2,400</div><div class="label" style="margin-top:8px;font-size:15px">Aroha · Thu 10 Dec</div></div>`, "color-mix(in srgb, var(--warn) 55%, transparent)")}</div>
+    <div style="margin-top:14px;font-weight:600"><span class="n">$2,232</span> planned · <span class="n" style="color:var(--warn)">$168 unplanned</span></div>
   </div>
   <button class="btn" style="margin-top:28px">Plan payday</button>
   <div style="margin-top:40px">
@@ -113,12 +113,12 @@ function expenses(o = {}) {
 const pair = () => `<span style="display:flex"><span class="ini" style="background:var(--a2);box-shadow:0 0 0 2px rgba(255,255,255,.6)">A</span><span class="ini" style="background:var(--s2);margin-left:-6px;box-shadow:0 0 0 2px rgba(255,255,255,.6)">S</span></span>`;
 const one = (l, c) => `<span class="ini" style="background:${c}">${l}</span>`;
 function tileBig(g) {
-  return `<div style="background:${g.bg};border-radius:26px;padding:18px;height:${g.h}px;display:flex;flex-direction:column;color:${g.ink}">
+  return `<div style="background:${g.bg};border-radius:26px;padding:18px;min-height:${g.h}px;display:flex;flex-direction:column;color:${g.ink}">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">${I(g.ic, "width:28px;height:28px")}${g.who}</div><div style="flex:1"></div>
     <div class="fig" style="font-size:44px">${g.p}%</div><div style="font-weight:650;color:var(--ink);margin-top:8px">${g.n}</div><div class="n" style="font-size:13.5px;color:var(--ink-2);margin-top:2px">${g.s} of ${g.t}</div></div>`;
 }
 function tileRing(g) {
-  return `<div style="background:${g.bg};border-radius:26px;padding:18px;height:${g.h}px;display:flex;flex-direction:column;color:${g.ink}">
+  return `<div style="background:${g.bg};border-radius:26px;padding:18px;min-height:${g.h}px;display:flex;flex-direction:column;color:${g.ink}">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">${ring(g.p, 64, 7, g.ink, I(g.ic, "width:24px;height:24px"), "color-mix(in srgb, currentColor 16%, transparent)")}${g.who}</div><div style="flex:1"></div>
     <div style="font-weight:650;color:var(--ink)">${g.n}</div><div class="n" style="font-size:13.5px;color:var(--ink-2);margin-top:2px"><b style="color:${g.ink}">${g.p}%</b> · ${g.s} of ${g.t}</div></div>`;
 }

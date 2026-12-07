@@ -1,6 +1,6 @@
 # Phase 14A.1: less UI, more design
 
-This replaces the visual direction in `README.md` (14A), which was not approved. It is still design only: **no app code, no data and no production changes.** The figures belong to the same made-up Aroha & Sam household and come from the app's own calculation engine.
+This replaces the visual direction in `README.md` (14A), which was not approved. **14A.1 is approved and is the source of truth for 14B–14E.** This document is design only: **no app code, no data and no production changes.** The figures belong to the same made-up Aroha & Sam household and come from the app's own calculation engine.
 
 | Folder | Contents |
 |---|---|
@@ -33,8 +33,8 @@ This replaces the visual direction in `README.md` (14A), which was not approved.
    - Wealth: a balance
 
 ## The FAB (icon-only)
-- **Look:** a 58 px circle with a + only and no text, ever. It's the same size, colour and position on every tab where it appears: 20 px from the right edge and 18 px above the navigation, inside the safe area.
-- **Screen readers:** it has a contextual name: "Add something" (Home), "Add allocation", "Add expense", "Add goal" and "Add asset or debt".
+- **Look:** a 58 px circle with a + only and no text, ever. It's the same size, colour and position on every tab where it appears: 16 px from the right edge and 18 px above the navigation, inside the safe area.
+- **Screen readers:** it has a contextual name: "Add to your budget" (Home), "Add allocation", "Add expense", "Add goal" and "Add asset or debt".
 - **Where it appears:**
 
   | Tab | What + does |
@@ -43,8 +43,8 @@ This replaces the visual direction in `README.md` (14A), which was not approved.
   | Budget, Expenses, Goals, Wealth → Accounts | One action each, so it opens that tab's create sheet directly (same flows as in the 14A migration table, which still applies). |
   | Wealth → Investments and History | Not shown, because there's nothing to create there. |
   | Any tab, for viewers | Not shown. |
-- **Content clearance:** each screen gets enough bottom padding that the last row scrolls clear of the +.
-- **Known compromise:** at rest, the + can sit over a right-aligned amount until you scroll (seen at 320 px). In 14B, the + should hide briefly while the list scrolls and come back when scrolling stops.
+- **Content clearance:** each screen gets enough bottom padding (the measured tab bar + the + + gaps) that the last row, amount or button scrolls clear of the + and the tab bar.
+- **No hiding while scrolling, no expand or collapse.** While you scroll, the + can pass over a row for a moment, as any fixed button does; nothing is ever stuck under it, because every row can scroll clear. 14B tests this at 320, 375, 390 and 430 px and with larger text.
 
 ## Each tab
 For each tab: what's essential at a glance, what supports it, what moves behind a tap, what's removed, the new composition, why it's easier to take in, and whether everything is still reachable.
@@ -58,7 +58,13 @@ For each tab: what's essential at a glance, what supports it, what moves behind 
 | Removed | Greeting · gradient hero · "93% of Aroha's pay has a job. This is a plan…" · the four KPI tiles (planned, unassigned, expenses, goals) · "Yearly bills coming up" · "Needs a look" heading |
 | Repeated elsewhere | Planned and unassigned (Budget), expenses coverage (Expenses), goals saved (Goals) |
 
-**Composition:** a large ring around the amount, whose fill is the share of the pay already planned. Then "93% planned", one button (**Plan payday**), and at most a few quiet rows.
+**Composition:** a ring around the amount, whose fill is the share of the pay already planned. Then one line of two figures, one button (**Plan payday**), and at most a few quiet rows.
+
+**Refined after review:**
+- The ring is **216 px** (was 264), about 18% smaller, so the alerts below it are on the first screen.
+- The ring keeps the amount, the date ("Thu 10 Dec · in 3 days") and the planned progress.
+- **Unplanned is understandable without a paragraph:** the unfilled part of the ring is a visible gap in a warm colour, and the line under the ring reads "**$2,232 planned · $168 unplanned**", with the $168 in the same warm colour as the gap. Tapping it opens Payday plan. No explanation sentence.
+- **Meaningful alerts stay visible:** real problems from `C.issues` (for example "Car rego is $16 behind") stay as rows directly under the button, never behind a tap.
 
 **Why it's easier:** one number, one visual, one action. 26 words on the first screen instead of 74.
 
@@ -89,6 +95,11 @@ For each tab: what's essential at a glance, what supports it, what moves behind 
 
 **Joint vs personal:** shown by hue family and by grouping, without extra labels.
 
+**Refined after review (approved for 14C):**
+- **Proportional values:** every segment is exactly its share of pay. No minimum width, no padding, no rounding of widths.
+- **Small segments are selectable without being exaggerated:** a tap within a minimum target around a sliver selects it (the drawn width stays exact); every segment is also a row in the list below, which is always a full-size target; and the bar is keyboard reachable (arrow keys move between segments). Shared code: `js/ui/primitives.js` (`widths`, `hitIndex`) with unit tests, added in 14B.
+- **Ownership is not the source of contributions.** An allocation's *owner* (joint, Aroha, Sam) decides where it sits in the bar and its colour family. *Who puts money in* comes from the allocation's split, not its owner. For example, joint bills of $1,842 show Aroha $960 / Sam $882 in the sheet because that is the split, and a personal allocation shows only its owner's contribution. The sheet's contribution bar is always drawn from the split figures in `C.rows`, never inferred from the owner.
+
 **Planned vs actual:** Budget never shows a balance, and the sheet says "planned".
 
 **Rebalance:** a single text button in the title row, plus Change amount in the sheet. It's discoverable without competing for attention.
@@ -116,6 +127,11 @@ For each tab: what's essential at a glance, what supports it, what moves behind 
 - A warm panel **only when something is actually short** ("Car rego is $16 behind · Fix").
 - Then groups, each with a coloured name and its fortnight total. Rows show the cost as billed ("$525 /wk"), because that's what people recognise. The fortnight equivalent is in the sheet.
 
+**Refined after review:**
+- **Original billing frequencies are preserved:** a row shows the amount and frequency exactly as entered (weekly, fortnightly, monthly, quarterly, yearly). Nothing is rewritten into the viewing period on the row.
+- **Group totals and conversions are accurate:** each group total is the sum of its rows converted with the same calculation engine as today (`C.rows`), in the period being viewed, and the grand total equals the sum of the group totals to the cent. The sheet shows the per-period conversion for one row.
+- **No extra dashboard cards:** the total, one bar, an optional shortfall panel and the groups. Nothing else is added.
+
 **Why it's easier:** one figure, one bar and three groups. Each row has one amount instead of two. 37 words instead of 79.
 
 **Reachable:**
@@ -140,6 +156,12 @@ For each tab: what's essential at a glance, what supports it, what moves behind 
 - A slim row for reached goals ("New couch $2,400 ✓").
 - **Featured goal:** you choose it; the choice is stored on the device, as in 14A.
 
+**Refined after review (legible at 320 px):**
+- The mosaic is kept.
+- On every tile, the **name, %, saved and target** are readable at 320 px: names wrap to two lines and then end with an ellipsis (the full name is in the sheet and the accessible name); the % never shrinks below 28 px; saved and target use the compact form ("$9.6k of $15k") and wrap under each other if needed.
+- **No clipping or overlap:** tiles grow to fit their content rather than cutting it; the decorative outline icon sits behind the text at low contrast and moves out of the way (or is dropped) when space is tight.
+- **No excess decoration:** one progress treatment per tile, one faint icon at most, no captions or chips.
+
 **Why it's easier:** each card has one way of showing progress, so you compare goals at a glance instead of reading them.
 
 **Reachable:**
@@ -155,6 +177,7 @@ For each tab: what's essential at a glance, what supports it, what moves behind 
 | Behind a tap | Every 13C.3 edit field, links, review dates, earmark detail, valuation dates |
 | Removed | Gradient hero · the separate "What you own" breakdown card (its colours now live inside the Own bar) · the standalone property card · row icons · repeated "Shared · Savings" metadata (sharing is the default; only individual owners get an initial) |
 | Kept on purpose | "Includes $794,000 estimated", the **Est.** tag on each estimated row, and incomplete-value warnings (a group with a blank shows "1 not counted" next to its total; not in this sample) |
+| Preserved from 13C.3 (refined after review) | Ownership labels (initials for individually owned accounts), estimates and the Est. tag, missing-value warnings, home equity and the property–mortgage link, earmark reconciliation, review dates, format 5, and every 13C.3 edit field and behaviour. 14E changes the layout only. |
 
 **Composition:**
 - Text tabs (Accounts / Investments / History).
@@ -233,9 +256,8 @@ Measured by `tools/density.mjs`. It counts visible words, $ or % figures, filled
 2. **The icon-only FAB:**
    - per-tab screen-reader names
    - the Home menu
-   - hide for viewers and on tabs with nothing to create
-   - clearance padding
-   - hide-while-scrolling
+   - hide for viewers, in reorder mode and on tabs with nothing to create
+   - clearance padding (no hide-while-scrolling, no expand-on-scroll)
 3. **One sheet component:**
    - a real `aria-labelledby` (ending "Settings" for every sheet)
    - focus in and back
@@ -252,4 +274,4 @@ Measured by `tools/density.mjs`. It counts visible words, $ or % figures, filled
 
 The screens follow in 14C (Budget), then 14D (Home and Goals), then 14E (Expenses and Wealth), each as its own draft PR.
 
-**Not yet decided:** whether Concept B is approved as the Budget centrepiece. 14A.1 explores it further but doesn't assume approval.
+**Decided:** the proportional stacked bar is approved as the Budget centrepiece for 14C.

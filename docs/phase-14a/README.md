@@ -1,6 +1,6 @@
 # Phase 14A: Indigo Expressive design proposal
 
-> **Superseded visually by [Phase 14A.1](REVISION-14A1.md).** The 14A visual direction below was not approved: it was too crowded, and the FAB had text labels. The audit, the FAB migration table, the terminology table and the data constraints in this document still apply. The visuals, the design-system styling and the 14B plan are replaced by 14A.1.
+> **Superseded visually by [Phase 14A.1](REVISION-14A1.md), which is the approved source of truth.** The 14A visual direction (gradient heroes, KPI tiles, labelled FAB) was not approved and is not built. This file keeps what still applies: the audit, the FAB migration table, the terminology table and the data constraints. The FAB, data-visualisation, motion and layout sections below have been updated to match 14A.1 and what 14B builds; 14A's own page layouts are removed. Where anything here disagrees with `REVISION-14A1.md`, the revision wins.
 
 **What this is:** an audit and design exploration only. This PR changes **no app code, no database and nothing in production.** Everything is in `docs/phase-14a/`.
 
@@ -91,53 +91,11 @@
 ## 3. Indigo Expressive design system (proposal)
 The principle: **expressive in shape and colour, calm in words.** Every colour use has a label, every chart has a text alternative, and every tab shares the same skeleton: **title → hero visual → grouped cards → details on tap.**
 
-### Typography
-- **Font:** the system font stack (SF Pro on iPhone, Segoe/Roboto elsewhere).
-  - Today's CSS names Inter, but Inter is never loaded (V), so the app already uses system fonts.
-  - Keeping the system stack means no font download, offline-safe, and Dynamic Type support on iOS.
-- **Scale:**
-
-  | Style | Size and weight |
-  |---|---|
-  | Display (heroes) | 44/1.0, weight 800, tracking −0.035em, tabular figures |
-  | Title | 30/1.05, weight 800 |
-  | Section | 17, weight 750 |
-  | Body | 15 |
-  | Meta | 13 |
-  | Micro | 12 (minimum) |
-- **Numbers:** always `tabular-nums`. Cents are shown only where the source has cents (expenses), so the Budget shows whole dollars as today.
-- **Dynamic text:** sizes are in rem, and cards reflow to a single column above 130% text. The FAB label hides at 320 px or with large text.
-
-### Colour
-- **Brand:** keep indigo `#414CC5`. The hero gradient is `#3B45C2 → #5847CC → #8656D3`; white text passes at 4.9–6.6:1.
-- **Allocation roles** (categorical, each colour paired with an icon and name):
-
-  | Role | Colour |
-  |---|---|
-  | Bills & spending | indigo |
-  | Emergency fund | amber `#B97400` |
-  | Joint goals | magenta |
-  | Investments | violet |
-  | Personal | **the person's own colour** (spending solid, goals striped) |
-  | Not assigned | grey, hatched and outlined |
-- **Personal accents:** the existing person colours (`--c-teal`, `--c-coral`…) identify *who* everywhere: chips, the Aroha/Sam brackets under the bar, and the personal allocation segments.
-- **Pastels:** six pastel tile backgrounds (lilac, mint, peach, sky, butter, rose) for goals and quick-add tiles, each with a dark-mode variant.
-- **Semantic:** good / warn / bad, always with an icon and a word ("On track", "Behind", "Covered"), and always with a soft background variant.
-- **Contrast:** all text tokens pass 4.5:1 on cards and canvas in both themes, and all chart colours pass 3:1 against the card (`contrast.md`). Two colours failed the first pass and were corrected: amber was 2.53 and is now 3.78; "good" text was 4.42 on canvas and is now 5.49.
-- **Light and dark:** every token has a dark value tuned separately (brighter mark colours, deeper surfaces), not inverted.
-
-### Surfaces and shapes
-- **Radius hierarchy:** hero 28 → card 22 → tile 18 → inner 14 → chip/pill 999.
-- **Card variety:**
-  - hero (gradient or white with large figures)
-  - wide accent card (coloured left edge)
-  - grid tile (coloured top edge)
-  - pastel tile (goals)
-  - list card
-- **Elevation:** light mode uses a soft two-layer shadow. Dark mode uses no shadow and relies on lightness steps.
+### Typography, colour and surfaces
+Replaced by 14A.1. The 14A type scale (weight 800 display), gradient heroes, role colours, pastel quick-add tiles and card radius hierarchy are **not** used. The approved tokens are in [`REVISION-14A1.md`](REVISION-14A1.md) (rules 5 and 6: one surface style; indigo = joint, teal = Aroha, coral = Sam; amber = attention; colour plays on Goals only) and, from 14B, in `css/indigo.css` as `--mx-*` variables, light and dark. The system font stack stays (no font download). Contrast results: `contrast-v2.md`.
 
 ### Data visualisation rules
-1. **The maths is visible:** every bar or ring segment equals its figure, and figures always sit next to the visual. Segments shorter than 5 px are padded to 5 px; their exact value is in the card and in the aria label.
+1. **The maths is visible:** every bar or ring segment is exactly its share, with no minimum width and no padding. A tiny allocation stays tiny. It is still easy to select: a tap near a sliver selects it (a minimum touch target around it, without drawing it bigger), every segment is also a row in the list below, and the bar is keyboard reachable. Its exact value is in its row and in the aria label.
 2. **Never colour alone:** text labels, hatching for "not assigned" and "spare", stripes for personal goals, and the Joint / Aroha / Sam brackets.
 3. **Every chart has a text alternative:** a `role="img"` label listing every value, plus the cards or legend as the visible equivalent.
 4. **Plan, not transactions:** visuals say "planned", "set aside" or "saved (you told us)". Nothing says "moved", "paid" or "transferred".
@@ -147,39 +105,38 @@ The principle: **expressive in shape and colour, calm in words.** Every colour u
 - **Small and purposeful:**
   - sheets slide up in 240 ms
   - the selected segment lifts
-  - the FAB morphs from a labelled pill to a round button on scroll
+  - the + turns into × while its Home menu is open
   - goal rings draw once on first view
 - **Reduced motion:** with `prefers-reduced-motion` or the app's own motion setting, everything appears in place with no transforms (same as today's `motion.js`).
 
 ### Layout
 | Width | Behaviour |
 |---|---|
-| 320 | 12 px gutters, hero chips wrap under the amount, round FAB only |
+| 320 | 12 px gutters; the same round + as every other width |
 | 375–390 | Reference layout, 16 px gutters, 2-column tiles |
 | 430 | Same layout, more breathing room |
 | Tablet ≥ 768 | 2-column content, sheets become centred dialogs |
-| Desktop ≥ 1200 | Left rail navigation, create button in the rail, selection opens a right-hand detail panel instead of a sheet (`shots/budget-desktop-*.png`) |
+| Desktop ≥ 1200 | Wider content column; the + sits just beside the content column, not in the far corner |
 
 - **Safe areas:** `env(safe-area-inset-*)` on the nav, FAB and sheets.
-- **FAB clearance:** content gets bottom padding of nav + 96 px so the last card can scroll clear of the FAB.
-- **Keyboard:** the FAB hides while the on-screen keyboard is open (detected with visualViewport), and sheets scroll the focused field into view.
+- **+ clearance:** every page gets bottom padding of the tab bar's measured height + the + (58 px) + 18 px + 24 px, so the last row, amount or button always scrolls clear of the + and the tab bar. The tab bar's real height is measured, so it still works when larger text makes the bar taller.
+- **No hiding tricks:** the + does not hide while scrolling and does not collapse or expand. Sheets are modal and cover it while they're open.
 
 ---
 
 ## 4. Contextual FAB: interaction map and migration
 
 ### Behaviour
-- **Position:** bottom-right, 16 px from the edge and 16 px above the nav, inside the safe area.
-- **Size:** 56 px tall. At the top of a tab it shows a short label ("+ Expense"). After scrolling down 120 px it collapses to a round 56 px "+" and expands again on scroll up. At 320 px or with large text it is always round.
-- **Name:** the accessible name is always the full action ("Add expense") whatever the visual state.
-- **Keyboard order:** the FAB comes in the DOM right after the tab heading, so keyboard and screen-reader users reach it early even though it's drawn at the bottom.
-- **Focus:** it opens a sheet with focus on the sheet heading, and the dialog gets a real `aria-labelledby` (which fixes "Settings"). On close, focus returns to the FAB. After a successful add, focus moves to the new row and a toast says "Added Electricity · Undo".
-- **Unsaved input:** closing a sheet with typed input asks "Discard this expense?", as the expense picker and Rebalance already do.
+- **Look:** one 58 px circle with a + icon only. No visible text, ever. No expand or collapse on scroll.
+- **Position:** bottom-right, 16 px from the edge (plus the safe area) and 18 px above the tab bar, the same on every tab that has it.
+- **Name:** a contextual accessible name: "Add to your budget" (Home), "Add allocation", "Add expense", "Add goal", "Add asset or debt".
+- **Keyboard order:** after the page content, before the menus.
+- **Focus:** each create flow keeps its existing focus (the name field for allocations, expenses and goals; the first choice in Add asset or debt). Every sheet is announced by its own title (`aria-labelledby`, which fixes "Settings"). On close, focus returns to the +.
+- **Unsaved input:** the existing behaviour is kept: closing a brand-new blank item leaves nothing behind, Add asset or debt saves nothing until Add, and the flows that already ask before discarding still do.
 - **Hidden when:**
   - you're a viewer
   - reorder mode is on
-  - a sheet is open
-  - the keyboard is open
+  - the setup guide is showing, or you're signed out
   - the screen has nothing to create (Wealth → Investments and History)
 
   Offline it stays visible, because adds already queue and sync.
@@ -188,9 +145,9 @@ The principle: **expressive in shape and colour, calm in words.** Every colour u
 ### Per tab
 | Tab | FAB action | Opens |
 |---|---|---|
-| Home | **Add** | Quick Add sheet: Expense · Goal · Allocation · Asset or debt (each goes to the same flow as on its own tab). Only existing features. |
+| Home | **Add to your budget** | A short Quick Add menu: Expense · Goal · Allocation · Asset or debt. Each item goes to its tab and starts the same flow as the + there. Only existing features. |
 | Budget | **Allocation** | Today's new-allocation flow (blank allocation → account sheet), styled as a sheet with a Cancel that removes the blank row (existing behaviour). |
-| Expenses | **Expense** | Category-first sheet: the 8 existing template groups (Housing, Utilities, Everyday, Insurance, Subscriptions, Car, Repayments, Family & pets) → template chips → name, amount, how often, kind (Fixed / Flexible / Yearly + due month), with a live "= $x per fortnight" preview. "Something else" is a blank form, and "Add several at once" opens today's picker. If a type filter is on, that type is preselected. |
+| Expenses | **Expense** | Today's expense sheet (starts as Flexible; Fixed or Yearly is chosen in the sheet). The billing frequency you enter is kept as entered. A category-first sheet is a later option (14E), not part of 14B. |
 | Goals | **Goal** | When more than one pot is funded, asks "Whose goal?" (Joint / Aroha / Sam), the same as today's pick pop-up; otherwise goes straight to the goal sheet. |
 | Wealth → Accounts | **Asset or debt** | The 13C.3 picker unchanged (own/owe → category tiles → short form; nothing saved until you submit). |
 | Wealth → Investments, History | hidden | Nothing to create. Investments' empty state gains a real "Add an investment account" button that opens the picker at Investments. History keeps "Save snapshot" in the page. |
@@ -204,15 +161,15 @@ The principle: **expressive in shape and colour, calm in words.** Every colour u
 | Budget "Rebalance" link `[data-rb-open]` | **"Rebalance" pill in the title row**, plus "Change amount" in the allocation sheet (opens Rebalance preselected) | ✓ |
 | Budget welcome "Use the setup guide" / "Import" | Unchanged (empty budget only) | ✓ |
 | Expenses page head "+ Add expense" `[data-sp-new]` | **Expenses FAB** | ✓ |
-| Expenses "+" per type (×3) | Removed; **FAB with the type preselected from the filter chip** | ✓ |
-| Expenses "Choose suggested expenses" `[data-xp-open]` | "Add several at once" inside the FAB sheet | ✓ |
+| Expenses "+" per type (×3) | Removed; **FAB**, with the type chosen in the sheet | ✓ |
+| Expenses "Choose suggested expenses" `[data-xp-open]` | Kept in the page (it adds several at once, which the + doesn't) | ✓ |
 | Expenses empty state "Choose from common expenses" | Unchanged (an empty-state call to action is the only content, so it isn't a duplicate) | ✓ |
 | Goals page head "+ Add goal" `[data-goal-new]` | **Goals FAB** | ✓ |
 | Goals "+" per group (×2–4) | Removed; the FAB asks "Whose goal?" | ✓ |
-| Goals empty "Add a goal" | Empty-state "Create a goal" (the FAB shows as round only) | ✓ |
+| Goals empty "Add a goal" | Kept (an empty-state call to action); the + is there too | ✓ |
 | Goals "Set up emergency fund" | The emergency-fund tile shows "Set a target" (this is an edit, not a create) | ✓ |
 | Wealth "+ Add" `[data-nw-new]` | **Wealth FAB** | ✓ |
-| Wealth "+" per group (×5) | Removed; the picker's category tiles are one tap | ✓ |
+| Wealth "+" per group (×5) | Removed; the picker asks asset or liability, then shows its category tiles | ✓ |
 | Wealth empty "+ Add an account" | Unchanged | ✓ |
 | Investments empty state (no button today) | **New** button opens the picker at Investments | ✓ (fixes a dead end) |
 | History "Save snapshot" | Unchanged, in the page | ✓ |
@@ -230,122 +187,18 @@ The principle: **expressive in shape and colour, calm in words.** Every colour u
 - An icon-only "+" is less discoverable than a labelled link.
 - On Home, "+" is ambiguous: add *what*?
 
-**Mitigations in this proposal:**
-- the label at rest
-- collapse on scroll
-- bottom padding so nothing is permanently hidden
-- the Home FAB opens a labelled choice
+**Mitigations (14A.1):**
+- a clear contextual name for screen readers on every tab
+- bottom clearance so nothing is ever left under the + (tested at 320, 375, 390 and 430 px, and with larger text)
+- on Home, the + opens a short menu whose items are labelled
+- empty states keep their own labelled button
 
-**Recommendation:**
-- Keep the FAB on Budget, Expenses, Goals and Wealth.
-- Treat the Home FAB as **optional**: prototype it in 14B and keep it only if it helps in a hallway test. Home is the newcomer's starting point, which is the argument for it.
+**Decision:** the + is on Home, Budget, Expenses, Goals and Wealth → Accounts. It has no text label and no scroll behaviour.
 
 ---
 
-## 5. Revised information hierarchy
-| Tab | 1 · Hero | 2 · Supporting | 3 · On tap |
-|---|---|---|---|
-| **Home** | Next payday: who, amount, date, "in N days", **a plan meter for that pay** ("$2,232 planned · $168 spare", with "nothing has been moved yet"), and "Open payday plan" | The other person's payday. Four tiles: Planned, Not assigned, Expenses (covered?), Goals saved. **Needs a look** (from `C.issues`). Yearly bills coming up (from sinking items, the only dated data) | Each tile goes to its tab; Needs-a-look rows open the fix |
-| **Budget** | Pay each fortnight + **the interactive stacked bar** with Joint / Aroha / Sam brackets + the "Not assigned" callout with Assign | Allocation cards in the same order and colours as the bar (Bills & spending card shows its expense coverage). Payday plan. "More about this plan" (pay details, fair split, money flow) | Allocation sheet: amount, % of pay, who puts in, what it covers, Edit / Change amount |
-| **Expenses** | Planned expenses + bar (Fixed, Flexible, Yearly, Spare) against Bills & spending, with a Covered/Short chip | Filter chips (All / Fixed / Flexible / Yearly). Yearly bills as progress cards. Fixed bills and Flexible costs lists | Expense sheet (unchanged fields) |
-| **Goals** | Featured goal (gradient, big %, saved of target, deadline, status, + per fortnight) | Total saved line. Varied tiles (wide for the emergency fund, tall for a big goal, square for others, a small "Reached" tile) with % rings, saved of target and status visible | Goal sheet: ring, still to save, each fortnight, deadline, where the money comes from, Kept in, Feature toggle, Edit |
-| **Wealth** | Net worth + own/owe bars + estimate note | Composition bar. Property & equity card. Groups (Cash & savings, Investments, KiwiSaver, Other, You owe) with differentiated icons | The 13C.3 edit sheets unchanged |
-
-**Removed or condensed explanatory text** (still available on tap, never deleted):
-- the "How goals are funded" bullets
-- the "How it works" (8 bullets)
-- the Fair split paragraph
-- the repeated "Manually entered balances"
-
-These move into "About" rows inside the relevant sheet.
-
-**Data honesty notes:**
-- **Pay-cycle timeline:** regular expenses have no due date (only yearly sinking items have a due month), so Home shows paydays and yearly bills only. A full bill calendar would need a new field (a format change), which is **out of scope**.
-- **Expense categories:** stored expenses have no category field. The Add flow uses the template groups, but the list stays grouped by kind (Fixed / Flexible / Yearly). Grouping by category later would need a stored field: a separate decision.
-
----
-
-## 6. Budget concepts
-All three use the same data, the same flow (see pay → see split → spot not-assigned/over → select → see amount and who and what → Change amount (Rebalance) or Edit → back) and no dragging.
-
-| | **A · Allocation ring** (`shots/budget-a-*`) | **B · Stacked bar + expressive cards** (`shots/budget-*`, recommended) | **C · Money blocks** (`shots/budget-c-*`) |
-|---|---|---|---|
-| Idea | Donut with the selected allocation in the centre; legend list below | One 100% bar of pay, Joint/Aroha/Sam brackets, hatched "not assigned" at the end; cards below in bar order | Treemap: each block's area is its share of pay |
-| Time to understand | Medium: angles are hard to compare; the centre helps | **Fast**: left-to-right reading; lengths are easy to compare; brackets tell the couple story | Fast for big blocks, poor for small ones |
-| Tiny or zero amounts | Thin slivers; hard to tap | 5 px minimum segment, exact value in its card; zero allocations are listed under the bar as "Nothing planned" | Small blocks crush their text (see the $192 and $147 blocks in the mockup) |
-| Over-allocation | Awkward (a ring can't exceed 100%) | **Natural**: the bar runs past a 100% marker in red stripes, with "Planned $X more than pay" | Awkward: the total area is fixed |
-| Accessibility | A circular reading order is hard to describe | Linear order = reading order = card order; easy aria label | 2D layout has no obvious reading order |
-| 320 px | Ring shrinks to ~200 px; OK | Good (verified: `shots/budget-320-light.png`) | Blocks become too small |
-| Distinctiveness | Common | Distinctive when combined with the bracket row and expressive cards | Most distinctive |
-| Complexity | Medium (SVG arcs, hit-testing) | **Low** (flex segments, same data as cards) | High (layout algorithm, resize handling) |
-| Compatibility | Replaces donuts | Reuses rows, Rebalance and Fill as they are | Needs new interaction patterns |
-| **Score /50** | 30 | **44** | 29 |
-
-**Recommendation: B.** It shows the whole pay at a glance, handles not-assigned and over-allocation honestly, stays readable at 320 px, and maps one-to-one onto existing behaviour. The ring and the blocks remain good *secondary* visuals for "More about this plan" if wanted later.
-
-The scores sum ten 1–5 ratings: time to understand, primary-action discoverability, ease of the payday plan, financial clarity, cognitive load, accessibility, distinctiveness, small screens, complexity (5 means simplest) and compatibility.
-
-| | A | B | C |
-|---|---|---|---|
-| Understand | 3 | 5 | 3 |
-| Discoverability | 3 | 4 | 3 |
-| Payday plan | 3 | 5 | 3 |
-| Financial clarity | 3 | 5 | 3 |
-| Cognitive load | 3 | 4 | 3 |
-| Accessibility | 2 | 5 | 2 |
-| Distinctiveness | 2 | 4 | 5 |
-| Small screen | 4 | 4 | 2 |
-| Complexity | 3 | 4 | 2 |
-| Compatibility | 4 | 4 | 3 |
-| **Total** | 30 | 44 | 29 |
-
-**The B selected state** (`shots/budget-selected-*`): tapping a segment or card dims the other segments and opens the allocation sheet. The sheet shows:
-- the amount and % of pay
-- **who puts in** (Aroha $960 = 40% of pay, Sam $882 = 42%)
-- **what it covers** (Fixed / Flexible / Yearly / Spare)
-- the note "A plan for each payday. Moni doesn't move money: you move it in your bank."
-- **Edit details** and **Change amount** (opens Rebalance with this allocation chosen)
-
-**Keeping the distinctions clear:**
-- planned allocation (the bar)
-- not assigned (hatched)
-- over-allocated (red stripes past 100%)
-- goal earmarks (the Goals tab: "saved, you told us")
-- real account balances (Wealth only)
-
-The Budget tab never shows account balances.
-
----
-
-## 7. Goals redesign (`shots/goals-*`, `goals-detail-*`, `goals-empty-*`)
-- **Featured card:**
-  - a gradient from magenta through violet to indigo, with white text at 4.66–6.59:1
-  - goal name and icon
-  - **big %**, then "$3,400 of $8,000 saved"
-  - deadline chip
-  - status ("On track for Sep 2027") and "+$243 each fortnight"
-  - a 20-square segmented indicator, decorative, since the % is already text
-- **Choosing the featured goal:**
-  - It's user-selected with "Feature this goal" in the goal sheet.
-  - The default is the nearest deadline; if no goal has a deadline, the goal closest to done.
-  - **Storage:** store the choice on the device (localStorage, per household) so **no data-format change** is needed. Sharing the choice between partners would need a stored field: a separate decision.
-- **Tiles:**
-  - wide (emergency fund, with a bar)
-  - tall (the biggest-target goal, with a large ring)
-  - square (others)
-  - full-width "Reached" tile
-  - pastel backgrounds, with ownership chips (Joint / Aroha / Sam)
-  - **saved of target, % and status visible without opening anything**
-- **Honesty:** a footnote says "'Saved' is what you've told Moni is already in savings. Each pay plans to add more." No amounts are invented: the figures are exactly `saved`, `target`, `goalStatus()` and the `allocGoals` per-period amount.
-- **Detail sheet:**
-  - ring and saved
-  - still to save, each fortnight, deadline
-  - "where the $243 comes from" (Aroha $129.60, Sam $113.40, from the existing split shares)
-  - Kept in (account and earmark state)
-  - Feature toggle and Edit goal
-- **Empty state:** "What are you saving for?" with Create a goal and suggestion chips (prefill names only, no amounts).
-
----
+## 5–7. Page layouts (removed)
+The 14A page layouts (the per-tab hierarchy, Budget concepts A/B/C with hero cards and allocation cards, and the Goals featured-card-plus-grid design) were not approved and have been removed from this document. The approved per-tab layouts, and what was removed from each tab and why, are in [`REVISION-14A1.md`](REVISION-14A1.md) under "Each tab". The 14A screenshots stay in `shots/` and `compare/` only as the record of what was rejected.
 
 ## 8. Terminology: one word per idea
 | Today (several variants) | Proposed |
@@ -368,24 +221,22 @@ The Budget tab never shows account balances.
 
 ---
 
-## 9. Phases 14A–14F (proposed; only 14A is authorised)
+## 9. Phases 14A–14F (updated for 14A.1)
 Each phase is a separate draft PR with screenshots, all suites green (unit, browser, SQL), and no schema or production changes.
 
 | Phase | Scope | Acceptance criteria |
 |---|---|---|
-| **14A** (this PR) | Audit, design system, concepts, mockups, plan | Docs and mockups only; no app code; side-by-side current vs proposed for each tab |
-| **14B** Foundations | Tokens in CSS (light/dark), the FAB component, the shared sheet (with a correct `aria-labelledby` for every sheet), sheet focus and discard handling, chip/tile/card primitives, scroll padding, the keyboard-hide rule | The FAB is on all tabs per the map; every old add control is either migrated or still reachable (a browser test per row of the migration table); viewers see no FAB; screen readers announce sheets by name; existing tests pass unchanged except selectors deliberately moved |
-| **14C** Budget | Stacked bar + brackets + Not assigned callout + allocation cards + selection sheet + Rebalance pill + over-allocation display | Bar segments equal `C.rows` amounts exactly (unit test against calc); the aria label lists every value; over-allocation shown past 100%; Fill and Rebalance behave identically (same commits, same undo); 320/390/430/desktop screenshots |
-| **14D** Home + Goals | Home hero plan meter, tiles, Needs a look (`C.issues`), yearly bills; Goals featured card, tiles, detail sheet, device-local featured choice, empty state | Every figure traces to existing calc fields; nothing says money moved; % and status visible on every goal tile; milestone toasts unchanged |
-| **14E** Expenses + Wealth | Expenses hero bar, filter chips, yearly cards, category-first add sheet (templates); Wealth hero, own/owe bars, composition bar, property and equity card, Investments empty-state button | Expense add saves the same fields (amount, period, type, due, aside) as today; picker still atomic; Wealth figures equal `C.nw` exactly incl. estimates and incomplete; format-5 tests pass |
+| **14A / 14A.1** (design PR) | Audit, design system, concepts, mockups, plan; then the 14A.1 redesign | Docs and mockups only; no app code; side-by-side current vs 14A vs 14A.1 for each tab |
+| **14B** Foundations | `--mx-*` tokens (light/dark), type, spacing, the icon-only + (contextual names, Home Quick Add menu, hidden for viewers / reorder / nothing to create), clearance padding, every sheet named by its title, proportional bar / ring / row primitives, shared interactive states, reduced motion | The + replaces the old inline add buttons and every create flow is reachable (a browser test per path); viewers see no +; sheets announced by title; nothing ends up under the + or tab bar at 320/375/390/430 px and with larger text; no page layout changes |
+| **14C** Budget | The 14A.1 Budget: Pay, one exactly proportional bar, group names, "$294 unplanned · Assign", list grouped Joint / Aroha / Sam, selected sheet with contributions from the split (not the owner), Rebalance | Bar segments equal `C.rows` amounts exactly (unit test against calc); small segments selectable by tap tolerance, list row and keyboard; Fill and Rebalance behave identically (same commits, same undo); 320/390/430/desktop screenshots |
+| **14D** Home + Goals | Home: 216 px ring, "planned · unplanned" line, Plan payday, alerts from `C.issues`. Goals: featured card and pastel mosaic, legible at 320 px | Every figure traces to existing calc fields; nothing says money moved; name, %, saved and target readable at 320 px with no clipping; milestone toasts unchanged |
+| **14E** Expenses + Wealth | Expenses: total, used-vs-spare bar, shortfall panel only when short, groups with rows as billed. Wealth: net worth, own/owe bars on one scale, groups as legend, equity in the home row | Original billing frequencies shown as entered; group totals and conversions equal `C.rows` to the cent; Wealth figures equal `C.nw` exactly incl. estimates, missing values and equity; all 13C.3 and format-5 tests pass |
 | **14F** Accessibility, testing, polish | axe-core runs on every tab and sheet, keyboard walkthrough, VoiceOver script, 200% text, reduced motion, colour-blind simulation, real-iPhone checklist | Zero axe violations at AA; documented manual checks (real-iPhone results reported only once actually done by you) |
 
 ---
 
-## 10. What to prototype first
-1. **Budget concept B with its selection sheet** (in 14B/14C). It's the core payday story and the highest-value, highest-risk change.
-2. **The FAB with the category-first Add Expense sheet.** This tests the FAB idea, the shared sheet, focus and discard on the most-used create flow, and whether the Home FAB earns its place.
-3. **The Goals featured card + tiles.** Mostly visual and low risk; a good showcase of the expressive direction.
+## 10. Order
+14B (foundations) first, then 14C (Budget), 14D (Home and Goals), 14E (Expenses and Wealth) and 14F (accessibility and polish), each as its own draft PR.
 
 ---
 
