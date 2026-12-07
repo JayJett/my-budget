@@ -82,7 +82,11 @@ export function initEvents() {
       else if (l === "pp" && f === "freq") item.freq = v;
       else {
         if (l === "nw" && f === "name") { const old = item.name; allGoals().forEach(g => { if (old && g.account === old) g.account = v; }); }
-        setPath(item, f, v);
+        // Phase 13C.3: balances are kept to the cent, and a new estimate is dated today (you can change the date)
+        if (l === "nw" && f === "balance") {
+          setPath(item, f, typeof v === "number" ? Math.round(v * 100) / 100 : v);
+          if (item.est === true && !blank(v) && item.balance !== null) item.valued = ymd(app.today);
+        } else setPath(item, f, v);
       }
     }
     changed();
@@ -177,12 +181,17 @@ export function initEvents() {
       const L = list(dl.dataset.del), i = L.findIndex(x => x.id === dl.dataset.i); if (i < 0) return;
       // A net-worth account that goals point at: say which goals, and what happens to them (nothing is deleted with it)
       const used = dl.dataset.del === "nw" && !blank(L[i].name) ? allGoals().filter(g => !blank(g.name) && g.account === L[i].name).map(g => g.name) : [];
+      // A property with mortgages linked to it: the mortgages stay (and are still counted), just unlinked
+      const tied = dl.dataset.del === "nw" && L[i].type === "Property" ? L.filter(m => m.type === "Debt" && m.property === L[i].id) : [];
       const msg = used.length ? `${used.length === 1 ? `The goal “${used[0]}” uses` : `${used.length} goals (${used.join(", ")}) use`} this account. ${used.length === 1 ? "It keeps its" : "They keep their"} saved amounts, but you’ll need to pick another savings account on the Goals tab. The balance will be cleared for everyone in the household.`
+        : tied.length ? `${tied.length === 1 ? `The mortgage “${tied[0].name || "Unnamed"}” is` : `${tied.length} mortgages are`} linked to it. ${tied.length === 1 ? "It stays, and is still counted in what you owe," : "They stay, and are still counted in what you owe,"} but won’t be linked to a property. Its value will be cleared for everyone in the household.`
         : "Its numbers will be cleared for everyone in the household.";
-      if ((rowHasData(L[i]) || used.length) && !(await confirmDel(`Remove “${L[i].name || "this row"}”?`, msg))) return;
+      if ((rowHasData(L[i]) || used.length || tied.length) && !(await confirmDel(`Remove “${L[i].name || "this row"}”?`, msg))) return;
       if (!store?.isActive() || readOnly()) return;
       const current = list(dl.dataset.del), index = current.findIndex(x => x.id === dl.dataset.i);
       if (index < 0) return;
+      const gone = current[index];
+      if (dl.dataset.del === "nw" && gone.type === "Property") current.forEach(m => { if (m.type === "Debt" && m.property === gone.id) delete m.property; });
       current.splice(index, 1); changed({ full: true }); return;
     }
     const mv = e.target.closest("[data-move]");

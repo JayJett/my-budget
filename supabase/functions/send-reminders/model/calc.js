@@ -5,6 +5,7 @@
 import { n, blank, is100, parseDate, addDays, daysBetween } from "./util.js";
 import { perYear, periodDays, addPeriods, WORDS } from "./periods.js";
 import { money, m0, monthYear, possessive } from "./format.js";
+import { netWorth } from "./wealth.js";
 
 /* ---------- goals: finished goals pass their share to the next unfinished goal ---------- */
 /** goals: the goal list in priority order. base: what each goal gets before roll-over (null = no amount).
@@ -163,9 +164,10 @@ export function compute(S, today) {
   C.fairVerdict = fairVerdict(C);
 
   // net worth
-  const nw = S.nw.accounts, sumNW = t => nw.filter(a => a.type === t).reduce((s, a) => s + n(a.balance), 0);
-  C.nw = { op: sumNW("Operating"), sav: sumNW("Savings"), inv: sumNW("Investment"), sup: sumNW("Super"), debt: sumNW("Debt") };
-  C.nw.assets = C.nw.op + C.nw.sav + C.nw.inv + C.nw.sup; C.nw.net = C.nw.assets - C.nw.debt; C.nw.cash = C.nw.op + C.nw.sav;
+  // (Phase 13C.3) one calculation for every screen, in whole cents: every account counted once, on one
+  // side; blank values and unknown types are left out AND reported (C.nw.blank / uncounted / complete).
+  const nw = S.nw.accounts;
+  C.nw = netWorth(nw);
   const allGoals = [S.goals.ef, ...S.goals.joint, ...Object.values(S.goals.personal).flat()];
   C.earmark = {};
   nw.forEach(a => { C.earmark[a.id] = allGoals.filter(g => g.account === a.name && !blank(a.name)).reduce((s, g) => s + n(g.saved), 0); });

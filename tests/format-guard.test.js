@@ -3,7 +3,7 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { createStore, CACHE_PREFIX } from "../js/sync/store.js";
-import { VERSION, blankBudget, toStored, fromStored, normalise, formatOf, isNewerFormat, isNewerFormatError, NewerFormatError } from "../js/model/schema.js";
+import { VERSION, FORMAT_BASE, blankBudget, toStored, fromStored, normalise, formatOf, isNewerFormat, isNewerFormatError, NewerFormatError } from "../js/model/schema.js";
 import { migrate } from "../js/model/migrate.js";
 import { applyOps, diff } from "../js/sync/ops.js";
 import { trendPoints } from "../js/model/snapshots.js";
@@ -117,7 +117,7 @@ test("a newer budget is never converted backwards: migrate, fromStored and norma
 });
 
 test("older and current budgets still open, and converting them keeps fields this app doesn't know", () => {
-  assert.equal(migrate(RICH_V3).version, VERSION);
+  assert.equal(migrate(RICH_V3).version, FORMAT_BASE); // (13C.3) converted budgets start at format 4: 5 only once they use something new
   const doc = V4(), s = migrate(doc), back = toStored(s);
   assert.deepEqual(back.extraTop, doc.extraTop);
   assert.equal(back.nw.policy.kept, true);
@@ -339,7 +339,7 @@ test("edits made in an older format are converted, and only the changed fields r
 
 test("a whole-budget save from another format is kept aside, never sent", async () => {
   const f = fixture();
-  const draft = JSON.stringify({ base: V4(), seq: 1, local: { ...V4(), note: "replace me" }, replaceReason: { reason: "Imported a file" }, format: VERSION - 1 });
+  const draft = JSON.stringify({ base: V4(), seq: 1, local: { ...V4(), note: "replace me" }, replaceReason: { reason: "Imported a file" }, format: FORMAT_BASE - 1 }); // (13C.3) formats 4 and 5 are both current now
   localStorage.setItem("mb-draft-v2-u1:h:old", draft);
   sessionStorage.setItem("mb-draft-v2-u1:h", JSON.stringify("mb-draft-v2-u1:h:old"));
   const a = f.open(), loaded = await a.store.load();
@@ -376,6 +376,6 @@ test("older budgets still upgrade forwards exactly as before", async () => {
   const loaded = await a.store.load();
   assert.equal(loaded.upgraded, true);
   assert.equal((await a.store.flushNow()).status, "saved");
-  assert.equal(f.db.state.version, VERSION);
+  assert.equal(f.db.state.version, FORMAT_BASE);
   assert.equal(sentOps(f)[0].p_ops[0].op, "replace");
 });

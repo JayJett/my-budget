@@ -173,6 +173,7 @@
       }
       if (table === "budget_changes") {
         let rows = copy((fake.hh(hid) || { changes: [] }).changes).filter(r => (q.lt.id === undefined || r.id < q.lt.id) && (q.gt.id === undefined || r.id > Number(q.gt.id)));
+        if (q.eq.id !== undefined) return { data: rows.find(r => String(r.id) === String(q.eq.id)) || null, error: null }; // (13C.3) one entry, as maybeSingle()
         if (q.desc) rows.reverse();
         return { data: rows.slice(0, q.limit), error: null };
       }

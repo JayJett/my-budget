@@ -12,7 +12,7 @@
    people with the ids "j" and "m", so converting twice (say, on two phones at once)
    gives exactly the same result. */
 
-import { VERSION, fromStored, toStored, normalise, personalGoalsName, assertReadable } from "./schema.js";
+import { FORMAT_BASE, fromStored, toStored, normalise, personalGoalsName, assertReadable } from "./schema.js";
 import { clone } from "./util.js";
 
 export const isEmpty = d => !d || typeof d !== "object" || Object.keys(d).length === 0;
@@ -58,7 +58,7 @@ export function fromV3(s) {
     return { ...g, split };
   });
   const out = {
-    version: VERSION,
+    version: FORMAT_BASE,
     note: s.note ?? "",
     viewAs: "fortnight",
     people,

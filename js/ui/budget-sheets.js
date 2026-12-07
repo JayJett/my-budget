@@ -14,7 +14,9 @@ import { addRow } from "./events.js";
 import { BILL_PERIODS } from "../model/periods.js";
 import { tipq } from "./inputs.js";
 import { SP_TYPES, typeIcon } from "./views/spending.js";
-import { NW_TYPES, nwIcon, nwType } from "./views/networth.js";
+import { nwIconOf, nwType, nwLabel } from "./views/networth.js";
+import { wealthFields } from "./wealth-edit.js";
+import { openWealthAdd } from "./wealth-add.js";
 import { goalSheet, goalGroups } from "./views/goals.js";
 import { investSheet } from "./views/invest.js";
 import { itemIcon, iconPickerHTML, appearanceHTML, pickerOpen } from "./icons.js";
@@ -109,25 +111,28 @@ function expenseSheet(x) {
 export const goalsIn = a => blank(a.name) ? [] : [app.state.goals.ef, ...app.state.goals.joint, ...Object.values(app.state.goals.personal).flat()].filter(g => !blank(g.name) && g.account === a.name);
 
 function networthSheet(a) {
-  const t = nwType(a.type), types = NW_TYPES.map(x => x.key), linked = goalsIn(a);
-  if (a.type && !types.includes(a.type)) types.push(a.type); // keep any older type as it is
+  const t = nwType(a.type), linked = goalsIn(a), debt = a.type === "Debt";
+  const valued = a.type === "Property" || a.type === "Asset";
   const savings = a.type === "Savings" && !blank(a.name);
-  const goalBox = !savings ? `<p class="bs-note">${K(`nw.${a.id}.st`, "chip")}</p>`
+  const goalBox = !savings ? (a.type === "Property" ? "" : `<p class="bs-note">${K(`nw.${a.id}.st`, "chip")}</p>`)
     : `<div class="sk-box nw-em-box"><div class="nw-em-figs"><span><small>For goals</small><b>${K(`nw.${a.id}.em`)}</b></span><span><small>Not earmarked</small><b>${K(`nw.${a.id}.buf`)}</b></span></div>
         <div class="ex-prog big nw-em" aria-hidden="true"><span data-k="nw.${esc(a.id)}.bar"></span></div>${K(`nw.${a.id}.st`, "chip")}
         ${linked.length ? `<details class="more"><summary>${linked.length === 1 ? "1 goal uses" : `${linked.length} goals use`} this account</summary><ul class="nw-goals">${linked.map(g => `<li><span>${esc(g.name)}</span><b>${money(Number(g.saved) || 0)}</b></li>`).join("")}</ul>
           <p class="bs-note">Change which account a goal uses on the Goals tab.</p></details>` : `<p class="bs-note">No goals use this account yet. Pick it as a goal’s account on the Goals tab.</p>`}</div>`;
-  return `<div class="bs-hero"><span class="ex-ic big" style="--cat:${isObjectColour(a.colour) ? `var(--o-${a.colour})` : t.col}" aria-hidden="true">${itemIcon(a.icon) || nwIcon(a.type)}</span><div><div class="bs-amt">${K(`nw.${a.id}.v`)}</div><small>${esc(t.label)}${a.type === "Debt" ? ", owed" : ""}</small></div></div>
-    <label class="bs-field"><span>${a.type === "Debt" ? "Amount owed" : "Balance"}</span><span class="unit wide nw-bal"><i>$</i><input type="text" inputmode="decimal" ${attrs("nw", a.id, "balance", "num")} value="${fmtNum(a.balance)}" aria-label="${a.type === "Debt" ? "Amount owed" : "Balance"}"${dis()}></span>
-      <small class="bs-sub">${a.type === "Debt" ? "Enter what you owe as a positive number. It’s taken off your assets." : "What’s in the account right now, from your banking app."}</small></label>
+  const amountLabel = debt ? "Amount owed" : valued ? (a.est === true ? "Estimated value" : "Value") : "Balance";
+  const amountHelp = debt ? "Enter what you owe as a positive number. It’s taken off your assets."
+    : valued ? "Your best guess is fine, like a recent valuation. You can update it any time." : "What’s in the account right now, from your banking app.";
+  const probId = `nw-prob-${encodeURIComponent(a.id)}`;
+  return `<div class="bs-hero"><span class="ex-ic big" style="--cat:${isObjectColour(a.colour) ? `var(--o-${a.colour})` : t.col}" aria-hidden="true">${itemIcon(a.icon) || nwIconOf(a)}</span><div><div class="bs-amt">${K(`nw.${a.id}.v`)}</div><small>${esc(nwLabel(a))}${debt ? ", owed" : a.est === true ? ", estimated" : ""}</small></div></div>
+    <label class="bs-field"><span>${amountLabel}</span><span class="unit wide nw-bal"><i>$</i><input type="text" inputmode="decimal" ${attrs("nw", a.id, "balance", "num")} value="${fmtNum(a.balance)}" aria-label="${amountLabel}" aria-describedby="${probId}"${dis()}></span>
+      <small class="bs-sub">${amountHelp}</small><span class="bs-err" id="${probId}" data-k="nw.${esc(a.id)}.prob" data-base="bs-err" role="alert"></span></label>
     <label class="bs-field"><span>Name</span><input class="bs-in" type="text" ${attrs("nw", a.id, "name", "text")} value="${esc(a.name)}" placeholder="e.g. Everyday account" autocomplete="off"${dis()}>
-      <small class="bs-sub">Goals find this account by its name, so give each account a different one.</small></label>
-    <fieldset class="bs-field"><legend>Type ${tipq(NW_TYPES.map(x => `${x.key}: ${x.help}`).join(" "))}</legend><div class="seg seg-radio wrap">${types.map(k => `<label><input type="radio" name="nwtype-${esc(a.id)}" value="${esc(k)}" ${attrs("nw", a.id, "type", "text")}${a.type === k ? " checked" : ""}${dis()}><span>${esc(nwType(k).label)}</span></label>`).join("")}</div>
-      <small class="bs-sub">${esc(t.help)}</small></fieldset>
-    ${isShared(app.state) ? `<label class="bs-field"><span>Whose account</span><select class="bs-in" ${attrs("nw", a.id, "owner", "text")}${dis()}><option value=""${a.owner ? "" : " selected"}>Shared</option>${app.state.people.map(p => `<option value="${esc(p.id)}"${a.owner === p.id ? " selected" : ""}>${esc(p.name || "Unnamed")}</option>`).join("")}</select><small class="bs-sub">Just a label: it doesn’t change any totals.</small></label>` : ""}
+      ${a.type === "Savings" || a.type === "Operating" ? `<small class="bs-sub">Goals find this account by its name, so give each account a different one.</small>` : ""}</label>
+    ${wealthFields(a, dis())}
+    ${isShared(app.state) ? `<label class="bs-field"><span>Whose</span><select class="bs-in" ${attrs("nw", a.id, "owner", "text")}${dis()}><option value=""${a.owner ? "" : " selected"}>Shared</option>${app.state.people.map(p => `<option value="${esc(p.id)}"${a.owner === p.id ? " selected" : ""}>${esc(p.name || "Unnamed")}</option>`).join("")}</select><small class="bs-sub">Just a label: it doesn’t change any totals.</small></label>` : ""}
     ${goalBox}
-    ${appearanceHTML({ l: "nw", id: a.id, icon: a.icon, def: nwIcon(a.type), colour: a.colour, colours: OBJECT_COLOURS, defColour: t.col, disabled: readOnly() })}
-    ${readOnly() ? "" : `<button class="btn danger-soft block" type="button" data-del="nw" data-i="${esc(a.id)}">Delete account</button>`}`;
+    ${appearanceHTML({ l: "nw", id: a.id, icon: a.icon, def: nwIconOf(a), colour: a.colour, colours: OBJECT_COLOURS, defColour: t.col, disabled: readOnly() })}
+    ${readOnly() ? "" : `<button class="btn danger-soft block" type="button" data-del="nw" data-i="${esc(a.id)}">Delete ${debt ? "this debt" : valued ? "this item" : "account"}</button>`}`;
 }
 
 function personSheet(p) {
@@ -261,11 +266,7 @@ export function initBudgetSheets() {
       UI.fresh = { id }; changed({ full: true }); openExpenseSheet(id, { focusName: true }); return;
     }
     const nn = t.closest("[data-nw-new]");
-    if (nn) {
-      const id = addRow("nw"), x = app.state.nw.accounts.find(e => e.id === id);
-      if (NW_TYPES.some(ty => ty.key === nn.dataset.nwNew)) x.type = nn.dataset.nwNew; // added from a group: start with that type
-      UI.fresh = { id }; changed({ full: true }); openNetWorthSheet(id, { focusName: true }); return;
-    }
+    if (nn) { openWealthAdd(nn.dataset.nwNew || "", nn); return; } // Phase 13C.3: the Add flow (nothing is saved until you press Add)
     const gn = t.closest("[data-goal-new]");
     if (gn) {
       if (gn.dataset.goalNew !== "pick") { newGoal(gn.dataset.goalNew); return; }

@@ -15,7 +15,7 @@
   --c-green:#4A7A24; --c-green-tint:#EEF5E6; --c-green-edge:#CADFB5;
   --joint:#4C56C9; --invest:#7A5AB0;
   --cat-fixed:#3E5A63; --cat-flex:var(--joint); --cat-sink:var(--invest);   /* expense types (never the accent) */
-  --nw-op:var(--c-blue); --nw-sav:var(--joint); --nw-inv:var(--invest); --nw-sup:var(--c-gold); --nw-debt:var(--c-coral);   /* account types (never the accent) */
+  --nw-op:var(--c-blue); --nw-sav:var(--joint); --nw-inv:var(--invest); --nw-sup:var(--c-gold); --nw-debt:var(--c-coral); --nw-prop:var(--c-teal); --nw-other:var(--c-slate);   /* account types (never the accent) */
   --ok:var(--accent); --ok-soft:var(--accent-soft); --warn:#95580A; --warn-soft:#FBEEDA; --bad:#BE3A2C; --bad-soft:#FBE5E1;
   --attn:#E2672C; --unalloc:#D9DEEA;
   /* Phase 7C redesign: the dark "hero" card at the top of each tab, a warm highlight, and soft pastel tiles */

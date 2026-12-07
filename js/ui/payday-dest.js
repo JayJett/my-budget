@@ -9,7 +9,7 @@
 import { app, changed, readOnly } from "./ctx.js";
 import { esc } from "./dom.js";
 import { destAccounts } from "../model/payday.js";
-import { nwType } from "./views/networth.js";
+import { nwLabel } from "./views/networth.js";
 
 const valueOf = d => !d ? "" : d.nw ? `nw:${d.nw}` : typeof d.label === "string" ? "label" : "";
 function picker(d, attrs, { none = "Not chosen yet" } = {}) {
@@ -17,7 +17,7 @@ function picker(d, attrs, { none = "Not chosen yet" } = {}) {
   const gone = d && d.nw && !accs.some(a => a.id === d.nw);
   return `<select class="bs-in" ${attrs}${dis}>
       <option value=""${v === "" || gone ? " selected" : ""}>${gone ? "Account removed: choose again" : esc(none)}</option>
-      ${accs.length ? `<optgroup label="Your accounts">${accs.map(a => `<option value="nw:${esc(a.id)}"${v === `nw:${a.id}` ? " selected" : ""}>${esc(a.name)} · ${esc(nwType(a.type).label)}</option>`).join("")}</optgroup>` : ""}
+      ${accs.length ? `<optgroup label="Your accounts">${accs.map(a => `<option value="nw:${esc(a.id)}"${v === `nw:${a.id}` ? " selected" : ""}>${esc(a.name)} · ${esc(nwLabel(a))}</option>`).join("")}</optgroup>` : ""}
       <option value="label"${v === "label" ? " selected" : ""}>Somewhere else (type a name)</option></select>
     ${v === "label" ? `<input class="bs-in pd-label" type="text" maxlength="60" ${attrs.replace(/data-pd=/, "data-pd-label=")} value="${esc(d.label || "")}" placeholder="e.g. Joint bills" aria-label="Name of where it goes" autocomplete="off"${dis}>` : ""}`;
 }

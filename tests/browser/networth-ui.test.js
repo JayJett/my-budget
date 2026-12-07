@@ -35,7 +35,7 @@ test("the hero leads with net worth; accounts are grouped, tappable rows with no
   await page.click("#nwBreakdown > summary");
   assert.match(await page.getAttribute("#nwBar svg", "aria-label"), /^What you own: Everyday 7%, Savings 29%, Investments 1%, Super 63%$/);
   assert.equal((await page.textContent("#nwKey")).replace(/\s+/g, " ").trim(), "Everyday$2,450.50Savings$10,600Investments$300Super$22,500");
-  assert.deepEqual(await page.$$eval(".ex-gh h3", els => els.map(e => e.textContent)), ["Cash", "Investments and super", "Debt"]);
+  assert.deepEqual(await page.$$eval(".ex-gh h3", els => els.map(e => e.textContent)), ["Cash and savings", "Investments and KiwiSaver", "Owed"], "Phase 13C.3 headings; empty groups (Property, Other assets) aren't shown");
   assert.equal(await text(page, "nw.grp.cash"), "$13,050.50"); assert.equal(await text(page, "nw.grp.long"), "$22,800");
   assert.equal(await page.locator("#app .sp-list input, #app .sp-list select").count(), 0, "no form fields in the account list");
   assert.equal(await page.locator(".viewas").count(), 0, "no period switch: balances aren't per fortnight");
@@ -88,31 +88,43 @@ test("account sheet: balance, name and type save; renaming keeps goals linked; l
   assert.equal(b.goals.ef.account, "Rainy day", "goals follow the rename, as before");
   assert.equal(Object.keys(b.nw.accounts).length, 8, "editing never makes a second account");
   assert.equal(await text(page, "nw.a2.sub"), "Savings · $7,500 for goals");
-  // type change: a savings account becomes a debt; the sheet redraws with the debt wording
+  // type change (Phase 13C.3: a Category list): a savings account becomes a debt; the sheet redraws with the debt wording
   await editNetWorth(page, "a4");
-  await page.click('#sheet label:has(input[value="Debt"])');
+  await page.selectOption('#sheet [data-nwx="cat"]', "otherDebt");
   await page.waitForFunction(() => /Amount owed/.test(document.querySelector("#sheet").textContent));
   await closeSheet(page); await settle(page);
   assert.equal((await saved(page)).nw.accounts.a4.type, "Debt");
+  assert.equal((await saved(page)).nw.accounts.a4.kind, undefined, "a plain category stores no kind");
+  assert.equal((await saved(page)).version, 4, "nothing new: the budget stays format 4");
   assert.equal(await text(page, "nw.debt"), "$6,300.25");
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test("add: from a group it starts with that type; closing a blank one leaves nothing; delete warns about linked goals", { skip }, async () => {
+test("add (Phase 13C.3 flow): from a group it starts on that side; closing leaves nothing; nothing saves until Add; delete warns about linked goals", { skip }, async () => {
   const { page, errors, ctx } = await nwTab(CASES.mixed);
   const count = async () => Object.keys((await saved(page)).nw.accounts).length;
-  await page.click('.ex-gh [data-nw-new="Debt"]');
-  await page.waitForSelector('#sheet [data-f="name"]:focus');
-  assert.equal(await page.isChecked('#sheet input[value="Debt"]'), true);
-  await closeSheet(page); await settle(page);
+  const writes = () => fake(page, () => window.__fake.rpcCalls.filter(c => c.name === "apply_budget_ops").length);
+  const before = await writes();
+  await page.click('.ex-gh [data-nw-new="owed"]');
+  await page.waitForSelector("#sheet .wa-cats");
+  assert.equal(await page.textContent("#sheet .sheet-head h3"), "Add a liability");
+  await page.click('#sheet [data-wa-cat="card"]');
+  await page.fill("#waAmt", "120");
+  await page.click('#sheet [data-sheet="close"]'); await page.waitForSelector("#sheet", { state: "hidden" }); await settle(page);
   assert.equal(await count(), 8, "no empty account left behind");
+  assert.equal(await writes(), before, "cancelling saved nothing at all");
   await page.click('.add-row[data-nw-new]');
-  await page.waitForSelector('#sheet [data-f="name"]:focus');
+  await page.waitForSelector('#sheet [data-wa-side="asset"]');
+  await page.click('#sheet [data-wa-side="asset"]');
+  await page.click('#sheet [data-wa-cat="savings"]');
+  await page.waitForSelector("#waName:focus");
   await page.keyboard.type("Term deposit");
-  await setField(page, '#sheet [data-f="balance"]', "5000");
-  await closeSheet(page); await settle(page);
+  await page.fill("#waAmt", "5000");
+  await page.click("#sheet .wa-add"); await page.waitForSelector("#sheet", { state: "hidden" }); await settle(page);
   const td = Object.values((await saved(page)).nw.accounts).find(a => a.name === "Term deposit");
-  assert.deepEqual([td.type, td.balance], ["Savings", 5000]);
+  assert.deepEqual([td.type, td.balance, td.kind], ["Savings", 5000, undefined]);
+  assert.equal(await writes(), before + 1, "one save for the whole new account");
+  assert.equal((await saved(page)).version, 4, "a plain savings account keeps the budget at format 4");
   // deleting an account goals use: says which goals, cancelling keeps it, goals are never deleted
   await editNetWorth(page, "a2");
   await page.click("#sheet [data-del]");

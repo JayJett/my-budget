@@ -29,6 +29,7 @@ import { paydayErrors } from "./onboarding.js";
 import { perYear, BILL_PERIODS } from "./periods.js";
 import { MAX_PEOPLE } from "./schema.js";
 import { n, blank, uid, ymd } from "./util.js";
+import { validKind, MAX_AMOUNT } from "./wealth.js";
 
 export const DRAFT_V = 1;
 export const STEPS = ["Your budget", "Your income", "Your bills", "Your accounts", "Your payday plan"];
@@ -98,6 +99,7 @@ export function accountError(D, a) {
   if (!Object.values(SECTION_TYPES).flat().includes(a.type)) return "Choose what kind of account it is";
   if (a.balance !== null && a.balance !== undefined && !(Number.isFinite(Number(a.balance)) && Number(a.balance) >= 0)) return a.type === "Debt" ? "Enter what you owe as a positive number" : "Enter the balance as a number (0 or more)";
   if (D.accounts.some(x => x.id !== a.id && name(x.name).toLowerCase() === name(a.name).toLowerCase())) return "You already have an account with that name";
+  if (a.home !== undefined && a.home !== null && !(Number.isFinite(Number(a.home)) && Number(a.home) >= 0 && Number(a.home) <= MAX_AMOUNT)) return "Enter your home’s value as a number (0 or more), or leave it blank";
   return "";
 }
 /** The first step that isn't complete (6 when everything is). */
@@ -159,7 +161,16 @@ export function buildFromDraft(D, today) {
   S.spend = D.noBills ? [] : D.bills.filter(b => n(b.amount) > 0).map((b, i) => ({ id: b.id, name: name(b.name), type: b.type || "Fixed", amount: Math.round(n(b.amount) * 100) / 100, period: BILL_PERIODS.includes(b.period) ? b.period : "Month", notes: "", due: null, aside: null, pos: i + 1 }));
   const shared = D.mode === "with";
   S.nw.accounts = D.accounts.map((a, i) => ({ id: a.id, name: name(a.name), type: a.type, balance: a.balance === null || a.balance === undefined || a.balance === "" ? null : Math.round(Number(a.balance) * 100) / 100,
-    ...(shared ? { owner: a.owner || null } : {}), pos: i + 1 }));
+    ...(shared ? { owner: a.owner || null } : {}), ...(a.type === "Debt" && validKind("Debt", a.kind) ? { kind: a.kind } : {}), pos: i + 1 }));
+  // Phase 13C.3 (D5): a mortgage with "your home's estimated value" adds the home, estimated and linked
+  // to it (so its equity shows). Only when a value was given: never an invented home.
+  D.accounts.forEach(a => {
+    if (a.type !== "Debt" || a.kind !== "mortgage" || a.home === null || a.home === undefined || a.home === "" || !Number.isFinite(Number(a.home))) return;
+    const m = S.nw.accounts.find(x => x.id === a.id), taken = new Set(S.nw.accounts.map(x => x.name.toLowerCase()));
+    let nm = "Our home", k = 2; while (taken.has(nm.toLowerCase())) nm = `Our home ${k++}`;
+    const h = { id: "h" + a.id, name: nm, type: "Property", kind: "home", balance: Math.round(Number(a.home) * 100) / 100, est: true, valued: ymd(today), ...(shared ? { owner: a.owner || null } : {}), pos: S.nw.accounts.length + 1 };
+    S.nw.accounts.push(h); m.property = h.id;
+  });
   if (S.nw.accounts.some(a => a.balance !== null)) S.nw.reviewed = ymd(today);
   // where pay goes in, and where each part goes: only what was chosen, and only to real accounts or a named place
   const ok = d => d && (d.nw ? S.nw.accounts.some(a => a.id === d.nw && DEST_TYPES.includes(a.type)) : !blank(name(d.label)));

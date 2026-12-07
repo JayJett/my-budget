@@ -487,6 +487,8 @@ async function openHH(id) {
     app.saveStatus = "offline";
     setStatus("Offline", "offline", "You’re offline. Changes are kept on this phone and will sync when you’re back online.");
     showConn(OFFLINE_MSG);
+  } else if (loaded.repaired && canWrite && !loaded.upgraded && !loaded.resumed) {
+    store.schedule(); // (13C.3) re-marks the format only; nothing to tell anyone
   } else if ((loaded.upgraded || loaded.resumed) && canWrite) {
     store.schedule();
     toast(loaded.resumed ? "Saving your pending changes…" : "Your budget was upgraded. A backup of the old one is kept when it saves.");

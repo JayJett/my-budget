@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
-import { toStored, VERSION } from "../../js/model/schema.js";
+import { toStored, VERSION, FORMAT_BASE } from "../../js/model/schema.js";
 import { setup, skip, SHOTS, open, settle, fake, publishNewVersion } from "./helpers.js";
 
 setup();
@@ -156,7 +156,9 @@ test("with the database change: saves say their format, and existing budgets wor
   assert.deepEqual(calls, [VERSION]);
   const s = await stored(page);
   assert.equal(s.note, "saved with a format");
-  assert.equal(s.version, VERSION);
+  // Phase 13C.3: the app says it's format 5, but a budget with nothing new in it stays format 4
+  // (lazy upgrade), so the version before this app can still open it
+  assert.equal(s.version, FORMAT_BASE);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

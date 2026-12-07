@@ -6,8 +6,13 @@
    rows at the same time never overwrite each other (see js/sync/ops.js). */
 
 import { uid, clone } from "./util.js";
+import { needsWealthFormat, FORMAT_BASE, FORMAT_WEALTH } from "./wealth.js";
+export { FORMAT_BASE, FORMAT_WEALTH };
 
-export const VERSION = 4;
+/** The newest budget format this app understands (and can write). Phase 13C.3: 5, for the new kinds of
+    asset and liability. A budget is only saved as 5 once it uses them (see formatFor); until then it
+    stays 4, so apps from before 13C.3 keep opening it. */
+export const VERSION = FORMAT_WEALTH;
 export const MAX_PEOPLE = 4;
 
 /** Person colours. Each key has matching CSS variables (--c-<key>, -tint, -edge) in css/app.css,
@@ -86,6 +91,18 @@ export function isNewerFormat(doc) {
 export function assertReadable(doc) {
   if (isNewerFormat(doc)) throw new NewerFormatError(doc.version);
 }
+/** True for a budget already in a format this app uses as it is (4 or 5, the database's keyed shape):
+    no conversion, no whole-budget "upgrade" save. */
+export function isCurrentFormat(doc) {
+  const v = formatOf(doc);
+  return Number.isInteger(v) && v >= FORMAT_BASE && v <= VERSION && !Array.isArray(doc.people);
+}
+/** The format a budget must be saved in: never lower than it already is, and 5 once it holds
+    anything a format-4 app couldn't show correctly (Phase 13C.3). */
+export function formatFor(s) {
+  const v = formatOf(s);
+  return Math.max(FORMAT_BASE, Number.isInteger(v) && v <= VERSION ? v : 0, needsWealthFormat(s) ? FORMAT_WEALTH : 0);
+}
 export const isNewerFormatError = e => !!e && (e.code === "newer-format" || e.hint === "mb_newer_format");
 
 /* ---------- order within lists ---------- */
@@ -155,7 +172,7 @@ export function blankBudget({ name = "", mode } = {}) {
   const acc = (id, name, type, role, pos, owner = null) => ({ id, name, type, owner, role, split: {}, pos });
   const solo = mode === "solo", T = solo ? "Personal" : "Joint", O = solo ? me.id : null;
   return {
-    version: VERSION, note: "", viewAs: "fortnight", ...(MODES.includes(mode) ? { mode } : {}),
+    version: FORMAT_BASE, note: "", viewAs: "fortnight", ...(MODES.includes(mode) ? { mode } : {}),
     people: [me],
     accounts: [
       acc("js", "Spending", T, "spending", 1, O),
@@ -180,6 +197,8 @@ const listed = obj => Object.entries(obj || {}).filter(([k, x]) => x && typeof x
 /** In-memory budget → the shape saved in the database. */
 export function toStored(s) {
   const out = clone(s);
+  out.version = formatFor(s); // (13C.3) 5 is written in the same save that adds the first new-format account
+  if (typeof s.version !== "number" || s.version < out.version) s.version = out.version; // …and remembered, so later saves never lower it
   out.people = keyed(s.people);
   out.accounts = keyed(s.accounts);
   out.nw = { ...out.nw, accounts: keyed(s.nw.accounts) };
@@ -206,7 +225,7 @@ export function fromStored(input) {
 /** Make sure every required field exists. Safe to run any number of times. */
 export function normalise(s) {
   assertReadable(s); // (Phase 13C.2) never turn a newer budget into this format
-  s.version = VERSION;
+  s.version = formatFor(s); // (13C.3) keeps 4 or 5 as saved; never lower; 5 when the data needs it
   if (s.note === undefined) s.note = "";
   if (!["week", "fortnight", "month"].includes(s.viewAs)) s.viewAs = "fortnight";
   if (s.mode !== undefined && !MODES.includes(s.mode)) delete s.mode; // (never added: old budgets stay as they are)

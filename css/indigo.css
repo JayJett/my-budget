@@ -992,3 +992,68 @@ div.su-row-main{ cursor:default; }
 :root[data-motion="reduce"] .au-btn, :root[data-motion="reduce"] .au-input{ transition:none; }
 :root[data-motion="reduce"] .au-btn:active:not(:disabled){ transform:none; }
 .au h1[tabindex="-1"]:focus, .au h1[tabindex="-1"]:focus-visible{ outline:none !important; } /* focused only so screen readers start at the heading */
+
+/* ---------- Phase 13C.3: assets and liabilities ---------- */
+/* Hero: what's estimated, and what isn't counted yet (never shown as a complete total) */
+.nw-est, .nw-inc { display:none; margin:0 0 8px; font:600 .8125rem/1.4 var(--ind-font); color:var(--ind-muted); }
+.nw-est.on, .nw-inc.on { display:block; }
+.nw-est.on::before { content:"Est."; display:inline-block; margin-right:6px; padding:0 5px; border:1px solid var(--ind-line); border-radius:6px; font-size:.6875rem; font-weight:760; vertical-align:1px; }
+.nw-inc.on { padding:8px 10px; border-radius:12px; background:var(--ind-warn-bg); color:var(--ind-warn); }
+/* "Est." on a row, and the quiet "Update value" */
+.nw-tag { display:inline-block; margin-left:6px; padding:0 5px; border:1px solid var(--ind-line); border-radius:6px; color:var(--ind-muted); font-size:.6875rem; font-weight:760; line-height:1.45; vertical-align:2px; white-space:nowrap; }
+/* Equity under a property, and in its sheet */
+.nw-eq { margin:0 10px 10px 54px; padding:10px 12px; border-radius:12px; background:var(--ind-soft); font-size:.8125rem; color:var(--ind-muted); font-variant-numeric:tabular-nums; }
+.nw-eq.in-sheet { margin:4px 0 6px; }
+.nw-eq p { display:flex; justify-content:space-between; gap:12px; margin:0; padding:2px 0; }
+.nw-eq p.t { margin-top:4px; padding-top:6px; border-top:1px solid var(--ind-line); color:var(--ind-ink); font-weight:720; }
+.nw-eq-bar { display:flex; height:6px; margin:2px 0 8px; overflow:hidden; border-radius:6px; background:color-mix(in srgb, var(--nw-debt) 40%, transparent); }
+.nw-eq-bar span { display:block; background:var(--nw-prop); }
+.nw-eq-note { display:none; margin-top:6px; color:var(--ind-warn); }
+.nw-eq-note.on { display:block; }
+.nw-linked { list-style:none; margin:0; padding:0; }
+.nw-linked li { display:flex; align-items:center; gap:10px; padding:2px 0; }
+.nw-linked li > span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
+.nw-linked-amt { white-space:nowrap; }
+.nw-linked .ind-link { min-height:36px; font-size:.8125rem; }
+.nw-valued { display:grid; gap:6px; padding:0 14px 12px; font-weight:600; }
+.nw-valued small, .bs-field small.opt { font-weight:500; color:var(--ind-muted); }
+.nw-est-box { border:1px solid var(--ind-line); border-radius:14px; }
+.nw-due { margin:0 14px 12px; color:var(--ind-warn); }
+.nw-info { display:flex; gap:8px; align-items:flex-start; padding:10px 12px; border-radius:12px; background:var(--ind-soft); }
+.bs-err { display:block; color:var(--bad); font-size:.8125rem; font-weight:600; }
+.bs-err:empty { display:none; }
+/* The Add flow */
+.wa-head { gap:8px; }
+.wa-head h3 { flex:1; min-width:0; }
+.wa-back { margin-left:-8px; min-height:44px; color:var(--accent); font-weight:700; border:0; background:none; box-shadow:none; }
+.wa { display:grid; gap:10px; }
+.wa-choice { display:flex; align-items:center; gap:14px; width:100%; min-height:72px; padding:14px 16px; border:1px solid var(--ind-line); border-radius:18px; background:var(--ind-surface); color:var(--ind-ink); font:inherit; text-align:left; cursor:pointer; }
+.wa-choice > span:nth-child(2) { flex:1; min-width:0; }
+.wa-choice b { display:block; font-size:1.0625rem; }
+.wa-choice small { display:block; margin-top:2px; color:var(--ind-muted); font-size:.875rem; line-height:1.4; }
+.wa-choice .ex-ic { width:44px; height:44px; border-radius:14px; }
+.wa-plus { --cat:var(--accent); }
+.wa-minus { --cat:var(--nw-debt); }
+.wa-cats h4 { margin:14px 2px 6px; color:var(--ind-muted); font:650 .8125rem/1.3 var(--ind-font); }
+.wa-cats h4:first-child { margin-top:0; }
+.wa-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+.wa-tile { display:flex; align-items:center; gap:10px; min-height:52px; padding:10px 12px; border:1px solid var(--ind-line); border-radius:14px; background:var(--ind-surface); color:var(--ind-ink); font:600 .9375rem/1.25 var(--ind-font); text-align:left; cursor:pointer; }
+.wa-tile .ex-ic { width:30px; height:30px; flex:none; border-radius:9px; }
+.wa-tile span:last-child { min-width:0; overflow-wrap:anywhere; }
+:is(.wa-choice, .wa-tile):hover { background:var(--ind-soft); }
+:is(.wa-choice, .wa-tile):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.wa-form { display:grid; gap:4px; }
+.wa-form .unit.wide input { width:100%; font-size:1.25rem; font-weight:700; }
+.wa-links { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.wa-link { display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 12px; border:1px solid var(--ind-line); border-radius:14px; cursor:pointer; }
+.wa-link input { width:20px; height:20px; accent-color:var(--accent); flex:none; }
+.wa-link b { display:block; } .wa-link small { color:var(--ind-muted); }
+.wa-add { margin-top:10px; min-height:52px; }
+@media (max-width:359px) { .wa-grid { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce) { .wa-choice, .wa-tile { transition:none; } }
+/* the equity box sits on its own line under the property's row */
+.ex:has(> .nw-eq) { flex-wrap:wrap; }
+.ex:has(> .nw-eq) > .ex-row { flex:1 1 100%; min-width:0; }
+.ex > .nw-eq { box-sizing:border-box; flex:0 0 auto; width:calc(100% - 64px); }
+/* very narrow phones: "owed" goes under the amount, so names keep their room */
+@media (max-width:359px) { .ex-amt.owed small { display:block; margin:0; text-align:right; } }
