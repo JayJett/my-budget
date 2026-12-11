@@ -88,7 +88,7 @@ export function view() {
       ${ro ? "" : `<p class="sp-more"><button class="ind-link" type="button" data-xp-open>Choose suggested expenses</button><button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder</button></p>`}
     </section>`;
   }
-  return `<div class="ind-finance sp-page mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Expenses</h1></div>${seg}<div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}${app.session?.user && !app.offline && !app.session.offline ? '<button type="button" class="btn small ghost" id="asbPrivate">ASB transactions</button>' : ""}</div></div>`;
+  return `<div class="ind-finance sp-page mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Expenses</h1></div>${seg}<div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}${app.session?.user && !app.offline && !app.session.offline ? '<button type="button" class="btn small ghost" id="asbPrivate">Bank transactions</button>' : ""}</div></div>`;
 }
 
 /** "over", "under", "even" (matches to the cent shown) or "nopool". */
@@ -196,12 +196,16 @@ async function showBank(button) {
   const body = dialog.querySelector('[role="status"]');
   const close = () => { dialog.close(); dialog.remove(); };
   dialog.querySelector("button").onclick = close;
+  const auth = app.sb.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT" || session?.user?.id !== user) close();
+  });
   const check = new MutationObserver(() => {
     if (!button.isConnected || app.session?.user?.id !== user) close();
   });
   check.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("pagehide", close);
   dialog.onclose = () => {
+    auth.data.subscription.unsubscribe();
     check.disconnect();
     window.removeEventListener("pagehide", close);
     dialog.remove();
@@ -244,7 +248,15 @@ async function showBank(button) {
     search.oninput = select.onchange = renderBank;
     renderBank();
   } catch (error) {
-    body.textContent = error.context?.status === 403 ? "This bank connection is private to its owner." :
+    if (!dialog.open || user !== app.session?.user?.id) return close();
+    if (error.context?.status === 403) {
+      dialog.querySelector("h2").textContent = "Set up your own bank access";
+      dialog.querySelector("p").textContent = "Bank connections are private to each login, even in a shared household.";
+      body.innerHTML = `<p>You’ll need your own Akahu connection. Linking additional users to Moni Money isn’t available yet. Your budget still works without a bank connection.</p>
+        <a href="https://my.akahu.nz/" target="_blank" rel="noopener noreferrer">Visit My Akahu</a>`;
+      return;
+    }
+    body.textContent =
       "Couldn’t load transactions. Check your sign-in and Akahu connection, then reopen this panel.";
   }
 }
