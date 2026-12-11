@@ -88,7 +88,7 @@ export function view() {
       ${ro ? "" : `<p class="sp-more"><button class="ind-link" type="button" data-xp-open>Choose suggested expenses</button><button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder</button></p>`}
     </section>`;
   }
-  return `<div class="ind-finance sp-page mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Expenses</h1></div>${seg}<div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}</div></div>`;
+  return `<div class="ind-finance sp-page mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Expenses</h1></div>${seg}<div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}${app.session?.user && !app.offline && !app.session.offline ? '<button type="button" class="btn small ghost" id="asbPrivate">ASB transactions</button>' : ""}</div></div>`;
 }
 
 /** "over", "under", "even" (matches to the cent shown) or "nopool". */
@@ -165,6 +165,8 @@ function drawCover(C) {
 }
 
 export function draw(C) {
+  const bank = document.getElementById("asbPrivate");
+  if (bank) bank.onclick = () => showBank(bank);
   const v = C.v, $ = s => document.querySelector(s);
   drawCover(C);
   const pp = $("#poolsplit"); if (!pp) return;
@@ -179,4 +181,70 @@ export function draw(C) {
   pp.setAttribute("aria-label", (`${words.join(", ")}${over ? `. Over budget by ${money(v(-C.spBuffer))}` : ""}`) || "Nothing planned yet");
   $("#poolkey").innerHTML = parts.filter(p => p.v > 0 || p.name !== "Remaining").map(p => `<span><i style="background:${p.col}"></i>${p.name} ${money(p.v)}</span>`).join("")
     + (over ? `<span class="over-tag">▲ Over by ${money(v(-C.spBuffer))}</span>` : "");
+}
+
+/* Keep bank data in this dialog only. Never put it in household state or exports. */
+async function showBank(button) {
+  const user = app.session?.user?.id;
+  if (!user || app.offline || app.session.offline) return;
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-label", "Private ASB transactions");
+  dialog.style.cssText = "width:min(94vw,32rem);max-height:85dvh;overflow:auto;padding:1.25rem";
+  dialog.innerHTML = `<div class="b-row"><h2>ASB transactions</h2><button type="button" class="btn small">Close</button></div>
+    <p>Private · Last 30 days · Settled only</p><div role="status">Checking Akahu…</div>`;
+  document.body.append(dialog);
+  const body = dialog.querySelector('[role="status"]');
+  const close = () => { dialog.close(); dialog.remove(); };
+  dialog.querySelector("button").onclick = close;
+  const check = new MutationObserver(() => {
+    if (!button.isConnected || app.session?.user?.id !== user) close();
+  });
+  check.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("pagehide", close);
+  dialog.onclose = () => {
+    check.disconnect();
+    window.removeEventListener("pagehide", close);
+    dialog.remove();
+  };
+  dialog.showModal();
+  try {
+    const { data, error } = await app.sb.functions.invoke("private-asb", { body: {} });
+    if (!dialog.open || user !== app.session?.user?.id) return close();
+    if (error) throw error;
+    if (data.setup) {
+      body.textContent = "Finish personal Akahu setup in Supabase. Your Moni Money user ID is " + user;
+      body.style.overflowWrap = "anywhere";
+      return;
+    }
+    if (data.empty) {
+      body.textContent = "No active NZD accounts found. Check your ASB connection in My Akahu.";
+      return;
+    }
+    const rows = data.rows;
+    if (!rows.length) { body.textContent = "No settled transactions in this period."; return; }
+    const dollars = cents => (cents / 100).toLocaleString("en-NZ", { style: "currency", currency: "NZD" });
+    const categories = [...new Set(rows.map(t => t.category))].sort();
+    body.innerHTML = `<input type="search" aria-label="Search transactions" placeholder="Search merchant or account" style="width:100%;padding:.7rem">
+      <select aria-label="Category" style="width:100%;padding:.7rem;margin:.6rem 0"><option value="">All categories</option></select>
+      <p></p><div></div>`;
+    const search = body.querySelector("input"), select = body.querySelector("select");
+    for (const name of categories) select.add(new Option(name, name));
+    function renderBank() {
+      const filtered = rows.filter(t => (!select.value || select.value === t.category) &&
+        (t.label + " " + t.account).toLowerCase().includes(search.value.trim().toLowerCase()));
+      const out = filtered.reduce((sum,t) => t.amount < 0 && t.category !== "Transfer" ? sum - t.amount : sum, 0);
+      body.querySelector("p").textContent = filtered.length + " results · " + dollars(out) + " out excluding transfers";
+      body.lastElementChild.innerHTML = filtered.map(t => {
+        const date = new Date(t.date).toLocaleDateString("en-NZ", { timeZone: "Pacific/Auckland", day: "numeric", month: "short" });
+        return `<div style="padding:.8rem 0;border-top:1px solid #8884;overflow-wrap:anywhere">
+          <strong style="float:right;margin-left:.5rem">${dollars(t.amount)}</strong>${esc(t.label)}
+          <br><small>${date} · ${esc(t.account)} · ${esc(t.category)}</small></div>`;
+      }).join("");
+    }
+    search.oninput = select.onchange = renderBank;
+    renderBank();
+  } catch (error) {
+    body.textContent = error.context?.status === 403 ? "This bank connection is private to its owner." :
+      "Couldn’t load transactions. Check your sign-in and Akahu connection, then reopen this panel.";
+  }
 }
