@@ -2596,3 +2596,25 @@ details.help{ margin-top:20px; border-top:0; padding-top:0; }
 .fs-name{ max-width:100%; }
 .fs-rows{ grid-template-columns:minmax(0,1fr); } .fs-rows li{ min-width:0; }
 .a-none:empty{ display:none; } .a-none{ color:var(--muted); }
+
+/* Private bank review */
+dialog.bk-dialog {width:min(94vw,36rem);max-width:94vw;max-height:88dvh;overflow:auto;padding:18px;overscroll-behavior:contain}
+.bk-dialog > .b-row {position:sticky;top:-18px;background:var(--surface);z-index:1;padding:10px 0}
+.bk-dialog p,.bk-dialog small {font-size:.82rem;line-height:1.45;color:var(--ink);opacity:.8;margin:.55rem 0}
+.bk-summary,.bk-edit {border-radius:16px;background:color-mix(in srgb,var(--ink) 5%,transparent);padding:14px;margin:12px 0}
+.bk-line {display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:.9rem;margin:5px 0;overflow-wrap:anywhere}
+.bk-line > :last-child {text-align:right}
+.bk-line strong {font-size:clamp(1rem,4.6vw,1.42rem);letter-spacing:-.035em}
+.bk-summary progress {width:100%;height:10px;accent-color:#7065de;margin:5px 0 10px}
+.bk-summary summary {cursor:pointer;font-weight:650;padding:8px 0}
+.bk-tools {display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin:14px 0}
+.bk-dialog select,.bk-dialog input[type=search] {width:100%;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:10px;padding:10px;font-size:16px;min-height:44px}
+.bk-item {display:block;width:100%;background:none;border:0;border-top:1px solid var(--line-strong);text-align:left;color:inherit;cursor:pointer;padding:10px 0;font:inherit}
+.bk-item small {margin:0}
+.bk-item b:last-child {white-space:nowrap}
+.bk-item:hover {background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.bk-edit label {display:flex;align-items:flex-start;gap:8px;font-size:.88rem;line-height:1.5;padding:12px 0}
+.bk-edit input[type=checkbox] {width:18px;height:18px;flex:none;accent-color:#7065de}
+.bk-edit button {min-height:42px}
+.bk-edit small {display:block}
+@media(max-width:400px){.bk-tools{grid-template-columns:1fr}.bk-dialog .bk-line{font-size:.79rem}}

@@ -166,7 +166,7 @@ function drawCover(C) {
 
 export function draw(C) {
   const bank = document.getElementById("asbPrivate");
-  if (bank) bank.onclick = () => showBank(bank);
+  if (bank) bank.onclick = () => showBank(bank, C);
   const v = C.v, $ = s => document.querySelector(s);
   drawCover(C);
   const pp = $("#poolsplit"); if (!pp) return;
@@ -184,12 +184,14 @@ export function draw(C) {
 }
 
 /* Keep bank data in this dialog only. Never put it in household state or exports. */
-async function showBank(button) {
+import { bankView } from "../bank.js";
+async function showBank(button, C) {
+  const plan = app.household?.id;
   const user = app.session?.user?.id;
   if (!user || app.offline || app.session.offline) return;
   const dialog = document.createElement("dialog");
   dialog.setAttribute("aria-label", "Private ASB transactions");
-  dialog.style.cssText = "width:min(94vw,32rem);max-height:85dvh;overflow:auto;padding:1.25rem";
+  dialog.className = "bk-dialog";
   dialog.innerHTML = `<div class="b-row"><h2>ASB transactions</h2><button type="button" class="btn small">Close</button></div>
     <p>Private · Last 30 days · Settled only</p><div role="status">Checking Akahu…</div>`;
   document.body.append(dialog);
@@ -200,7 +202,7 @@ async function showBank(button) {
     if (event === "SIGNED_OUT" || session?.user?.id !== user) close();
   });
   const check = new MutationObserver(() => {
-    if (!button.isConnected || app.session?.user?.id !== user) close();
+    if (app.household?.id !== plan || !button.isConnected || app.session?.user?.id !== user) close();
   });
   check.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("pagehide", close);
@@ -226,27 +228,7 @@ async function showBank(button) {
     }
     const rows = data.rows;
     if (!rows.length) { body.textContent = "No settled transactions in this period."; return; }
-    const dollars = cents => (cents / 100).toLocaleString("en-NZ", { style: "currency", currency: "NZD" });
-    const categories = [...new Set(rows.map(t => t.category))].sort();
-    body.innerHTML = `<input type="search" aria-label="Search transactions" placeholder="Search merchant or account" style="width:100%;padding:.7rem">
-      <select aria-label="Category" style="width:100%;padding:.7rem;margin:.6rem 0"><option value="">All categories</option></select>
-      <p></p><div></div>`;
-    const search = body.querySelector("input"), select = body.querySelector("select");
-    for (const name of categories) select.add(new Option(name, name));
-    function renderBank() {
-      const filtered = rows.filter(t => (!select.value || select.value === t.category) &&
-        (t.label + " " + t.account).toLowerCase().includes(search.value.trim().toLowerCase()));
-      const out = filtered.reduce((sum,t) => t.amount < 0 && t.category !== "Transfer" ? sum - t.amount : sum, 0);
-      body.querySelector("p").textContent = filtered.length + " results · " + dollars(out) + " out excluding transfers";
-      body.lastElementChild.innerHTML = filtered.map(t => {
-        const date = new Date(t.date).toLocaleDateString("en-NZ", { timeZone: "Pacific/Auckland", day: "numeric", month: "short" });
-        return `<div style="padding:.8rem 0;border-top:1px solid #8884;overflow-wrap:anywhere">
-          <strong style="float:right;margin-left:.5rem">${dollars(t.amount)}</strong>${esc(t.label)}
-          <br><small>${date} · ${esc(t.account)} · ${esc(t.category)}</small></div>`;
-      }).join("");
-    }
-    search.oninput = select.onchange = renderBank;
-    renderBank();
+    await bankView(body, app, C, rows, user, plan);
   } catch (error) {
     if (!dialog.open || user !== app.session?.user?.id) return close();
     if (error.context?.status === 403) {

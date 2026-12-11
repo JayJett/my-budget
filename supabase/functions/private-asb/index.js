@@ -45,7 +45,7 @@ Deno.serve(async req => {
         const page = await read("accounts/" + encodeURIComponent(a._id) + "/transactions?" + query);
         for (const t of page.items) {
           if (!t._id || t._account !== a._id || !Number.isFinite(t.amount) || !Number.isFinite(Date.parse(t.date))) throw Error();
-          rows.set(t._id, { date: t.date, amount: Math.round(t.amount * 100), account: a.name,
+          rows.set(t._id, { transactionId: t._id, merchantId: t.merchant?._id || null, date: t.date, amount: Math.round(t.amount * 100), account: a.name,
             label: t.merchant?.name || t.description || "Transaction",
             category: t.type === "TRANSFER" ? "Transfer" :
               t.category?.groups?.personal_finance?.name || t.category?.name || "Uncategorised" });
