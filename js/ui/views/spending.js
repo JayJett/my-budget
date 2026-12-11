@@ -88,7 +88,7 @@ export function view() {
       ${ro ? "" : `<p class="sp-more"><button class="ind-link" type="button" data-xp-open>Choose suggested expenses</button><button class="ind-link" type="button" data-reorder aria-pressed="false">Reorder</button></p>`}
     </section>`;
   }
-  return `<div class="ind-finance sp-page mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Expenses</h1>${app.session?.user && !app.offline && !app.session.offline ? '<button type="button" class="btn small ghost" id="asbPrivate">ASB transactions</button>' : ""}</div>${seg}<div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}</div></div>`;
+  return `<div class="ind-finance sp-page mx-page"><div class="ind-page-head mx-head"><h1 class="mx-title">Expenses</h1></div>${seg}<div class="ind-fin-summary">${summary}</div><div class="ind-fin-list">${list}${breakdown}${app.session?.user && !app.offline && !app.session.offline ? '<button type="button" class="btn small ghost" id="asbPrivate">ASB transactions</button>' : ""}</div></div>`;
 }
 
 /** "over", "under", "even" (matches to the cent shown) or "nopool". */
