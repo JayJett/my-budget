@@ -63,3 +63,23 @@ test("choose two private accounts and keep that scope across budget and activity
     assert.deepEqual(errors,[]);
   }finally{await ctx.close();}
 });
+test("ledger adapts navigation and trend across widths and schemes",{skip},async()=>{
+  const {page,ctx,errors}=await open(null,{storage,hash:"home",width:390,init:{budget,bankStatus:{version:2,connected:true},bankRows:[
+    {transactionId:"demo",account:"Test",label:"Demo shop",date:new Date().toISOString(),category:"Uncategorised",amount:-450}
+  ]},waitFor:".mn-review"});
+  try {
+    for(const width of [320,390,1280]) {
+      await page.setViewportSize({width,height:850});
+      for(const colorScheme of ["light","dark"]){
+        await page.emulateMedia({colorScheme,reducedMotion:"reduce"});
+        await page.waitForSelector('#tabs[aria-orientation="'+(width>=1024?"vertical":"horizontal")+'"]');
+        const bar=page.locator('[data-bin="6"]');
+        await bar.click();
+        assert.match(await page.locator(".timeline output").innerText(),/4\.50/);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        assert.ok(await page.evaluate(()=>[...document.querySelectorAll("#tabs button,.mn-trend button")].every(el=>el.offsetWidth>=44 && el.offsetHeight>=44)));
+      }
+    }
+    assert.deepEqual(errors,[]);
+  } finally {await ctx.close();}
+});

@@ -87,7 +87,11 @@ const wealthNav = () => `<h2 class="sr-only">Wealth</h2><nav class="wl-nav" aria
 
 const welcomeBox = () => `<div class="welcome"><h3>Start your budget</h3><p>Nothing’s saved yet. Add your pay below, let the setup guide build a starting plan, or bring in a file you saved earlier.</p><button class="btn primary" type="button" data-act="setup">Use the setup guide</button> <button class="btn soft" type="button" data-act="import">Import a saved file</button></div>`;
 
+const wideNav = matchMedia("(min-width: 64rem)");
+const orientTabs = () => $("#tabs").setAttribute("aria-orientation",wideNav.matches?"vertical":"horizontal");
+wideNav.addEventListener("change",orientTabs);
 export function render() {
+  orientTabs();
   if (!VIEWS_BY_TAB[app.tab]) app.tab = "budget";
   applyUI();
   if (app.setup) { renderBrand(); app.setup.render(); updateFab(); if (app.afterRender) app.afterRender(); return; } // the setup guide has the page to itself
