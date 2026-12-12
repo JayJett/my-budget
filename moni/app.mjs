@@ -204,7 +204,7 @@ function wealth(){
  xs.filter(a=>a.kind==='Property').map(a=>{
  const loans=xs.filter(x=>x.property===a.id&&x.balance<0&&x.kind==='Debt'),owed=-sum(loans.map(x=>x.balance))
  const related=itemsByRange().filter(t=>xs.some(x=>x.property===a.id&&x.id===t.accountId)&&!t.excluded)
- return heading(a.name,btn('account','Edit','',a.id))+'<img class="villa" src="house.svg" alt="">'+line('Value',money(a.balance))+line('Linked debt',money(owed))+line('Equity',money(a.balance-owed))+line('Linked cash flow · '+range+' days',money(sum(related.map(t=>t.amount))))+xs.filter(x=>x.property===a.id).map(x=>line(x.name,money(x.balance),'account',x.id)).join('')
+ return heading(a.name,btn('account','Edit','',a.id))+'<img class="villa" src="house.svg" alt="">'+line('Value',money(a.balance))+line('Linked debt',money(owed))+line('Equity',money(a.balance-owed))+(a.growth!=null?line('In one year',money(Math.round(a.balance*(1+a.growth/100))),'','',a.growth+'% assumed growth'):'')+line('Money in',money(sum(related.filter(t=>t.amount>0).map(t=>t.amount))))+line('Money out',money(-sum(related.filter(t=>t.amount<0).map(t=>t.amount))))+line('Linked cash flow · '+range+' days',money(sum(related.map(t=>t.amount))))+xs.filter(x=>x.property===a.id).map(x=>line(x.name,money(x.balance),'account',x.id)).join('')
  }).join('')+btn('account','Add asset or debt')+heading('Goals',btn('goal','Add'))+d.goals.map(g=>line(g.name,money(g.saved),'goal',g.id,'Goal '+money(g.target))).join('')
 }
 function project(){
@@ -226,7 +226,7 @@ function project(){
 function draw(){
  if(!d)return
  $('#top').innerHTML=btn('profile',preview?'D':h(me.email?.[0]?.toUpperCase()||'M'),'profile')+
- btn('profile',`<strong>Mon<span>i</span></strong><small>${preview?'Demo':h(groups.find(g=>g.household_id===scope)?.households.name||'Personal')} ⌄</small>`,'word')+icon('alerts','alert','Notifications')
+ btn('profile',`<strong>Mon<span>i</span></strong><small>${preview?'Demo':h(groups.find(g=>g.household_id===scope)?.households?.name||'Personal')} ⌄</small>`,'word')+icon('alerts','alert','Notifications')
  const active=tab==='Forecast'?'Accounts':tab
  nav.innerHTML=pages.map(k=>btn('goto',ic(k)+k,active===k?'active':'',k)).join('')
  nav.querySelector('.active')?.setAttribute('aria-current','page')
@@ -251,6 +251,7 @@ function editAccount(v){
  check('include','Available for spending',a.include)+check('worth','Include in net worth',a.worth??true)
  const convert=f=>{
  const values={name:f.name.trim(),group:f.group.trim(),kind:f.kind,property:f.property,include:!!f.include,worth:!!f.worth}
+ values.growth=f.kind==='Property'&&f.growth?Number(f.growth):null
  if(!values.name||!values.group)throw Error('Enter a name and group.')
  if(!a.live){
  const n=round(+f.balance)
@@ -260,7 +261,7 @@ function editAccount(v){
  }
  return values
  }
- const extra=v?btn('forecast','Forecast','',''+v)+btn('category','View activity','',v):''
+ const extra=(a.kind==='Property'?field('growth','Annual growth estimate (%)',a.growth??'','number','min="-100" max="1000" step="0.01"'):'')+(v?btn('forecast','Forecast','',''+v)+btn('category','View activity','',v):'')
  if(a.live)modal('Linked account',fields+extra,f=>save(data=>{data.prefs[v]=convert(f)}))
  else editCollection('accounts',v?'Account':'Add account',v,fields+extra,convert)
 }
@@ -268,13 +269,16 @@ const categoryOptions=()=>[...new Set([...d.targets.map(t=>t.name),...common,'Un
 function editEntry(key){
  const t=tx().find(t=>t.single===key)
  if(!t)return
+ const matches=t.amount&&!t.excluded&&t.parts.length===1?tx().filter(x=>x.accountId!==t.accountId&&x.day===t.day&&x.amount===-t.amount&&x.category!=='Excluded'&&x.parts.length===1):[]
+ const pair=matches.length===1?matches[0]:null
  const cats=categoryOptions()
  if(!cats.some(x=>x[0]===t.category))cats.unshift([t.category,t.category])
  modal(t.label,line(t.account,money(t.amount))+field('name','Merchant',t.label)+sel('category','Category',cats,t.category)+
  (t.repeat&&!t.excluded?sel('rule','Apply to',[['one','Only this purchase'],['account','Same merchant on this account'],['all','Same merchant across accounts']],'one'):'')+
- info('Saving a category replaces any split.')+(t.amount<0&&!t.excluded?btn('split','Split purchase','soft',key):'')+
+ (pair?check('pair','Mark both sides as a transfer · '+pair.account+' · '+pair.label,false):'')+(t.parts.length>1?info('Saving a category replaces this split.'):'')+(t.amount<0&&!t.excluded?btn('split','Split purchase','soft',key):'')+
  (d.edits[key]?btn('restore','Clear correction','',key):'')+
  (d.entries.some(x=>x.single===key)?btn('deleteEntry','Delete manual entry','danger',key):''),f=>save(data=>{
+ if(pair&&f.pair){data.edits[key]={name:f.name,category:'Transfer'};data.edits[pair.single]={name:pair.label,category:'Transfer'};return}
  data.edits[key]={name:f.name,category:f.category}
  if(f.rule&&f.rule!=='one'){
  const account=f.rule==='account'?t.accountId:''
