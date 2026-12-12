@@ -6,7 +6,8 @@ export function day(iso) {
 }
 export function report(rows,plans,days,account,now=Date.now()) {
   const start = now - days*86400000;
-  const selected = rows.filter(t => (!account || t.accountId === account) && Date.parse(t.date)>=start && Date.parse(t.date)<=now);
+  const group = Array.isArray(account) ? new Set(account) : null;
+  const selected = rows.filter(t => (group ? group.has(t.accountId) : !account || t.accountId === account) && Date.parse(t.date)>=start && Date.parse(t.date)<=now);
   const sums = new Map(), lines = plans.map(p=>({...p,target:Math.round(p.annual*100*days/365),actual:0}));
   const trend = Array(7).fill(0);
   let income=0,out=0,review=0,unmatched=0;

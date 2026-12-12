@@ -25,7 +25,7 @@ export function activate(){
   if(!app.session?.user || !app.household || app.offline || app.session.offline || !app.sb?.functions) return;
   if(current(session)) return;
   clearBank();
-  const s=session={ user:app.session.user.id,plan:app.household.id,days:30,account:"",kind:"",category:"",search:"",rules:new Map(),limit:40 };
+  const s=session={ user:app.session.user.id,plan:app.household.id,days:30,account:"",group:[],kind:"",category:"",search:"",rules:new Map(),limit:40 };
   call({action:"status"}).then(info=>{
     if(!current(s) || info.version!==2) return;
     s.info=info;s.ready=true;
@@ -40,12 +40,13 @@ async function sync(s, csv){
     const [feed,saved]=await Promise.all([csv?{rows:csv,accounts:[]}:call({action:"feed"}),
       app.sb.from("bank_category_rules").select("match_key,category").match({user_id:s.user,plan_id:s.plan})]);
     if(!current(s)) return;
-    if(saved.error || !Array.isArray(feed.rows)) throw Error();
+    if(saved.error || !Array.isArray(feed.rows) || !Array.isArray(feed.accounts)) throw Error();
     const items=await Promise.all(feed.rows.map(t=>prepare(t,s.user,s.plan)));
     if(!current(s)) return;
     s.accounts=feed.accounts;s.items=items;s.csv=!!csv;s.checked=new Date();
     s.rules=new Map(saved.data.map(x=>[x.match_key,x.category]));
-    if(csv || !s.accounts.some(a=>a.id===s.account)) s.account="";
+    s.group=s.group.filter(id=>s.accounts.some(a=>a.id===id));
+    if(csv || (s.account==="group" ? !s.group.length : !s.accounts.some(a=>a.id===s.account))) s.account="";
     s.kind=s.category=s.search="";s.limit=40;
   } catch {
     if(current(s)){
@@ -84,7 +85,8 @@ function paint(s){
   const tab=app.tab,C=app.C,home=tab==="home",activity=tab==="transactions";
   const plans=plansFor(C.sp).map(p=>({...p,annual:C.sp.find(x=>"p:"+x.id===p.key).annual}));
   const all=(s.items||[]).map(t=>({...t,...classify(t,plans,s.rules)}));
-  const r=report(all,plans,s.days,s.account);
+  const r=report(all,plans,s.days,s.account==="group"?s.group:s.account);
+  const scope=s.csv?"Statement":s.account==="group"?s.group.length+" selected accounts":s.accounts?.find(a=>a.id===s.account)?.name||"All accounts";
   const name=k=>plans.find(p=>p.key===k)?.name||k.slice(2);
   const source=s.csv?"CSV statement":s.info?.personal?"ASB":"Akahu";
   const reviewLabel=r.review===1?"1 debit needs review":r.review+" debits need review";
@@ -93,9 +95,9 @@ function paint(s){
   const delta=r.target-r.out;
   const compare=`<div class="mn-compare"><div class="mn-row"><b>${!r.target?"No planned expenses":cash(Math.abs(delta))+(delta<0?" over plan":" below plan")}</b><small>${cash(r.target)} planned</small></div>
     ${track(r.out,scale,delta<0?"#dd8752":"var(--accent)")}
-    <small>Selected debits vs ${C.multi?"household":"your"} regular expenses over ${s.days} days. Credits and transfers excluded.</small></div>`;
+    <small>${esc(scope)} · Debits vs ${C.multi?"household":"your"} regular expenses over ${s.days} days. Credits and transfers excluded.</small></div>`;
   const choose=`<div class="mn-controls"><select aria-label="Period" data-days>${[7,14,30,90].map(n=>`<option value="${n}" ${s.days===n?"selected":""}>Last ${n} days</option>`).join("")}</select>
-    ${s.accounts?.length?`<select aria-label="Account" data-account><option value="">All accounts</option>${s.accounts.map((a,i)=>`<option value="${esc(a.id)}" ${s.account===a.id?"selected":""}>${esc(a.name)} · ${i+1}</option>`).join("")}</select>`:""}</div>`;
+    ${s.accounts?.length?`<select aria-label="Account" data-account><option value="">All accounts</option>${s.group.length?`<option value="group" ${s.account==="group"?"selected":""}>My group (${s.group.length})</option>`:""}${s.accounts.length>1?'<option value="choose">Choose accounts…</option>':""}${s.accounts.map((a,i)=>`<option value="${esc(a.id)}" ${s.account===a.id?"selected":""}>${esc(a.name)} · ${i+1}</option>`).join("")}</select>`:""}</div>`;
   const action=(id,text,cls="")=>`<button type="button" class="mn-btn ${cls}" data-do="${id}">${text}</button>`;
   const importBox=`<label class="mn-btn mn-file">Import CSV<input type="file" accept=".csv,text/csv" aria-label="Import CSV"></label>`;
   const setup=`<section class="mn-card"><h2>${s.error?"Couldn’t load your feed":"Your private transactions"}</h2>
@@ -106,6 +108,11 @@ function paint(s){
   const header=`<div class="mn-row"><h1>${home?"Overview":"Transactions"}</h1>${ready?choose:""}</div>`;
   const status=`<div class="mn-row mn-meta"><small>${source} · Only you · ${s.busy?"Refreshing…":"Checked "+s.checked?.toLocaleTimeString("en-NZ",{hour:"numeric",minute:"2-digit"})}</small>
     ${action("manage","Manage")}</div>`;
+  const chooser=`<section class="mn-card mn-picker" hidden aria-label="Choose accounts">
+    <h2>Choose accounts</h2><p>Compare spending from these accounts with the full expense plan. This selection stays private until you reload or switch budgets.</p>
+    <div class="mn-actions">${action("pickall","Select all")}${action("picknone","Clear selection")}</div>
+    <div class="mn-options">${(s.accounts||[]).map((a,i)=>`<label><input type="checkbox" value="${esc(a.id)}" ${(s.account==="group"?s.group.includes(a.id):s.account===a.id)?"checked":""}><span>${esc(a.name)}<small>${esc(a.bank||"")} · ${i+1}</small></span></label>`).join("")}</div>
+    <div class="mn-actions">${action("apply","Apply","primary")}${action("cancel","Cancel")}</div></section>`;
   const manage=`<section class="mn-card mn-manage" hidden><h2>Bank access</h2><p>Your feed is private to this login. Saved rules apply to this budget only. A CSV replaces the feed for this session.</p>
     <div class="mn-actions">${s.info?.connected?action("reload",s.csv?"Return to bank":"Refresh feed"):""}${importBox}${s.csv?action("clear","Clear statement"):""}
     ${s.info?.personal?'<a href="https://my.akahu.nz/connections" rel="noopener noreferrer" target="_blank">Manage in Akahu ↗</a>':s.info?.connected?action("disconnect","Disconnect bank"):s.info?.ready?action("link","Connect bank"):""}</div>
@@ -146,7 +153,7 @@ function paint(s){
     root.innerHTML=ready?`<a href="#transactions" class="mn-bridge"><div class="mn-row"><b>${cash(r.out)} spent · ${s.days} days</b><span>${r.review} to review ›</span></div>${compare}</a>`:"";
     return;
   }
-  root.innerHTML=header+(ready?status+manage:"")+'<p class="mn-msg" role="status"></p>'+
+  root.innerHTML=header+(ready?status+chooser+manage:"")+'<p class="mn-msg" role="status"></p>'+
     (ready?`<div class="mn-grid"><div>${hero}${review}${home?pay:progress}${home?progress:categories}</div><div>${ledger}${home?categories:""}</div></div>`:
       `<div class="mn-grid"><div>${home?pay:""}${s.busy?'<section class="mn-card">Reading settled transactions…</section>':setup}</div>
       <div class="mn-card"><h2>Regular expenses</h2><h2>${amount(C.committed/12)} / month</h2><p>Keep planning while your feed is offline.</p><a href="#expenses">View expenses ›</a></div></div>`);
@@ -156,15 +163,38 @@ function paint(s){
     s.kind=kind;s.category=category;s.search="";s.limit=40;
     if(home) location.hash="transactions";else {paint(s);root.querySelector(".mn-ledger")?.scrollIntoView({block:"start"});}
   };
+  const picker=root.querySelector(".mn-picker");
+  const checked=()=>[...picker.querySelectorAll("input:checked")].map(x=>x.value);
+  const updatePicker=()=>{
+    const apply=picker.querySelector("[data-do=apply]"),n=checked().length;
+    apply.disabled=!n;
+    apply.textContent=n?"Apply ("+n+")":"Choose at least one";
+  };
+  const closePicker=()=>{
+    paint(s);root.querySelector("[data-account]")?.focus({preventScroll:true});
+  };
+  root.onkeydown=e=>{if(e.key==="Escape" && picker && !picker.hidden)closePicker();};
   root.onclick=async e=>{
     if(!current(s)||s.busy) return;
     const cat=e.target.closest("[data-cat]");
     if(cat) return route("",cat.dataset.cat);
     const a=e.target.closest("[data-do]")?.dataset.do;
     if(!a) return;
+    if(a==="pickall"||a==="picknone"){
+      picker.querySelectorAll("input").forEach(x=>x.checked=a==="pickall");updatePicker();return;
+    }
+    if(a==="cancel"){closePicker();return;}
+    if(a==="apply"){
+      const ids=checked();
+      if(!ids.length)return;
+      if(ids.length===s.accounts.length)s.account="";
+      else if(ids.length===1)s.account=ids[0];
+      else {s.group=ids;s.account="group";}
+      s.limit=40;closePicker();return;
+    }
     if(a==="review")return route(r.review?"review":"");
     if(a==="all")return route();
-    if(a==="manage"){const m=root.querySelector(".mn-manage");m.hidden=!m.hidden;return;}
+    if(a==="manage"){picker.hidden=true;const m=root.querySelector(".mn-manage");m.hidden=!m.hidden;return;}
     if(a==="reload"){if(!s.ready){clearBank();activate();}else sync(s);return;}
     if(a==="clear"){s.items=null;s.csv=false;s.account="";s.search=s.category=s.kind="";paint(s);return;}
     try {
@@ -184,6 +214,14 @@ function paint(s){
   root.onchange=async e=>{
     if(!current(s)||s.busy)return;
     const input=e.target;
+    if(picker?.contains(input)){updatePicker();return;}
+    if(input.matches("[data-account]") && input.value==="choose"){
+      input.value=s.account;
+      root.querySelector(".mn-manage").hidden=true;
+      picker.hidden=false;updatePicker();
+      picker.querySelector("input").focus({preventScroll:true});
+      picker.scrollIntoView({block:"nearest"});return;
+    }
     if(input.type==="file" && input.files[0]){
       try {
         const file=input.files[0];

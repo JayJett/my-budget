@@ -14,3 +14,9 @@ test("account selection, rolling dates, review, transfer exclusion and plan",()=
  assert.deepEqual([r.income,r.out,r.review,r.target,r.unmatched],[50000,2500,1,1400,2500]);
  assert.equal(report(rows,[],7,"another",now).rows.length,0);
 });
+test("a private group filters activity, not the household plan",()=>{
+ const rows=["a","b","c"].map((accountId,i)=>({date:new Date(now).toISOString(),accountId,key:"p:1",amount:-100*(i+1)}));
+ const result=report(rows,[{key:"p:1",annual:365}],30,["a","c","a"],now);
+ assert.deepEqual([result.out,result.target,result.lines[0].actual,result.rows.length],[400,3000,400,2]);
+ assert.equal(report(rows,[],30,[],now).rows.length,0);
+});
