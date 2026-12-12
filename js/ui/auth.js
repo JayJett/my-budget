@@ -45,7 +45,7 @@ const auPass = (id, ac, help = false) => `<div class="au-pw"><input class="au-in
 const DEMO = [["Bills", "Rent, power, phone", "$1,120", 47], ["Savings", "Emergency fund and goals", "$480", 20], ["Spending money", "Yours to spend", "$800", 33]];
 const welcomeHTML = () => `<div class="au-wl">
   <h1 id="obTitle" tabindex="-1">Know what every dollar is for, before payday.</h1>
-  <p class="au-lead">Moni Money turns your pay into a simple plan: bills covered, savings set aside, and spending money you can actually spend. On your own or with a partner.</p>
+  <p class="au-lead">Use Moni Money to plan your pay and check transactions. Share a budget while keeping your bank feed private.</p>
   <figure class="au-demo" aria-label="An example payday plan: $2,400 of pay split into bills $1,120, savings $480 and spending money $800.">
     <div class="au-demo-h" aria-hidden="true"><span>Example payday plan</span><b>$2,400</b></div>
     <div class="au-demo-bar" aria-hidden="true">${DEMO.map(([, , , f], i) => `<i class="c${i}" style="--f:${f}"></i>`).join("")}</div>

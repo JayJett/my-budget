@@ -1,0 +1,158 @@
+/* Moni Money • ledger. Semantic surfaces resolve at the user's theme. */
+:root {
+  --bg-grouped:#f2f4fb; --bg-cell:#fff; --label:#17171b; --label-2:#55555f;
+  --link-ink:#443bc1; --income:#006747; --rule:#d9d9df;
+  --system:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+}
+:root[data-theme=dark] {
+  --bg-grouped:#101626; --bg-cell:#1c1c1e; --label:#fafafa; --label-2:#bcbcc5;
+  --link-ink:#b8b6ff; --income:#78dfb8; --rule:#38383e;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    --bg-grouped:#101626; --bg-cell:#1c1c1e; --label:#fafafa; --label-2:#bcbcc5;
+    --link-ink:#b8b6ff; --income:#78dfb8; --rule:#38383e;
+  }
+}
+html body {
+  --ink:var(--label); --muted:var(--label-2); --faint:var(--muted);
+  --bg:var(--bg-grouped); --surface:var(--bg-cell); --surface-2:var(--bg);
+  --line:var(--rule); --line-strong:var(--rule);
+  --ind-canvas:var(--bg); --ind-surface:var(--surface); --ind-ink:var(--ink);
+  --ind-muted:var(--muted); --ind-line:var(--line); --ind-good:var(--link-ink);
+  --mx-ink-2:var(--muted); --mx-ink-3:var(--muted); --mx-line:var(--line);
+  --body:var(--system); --display:var(--system); --mx-display:var(--system);
+  --mx-font:var(--system); --ind-font:var(--system);
+  --chrome:color-mix(in srgb,var(--surface) 94%,transparent);
+  background:var(--bg); color:var(--ink); font:1rem/1.45 var(--system);
+  font-variant-numeric:tabular-nums;
+}
+body :focus-visible {outline:3px solid var(--link-ink);outline-offset:2px}
+body .top::before,body #tabs:not(:empty){
+  background:var(--chrome);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
+}
+body .top {border-bottom:1px solid var(--line)}
+body .top .top-in {max-width:76rem;padding:3px clamp(12px,3vw,32px)}
+body #tabs .tab[aria-selected=true]{color:var(--link-ink)}
+body #tabs .tab[aria-selected=true] .ti{filter:none}
+body #tabs .tab .ti svg{width:22px;height:22px}
+body #tabs .tab{min-width:44px;overflow-wrap:anywhere}
+body #app {max-width:76rem;margin-inline:auto;padding:1rem clamp(12px,3vw,32px) calc(7rem + env(safe-area-inset-bottom))}
+@media(min-width:64rem){
+  body:not(.signed-out,.setting-up):has(#tabs:not(:empty)) {padding-inline-start:14rem}
+  body #tabs:not(:empty){
+    inset:0 auto 0 0;width:14rem;flex-flow:column nowrap;justify-content:flex-start;
+    border:0;border-right:1px solid var(--rule);padding:2rem .875rem;gap:4px;overflow:auto;
+  }
+  #tabs:not(:empty)::before{content:"Moni Money";font:700 1.375rem/1.3 var(--system);letter-spacing:-.04em;padding:0 .75rem 2rem}
+  body #tabs .tab{display:flex;align-items:center;flex:none;gap:8px;justify-content:flex-start;padding:0 10px;font:500 1rem var(--system);min-height:46px;color:var(--label)}
+  body #tabs .tab .tl{display:block;white-space:normal}
+  body #tabs .tab .ts{display:none}
+  body #tabs .tab .ti{color:var(--link-ink)}
+  body #tabs .tab:hover,body #tabs .tab[aria-selected=true]{background:color-mix(in srgb,var(--link-ink) 10%,var(--surface));font-weight:650}
+  body #app{padding-top:2rem}
+}
+#app .mn{--sub:var(--label-2);--soft:color-mix(in srgb,var(--link-ink) 7%,var(--surface));font-size:1.0625rem}
+#app .mn h1,#app .mx-title{font:700 2.125rem/1.2 var(--system);letter-spacing:-.04em}
+#app .mn h2{font-size:1.25rem}
+#app .mn :is(small,p,h3,.mn-compare,.mn-btn,.mn-row,.mn-entry){font-size:.9375rem}
+#app .mn small{font-size:.84375rem}
+#app .mn :is(a,.mn-btn,.mn-review span,.mn-avatar){color:var(--link-ink)}
+#app .mn :is(a,button,summary,select,.mn-file){min-height:44px;min-width:44px}
+#app .mn a:not(.mn-bridge){display:inline-flex;align-items:center}
+#app .mn :is(.primary,[data-save]){background:var(--link-ink);color:var(--surface)}
+#app .mn :is(select,input[type=search]){border:none;background:var(--surface);border-radius:12px;font:1rem var(--system)}
+#app .mn .mn-tools :is(input,select){background:var(--bg);width:100%}
+#app .mn .mn-row{gap:.65rem}
+#app .mn .mn-card,#app .mn-bridge,#app :is(.ex-list,.b-grp,.gl-card,.mx-more,.wl-seg){
+  background:var(--surface);border:none;border-radius:16px;box-shadow:none;padding:1.125rem;min-width:0
+}
+#app .mn .mn-hero{color:var(--label);overflow:visible;padding:1.5rem}
+#app .mn-hero h2{color:var(--label);font-size:clamp(2rem,4vw,3rem);margin:.25rem 0 1.25rem}
+#app .mn-hero .mn-row span{color:var(--muted);font-size:.9375rem}
+#app .mn-hero .mn-row b{color:var(--label);font-size:1.0625rem}
+#app .flow{display:grid;gap:1.25rem;align-items:center;grid-template-columns:minmax(0,1fr)}
+.timeline{min-width:0}
+#app .mn-trend{height:6rem;gap:0;margin:0 0 .375rem;border-bottom:1px solid var(--line);overflow-x:auto}
+#app .mn-trend button{flex:1;height:100%;display:flex;align-items:end;justify-content:center;border-radius:6px}
+#app .mn-trend button:focus-visible{outline-offset:-3px}
+#app .mn-trend i{flex:none;width:65%;background:var(--link-ink);border-radius:5px 5px 0 0}
+#app .mn-trend button:is(:hover,[aria-pressed=true]){background:var(--soft);box-shadow:inset 0 -3px var(--label)}
+.timeline output{display:block;font-size:.84375rem;text-align:center;color:var(--muted)}
+#app .mn-review{background:var(--surface);min-height:56px;border-radius:16px}
+#app .mn-entry:last-child{border:0}
+#app .mn-entry b:last-child{white-space:normal;text-align:right}
+#app .mn-entry{grid-template-columns:36px minmax(0,1fr) fit-content(43%)}
+#app .mn-cat,#app .mn-pay{border-top:1px solid var(--line);margin-top:.625rem;padding:.875rem 0 .375rem}
+#app .mn-track{height:6px;background:var(--bg)}
+#app .mn-switch{gap:2px;background:color-mix(in srgb,var(--label) 8%,var(--bg));max-width:34rem}
+#app .mn-switch a{font-size:.875rem;color:var(--label);overflow-wrap:anywhere;min-width:0}
+#app .mn-switch a[aria-current=true]{box-shadow:0 1px 4px #0002}
+#app .mn-strip{background:none;border:0;padding:0;align-items:end;overflow-wrap:anywhere}
+#app .mn-strip h1{margin-bottom:1rem}
+#app .mn-strip>div{min-width:0}
+#app .wl-seg{padding:4px}
+#app .gl-page.mx-page{max-width:100%}
+#app .gl-card{margin-block:.75rem}
+#app :is(.gl-name,.gl-amt,.gl-sub){color:var(--label)}
+#app .mx-line{min-height:3.5rem}
+#app .mn-grid>div,.journal>*{min-width:0}
+body dialog.sheet,body .su-card,body .im-card{background:var(--surface);border-radius:22px 22px 0 0;color:var(--label)}
+body :is(.su-btn,.btn,.su-input,.wl-t){min-height:44px}
+@media(min-width:48rem){
+  #app .flow{grid-template-columns:minmax(0,1fr) minmax(310px,1.2fr);gap:2rem}
+  #app .journal{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 1.25rem;align-items:start}
+  .journal-summary{grid-column:2;grid-row:1/3}
+  #app .journal .flow{grid-template-columns:minmax(0,1fr);margin-top:0}
+  #app .journal .mn-tools{grid-template-columns:1fr}
+  #app .journal .mn-ledger{grid-column:1;grid-row:2}
+  #app .journal{grid-template-rows:auto 1fr}
+  body dialog.sheet{border-radius:22px}
+}
+@media(max-width:380px){
+  #app .mn-entry{grid-template-columns:minmax(0,1fr) fit-content(45%)}
+  #app .mn .mn-hero{padding:1rem}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  body .top::before,body #tabs:not(:empty){background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media(prefers-reduced-motion:reduce){
+  html,body *,body *::before,body *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+
+/* An inline summary and quiet grouped lists for financial plans. */
+#app .gl-card{margin:0;--tile-ink:var(--link-ink)!important}
+#app .gl-feature{min-height:0;margin-block:1rem}
+#app .gl-feature .gl-pc{font-size:2.125rem;margin-top:1rem}
+#app .gl-feature .gl-bar{background:var(--bg)}
+#app .gl-art{height:9rem;width:9rem;right:0;top:0;opacity:.08}
+#app .gl-tile{min-height:0;gap:.25rem}
+#app .gl-tile .gl-pc{font-size:1.75rem}
+#app .gl-col{align-content:start;min-width:0}
+#app .gl-mosaic{align-items:start}
+#app .gl-card .gl-amt{overflow-wrap:anywhere}
+#app .mn-strip:has(+ .gl-page){padding:1rem;background:var(--surface);border-radius:16px}
+#app .mn-strip + .gl-page .gl-sum{display:none}
+#app .mn-strip + .gl-page .gl-main{margin-top:0}
+#app .mn-strip + .gl-page{display:flex;flex-direction:column}
+#app .mn-strip + .gl-page .gl-pools{margin-top:1rem}
+#auth .au-btn{border-radius:15px}
+#auth .au-btn:not(.quiet,.alt){background:var(--link-ink);color:var(--surface)}
+#auth :is(.au-link,.au-btn.quiet){color:var(--link-ink);min-height:44px}
+#auth .au-demo{border:0;border-radius:16px}
+#auth .au-input{font-size:1.0625rem;border:0;background:var(--surface)}
+#auth .au-input[aria-invalid=true]{outline:2px solid var(--bad)}
+@media(min-width:64rem){
+  body{--mx-nav-side:max(1rem,calc((100vw - 14rem - 76rem)/2))}
+  #auth .au[data-au=welcome]{width:min(60rem,100%);justify-content:center;min-height:100dvh}
+  #auth .au-wl{display:grid;grid-template-columns:1fr 1fr;gap:1rem 3rem;align-items:center}
+  #auth .au-wl h1{font-size:2.625rem;align-self:end;margin:0}
+  #auth .au-wl .au-lead{align-self:start;font-size:1.0625rem}
+  #auth .au-demo{grid-column:2;grid-row:1/3;padding:1.5rem}
+  #auth .au[data-au=welcome] .au-foot{max-width:24rem;width:100%;margin:0}
+}
+@media(max-width:23rem){
+  #app .gl-mosaic{grid-template-columns:minmax(0,1fr)}
+  #app .mn-controls,#app .mn-tools{grid-template-columns:minmax(0,1fr)}
+}
+#app .mn-in{color:var(--income)}

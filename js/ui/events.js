@@ -249,10 +249,12 @@ export function initEvents() {
 
   document.addEventListener("keydown", e => {
     const t = e.target.closest("[role=tab]"), group = t?.closest("#tabs,.wl-seg");
-    if (!group || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const vertical = group?.id === "tabs" && matchMedia("(min-width: 64rem)").matches;
+    const key = vertical ? ({ArrowUp:"ArrowLeft",ArrowDown:"ArrowRight"}[e.key] || e.key) : e.key;
+    if (!group || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
     const tabs = [...group.querySelectorAll("[role=tab]")];
     const i = tabs.indexOf(t), n = tabs.length;
-    const next = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + n) % n;
+    const next = key === "Home" ? 0 : key === "End" ? n - 1 : (i + (key === "ArrowRight" ? 1 : -1) + n) % n;
     e.preventDefault();
     tabs[next].focus(); // arrows explore; Enter/Space follow the existing tab route
   });

@@ -209,7 +209,7 @@ function room() {
   const top = $(".top"), tabs = $("#tabs");
   let a = 0, b = window.innerHeight;
   if (top) a = Math.max(0, top.getBoundingClientRect().bottom);
-  if (tabs && getComputedStyle(tabs).position === "fixed") b = Math.min(b, tabs.getBoundingClientRect().top);
+  if (tabs && getComputedStyle(tabs).flexDirection !== "column" && getComputedStyle(tabs).position === "fixed") b = Math.min(b, tabs.getBoundingClientRect().top);
   return { a, b };
 }
 /** Scroll just enough to show the stop below the header and above the tab bar (nothing moves for

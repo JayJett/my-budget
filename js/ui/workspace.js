@@ -68,7 +68,7 @@ export function layout(html){
     const saved=goals.reduce((n,g)=>n+(+g.saved||0),0),target=goals.reduce((n,g)=>n+(+g.target||0),0);
     return `<div class="mn mn-strip"><div><small>Saved towards ${goals.length} goals</small><h2>${amount(saved)}</h2></div><div><small>Total target</small><h2>${amount(target)}</h2></div></div>`+html;
   }
-  if(["networth","invest","progress"].includes(tab)) return `<div class="mn mn-strip"><div><small>Net worth</small><h2>${amount(C.nw.net)}</h2></div><div><small>Planned investing / month</small><h2>${amount(C.investment/12)}</h2></div></div>`+html;
+  if(["networth","invest","progress"].includes(tab)) return `<div class="mn mn-strip"><div><h1>Wealth</h1><small>Net worth</small><h2>${amount(C.nw.net)}</h2></div><div><small>Planned investing / month</small><h2>${amount(C.investment/12)}</h2></div></div>`+html;
   return html;
 }
 const slot=()=>document.querySelector("#app [data-private-feed]");
@@ -85,7 +85,8 @@ function paint(s){
   const tab=app.tab,C=app.C,home=tab==="home",activity=tab==="transactions";
   const plans=plansFor(C.sp).map(p=>({...p,annual:C.sp.find(x=>"p:"+x.id===p.key).annual}));
   const all=(s.items||[]).map(t=>({...t,...classify(t,plans,s.rules)}));
-  const r=report(all,plans,s.days,s.account==="group"?s.group:s.account);
+  const now=Date.now();
+  const r=report(all,plans,s.days,s.account==="group"?s.group:s.account,now);
   const scope=s.csv?"Statement":s.account==="group"?s.group.length+" selected accounts":s.accounts?.find(a=>a.id===s.account)?.name||"All accounts";
   const name=k=>plans.find(p=>p.key===k)?.name||k.slice(2);
   const source=s.csv?"CSV statement":s.info?.personal?"ASB":"Akahu";
@@ -117,9 +118,21 @@ function paint(s){
     <div class="mn-actions">${s.info?.connected?action("reload",s.csv?"Return to bank":"Refresh feed"):""}${importBox}${s.csv?action("clear","Clear statement"):""}
     ${s.info?.personal?'<a href="https://my.akahu.nz/connections" rel="noopener noreferrer" target="_blank">Manage in Akahu ↗</a>':s.info?.connected?action("disconnect","Disconnect bank"):s.info?.ready?action("link","Connect bank"):""}</div>
     ${(s.accounts||[]).map(a=>`<div class="mn-row"><span>${esc(a.name)}</span><small>${esc(a.bank||"")} ${a.updated?"· "+fmt.format(new Date(a.updated)):""}</small></div>`).join("")}</section>`;
-  const hero=`<section class="mn-card mn-hero"><span>Money out</span><h2>${cash(r.out)}</h2>
-    <div class="mn-trend" role="img" aria-label="Spending from oldest to newest in seven equal intervals">${r.trend.map((n,i)=>`<i title="${cash(n)}" style="height:${Math.max(3,100*n/Math.max(1,...r.trend))}%;opacity:${n?1:.16}"></i>`).join("")}</div>
-    <div class="mn-row"><span>Money in <b>${cash(r.income)}</b></span><span>Net <b>${cash(r.income-r.out)}</b></span></div></section>`;
+  // Use the exact rolling window of report(), including its fractional days.
+  const boundary=i=>fmt.format(new Date(now-(7-i)*s.days*86400000/7));
+  const intervals=r.trend.map((n,i)=>({
+    label:boundary(i)+" – "+boundary(i+1),value:cash(n),
+    height:100*n/Math.max(1,...r.trend)
+  }));
+  const hero=`<section class="mn-card mn-hero flow">
+    <div><span>Money out</span><h2>${cash(r.out)}</h2>
+      <div class="mn-row"><span>Money in <b>${cash(r.income)}</b></span><span>Net <b>${cash(r.income-r.out)}</b></span></div>
+    </div>
+    <div class="timeline">
+      <div class="mn-trend" role="group" aria-label="Spending by interval">${intervals.map((x,i)=>`<button type="button" data-bin="${i}" aria-label="${x.label}, ${x.value}" aria-pressed="false"><i style="height:${Math.max(3,x.height)}%"></i></button>`).join("")}</div>
+      <div class="mn-row"><small>${boundary(0)}</small><small>Today</small></div>
+      <output>Choose a bar to see spending</output>
+    </div></section>`;
   const progress=`<section class="mn-card"><div class="mn-row"><h2>Plan vs actual</h2><a href="#expenses">Edit plan ›</a></div>${compare}
     <details><summary>By expense</summary>${r.lines.map(p=>`<div class="mn-row"><span>${esc(p.name)}</span><b>${cash(p.actual)} / ${cash(p.target)}</b></div>`).join("")}
     <div class="mn-row"><span>Unmatched</span><b>${cash(r.unmatched)}</b></div></details></section>`;
@@ -154,7 +167,8 @@ function paint(s){
     return;
   }
   root.innerHTML=header+(ready?status+chooser+manage:"")+'<p class="mn-msg" role="status"></p>'+
-    (ready?`<div class="mn-grid"><div>${hero}${review}${home?pay:progress}${home?progress:categories}</div><div>${ledger}${home?categories:""}</div></div>`:
+    (ready?`${home?`${hero}${review}<div class="mn-grid"><div>${progress}${pay}${categories}</div><div>${ledger}</div></div>`:
+      `<div class="journal">${review}${ledger}<div class="journal-summary">${hero}${categories}${progress}</div></div>`}`:
       `<div class="mn-grid"><div>${home?pay:""}${s.busy?'<section class="mn-card">Reading settled transactions…</section>':setup}</div>
       <div class="mn-card"><h2>Regular expenses</h2><h2>${amount(C.committed/12)} / month</h2><p>Keep planning while your feed is offline.</p><a href="#expenses">View expenses ›</a></div></div>`);
   const note=root.querySelector(".mn-msg");
@@ -176,6 +190,13 @@ function paint(s){
   root.onkeydown=e=>{if(e.key==="Escape" && picker && !picker.hidden)closePicker();};
   root.onclick=async e=>{
     if(!current(s)||s.busy) return;
+    const bar=e.target.closest("[data-bin]");
+    if(bar){
+      const x=intervals[Number(bar.dataset.bin)];
+      root.querySelectorAll("[data-bin]").forEach(b=>b.setAttribute("aria-pressed",String(b===bar)));
+      root.querySelector(".timeline output").textContent=x.label+" · "+x.value;
+      return;
+    }
     const cat=e.target.closest("[data-cat]");
     if(cat) return route("",cat.dataset.cat);
     const a=e.target.closest("[data-do]")?.dataset.do;

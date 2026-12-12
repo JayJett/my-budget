@@ -78,7 +78,7 @@ export function closeMenu(focusFab = true) {
 /** Keeps --nav-h equal to the tab bar's real height (it wraps onto two lines with very large text). */
 function watchNav() {
   const nav = $("#tabs"); if (!nav) return;
-  const set = () => { const h = nav.offsetParent || getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().height : 0; document.documentElement.style.setProperty("--nav-h", Math.round(h) + "px"); };
+  const set = () => { const h = getComputedStyle(nav).flexDirection !== "column" && (nav.offsetParent || getComputedStyle(nav).position === "fixed") ? nav.getBoundingClientRect().height : 0; document.documentElement.style.setProperty("--nav-h", Math.round(h) + "px"); };
   if (typeof ResizeObserver === "function") new ResizeObserver(set).observe(nav);
   addEventListener("resize", set); set();
 }
