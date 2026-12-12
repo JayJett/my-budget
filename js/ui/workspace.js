@@ -66,7 +66,7 @@ export function layout(html){
   if(tab==="goals"){
     const goals=[app.state.goals.ef,...app.state.goals.joint,...Object.values(app.state.goals.personal||{}).flat()].filter(g=>g && +g.target>0);
     const saved=goals.reduce((n,g)=>n+(+g.saved||0),0),target=goals.reduce((n,g)=>n+(+g.target||0),0);
-    return `<div class="mn mn-strip"><div><h1>Goals</h1><small>Saved towards ${goals.length} goals</small><h2>${amount(saved)}</h2></div><div><small>Total target</small><h2>${amount(target)}</h2></div></div>`+html;
+    return `<div class="mn mn-strip"><div><small>Saved towards ${goals.length} goals</small><h2>${amount(saved)}</h2></div><div><small>Total target</small><h2>${amount(target)}</h2></div></div>`+html;
   }
   if(["networth","invest","progress"].includes(tab)) return `<div class="mn mn-strip"><div><h1>Wealth</h1><small>Net worth</small><h2>${amount(C.nw.net)}</h2></div><div><small>Planned investing / month</small><h2>${amount(C.investment/12)}</h2></div></div>`+html;
   return html;

@@ -119,3 +119,39 @@ body :is(.su-btn,.btn,.su-input,.wl-t){min-height:44px}
 @media(prefers-reduced-motion:reduce){
   html,body *,body *::before,body *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* An inline summary and quiet grouped lists for financial plans. */
+#app .gl-card{margin:0;--tile-ink:var(--link-ink)!important}
+#app .gl-feature{min-height:0;margin-block:1rem}
+#app .gl-feature .gl-pc{font-size:2.125rem;margin-top:1rem}
+#app .gl-feature .gl-bar{background:var(--bg)}
+#app .gl-art{height:9rem;width:9rem;right:0;top:0;opacity:.08}
+#app .gl-tile{min-height:0;gap:.25rem}
+#app .gl-tile .gl-pc{font-size:1.75rem}
+#app .gl-col{align-content:start;min-width:0}
+#app .gl-mosaic{align-items:start}
+#app .gl-card .gl-amt{overflow-wrap:anywhere}
+#app .mn-strip:has(+ .gl-page){padding:1rem;background:var(--surface);border-radius:16px}
+#app .mn-strip + .gl-page .gl-sum{display:none}
+#app .mn-strip + .gl-page .gl-main{margin-top:0}
+#app .mn-strip + .gl-page{display:flex;flex-direction:column}
+#app .mn-strip + .gl-page .gl-pools{margin-top:1rem}
+#auth .au-btn{border-radius:15px}
+#auth .au-btn:not(.quiet,.alt){background:var(--link-ink);color:var(--surface)}
+#auth :is(.au-link,.au-btn.quiet){color:var(--link-ink);min-height:44px}
+#auth .au-demo{border:0;border-radius:16px}
+#auth .au-input{font-size:1.0625rem;border:0;background:var(--surface)}
+#auth .au-input[aria-invalid=true]{outline:2px solid var(--bad)}
+@media(min-width:64rem){
+  body{--mx-nav-side:max(1rem,calc((100vw - 14rem - 76rem)/2))}
+  #auth .au[data-au=welcome]{width:min(60rem,100%);justify-content:center;min-height:100dvh}
+  #auth .au-wl{display:grid;grid-template-columns:1fr 1fr;gap:1rem 3rem;align-items:center}
+  #auth .au-wl h1{font-size:2.625rem;align-self:end;margin:0}
+  #auth .au-wl .au-lead{align-self:start;font-size:1.0625rem}
+  #auth .au-demo{grid-column:2;grid-row:1/3;padding:1.5rem}
+  #auth .au[data-au=welcome] .au-foot{max-width:24rem;width:100%;margin:0}
+}
+@media(max-width:23rem){
+  #app .gl-mosaic{grid-template-columns:minmax(0,1fr)}
+  #app .mn-controls,#app .mn-tools{grid-template-columns:minmax(0,1fr)}
+}
