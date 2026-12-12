@@ -301,3 +301,73 @@ body { --mx-good:var(--ind-good); }
 .mx-page > .mx-head { flex-wrap:wrap; row-gap:4px; min-width:0; }
 .mx-page > * { min-width:0; }
 .gl-page .mx-head .gl-sum { white-space:normal; }
+
+/* Moni Money • linked workspace */
+.moni-next #app {max-width:1120px;margin-inline:auto}
+.moni-next .tabs .tab[aria-selected=true] .ti{filter:drop-shadow(0 3px 7px color-mix(in srgb,var(--accent) 36%,transparent))}
+.moni-next #asbPrivate,.moni-next .mn-plan ~ .ind-finance .mx-head h1{display:none}
+.mn {--soft:color-mix(in srgb,var(--accent) 8%,var(--surface));--sub:var(--mx-ink-2,var(--muted));color:var(--ind-ink,var(--ink));font-size:15px;line-height:1.45;min-width:0;font-variant-numeric:tabular-nums;margin:8px auto 28px}
+.mn *{box-sizing:border-box}
+.mn h1,.mn h2,.mn h3,.mn p{margin:0}
+.mn h1,.mn h2{font-family:var(--mx-display);letter-spacing:-.035em;line-height:1.18;font-weight:680}
+.mn h1{font-size:clamp(26px,4vw,36px)}
+.mn h2{font-size:20px}
+.mn h3{font:600 13px/1.4 inherit;color:var(--sub);padding:18px 0 6px;font-size:13px}
+.mn a,.mn button{font:inherit;text-decoration:none;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
+.mn button{background:transparent;border:0;padding:0;text-align:left}
+.mn a,.mn .mn-btn,.mn-review span{color:var(--accent);font-weight:620}
+.mn small,.mn p{color:var(--sub);font-size:13px;line-height:1.45}
+.mn p:not(:empty){margin:10px 0}
+.mn .mn-card,.mn-strip,.mn-bridge{border:1px solid var(--line-strong);border-radius:23px;background:var(--surface);padding:clamp(16px,2.5vw,26px);margin:14px 0;min-width:0}
+.mn .mn-row,.mn-actions,.mn-controls,.mn-tools,.mn-strip,.mn-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.mn-row>*{min-width:0;overflow-wrap:anywhere}
+.mn .mn-row>:last-child{text-align:right}
+.mn-actions,.mn-controls{justify-content:flex-start;flex-wrap:wrap}
+.mn .mn-btn,.mn-file,.mn-switch a,.mn .bk-edit button{display:inline-flex;justify-content:center;align-items:center;min-height:42px;border-radius:13px;background:var(--soft);padding:9px 14px;font-size:14px;cursor:pointer}
+.mn .primary,.mn .bk-edit [data-save]{background:var(--accent);color:var(--on-accent,#fff)}
+.mn-file{position:relative;overflow:hidden}
+.mn-file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.mn :is(button,a,summary):focus-visible,.mn-file:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.mn .mn-meta{margin:8px 0}
+.mn .mn-meta .mn-btn{background:transparent;min-height:36px;padding:5px}
+.mn .mn-hero{background:linear-gradient(120deg,#393090,#6251cc);border:none;color:#fff;position:relative;overflow:hidden}
+.mn-hero h2{color:#fff;font-size:clamp(32px,5vw,48px);letter-spacing:-.05em;margin:6px 0;overflow-wrap:anywhere}
+.mn-hero .mn-row span{font-size:13px;text-align:left}
+.mn-hero .mn-row b{display:block;color:white;font-size:17px;margin-top:4px}
+.mn-trend{display:flex;align-items:end;gap:7px;height:72px;margin:24px 0 16px;border-bottom:1px solid #ffffff38}
+.mn-trend i{flex:1;background:#c5beff;border-radius:7px 7px 0 0}
+.mn-trend i:last-child{background:white}
+.mn .mn-review,.mn .mn-pay,.mn .mn-cat{width:100%;min-height:50px}
+.mn .mn-review{padding:14px 16px;background:var(--soft);border-radius:15px;font-size:14px}
+.mn .mn-pay,.mn .mn-cat{padding:12px 0 4px}
+.mn .mn-pay small,.mn-entry small{display:block;margin-top:3px}
+.mn-track{display:flex;background:var(--soft);border-radius:9px;height:7px;margin:8px 0;overflow:hidden}
+.mn-track i{border-radius:9px}
+.mn-compare{margin-top:16px;font-size:14px}
+.mn details{margin-top:12px;border-top:1px solid var(--line-strong)}
+.mn summary{cursor:pointer;padding:14px 0 0;font-weight:600}
+.mn details .mn-row,.mn-manage .mn-row{margin-top:12px;font-size:14px}
+.mn select,.mn input[type=search]{border:1px solid var(--line-strong);border-radius:13px;padding:10px;min-height:44px;color:var(--ink);background:var(--surface);font:inherit;min-width:0;max-width:100%}
+.mn-controls select{font-size:14px;max-width:190px}
+.mn-tools{margin:18px 0 10px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.mn-tools[hidden],.mn [hidden]{display:none!important}
+.mn .mn-entry{display:grid;align-items:center;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;width:100%;padding:15px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent);font-size:14px}
+.mn-entry b,.mn-entry small{overflow-wrap:anywhere}
+.mn-entry b:last-child{white-space:nowrap;font-weight:650}
+.mn-avatar{display:grid;place-items:center;background:var(--soft);border-radius:50%;width:36px;height:36px;color:var(--accent);font-weight:700}
+.mn-in{color:var(--ind-good)}
+.mn-entry:hover,.mn-cat:hover,.mn-pay:hover{background:var(--soft)}
+.mn .bk-edit select{width:100%}
+.mn .bk-edit button{margin:5px 0;color:var(--ink)}
+.mn-switch{margin-top:18px;justify-content:flex-start;background:var(--soft);padding:4px;border-radius:16px;max-width:450px}
+.mn-switch a{flex:1;text-align:center;background:none;color:var(--sub)}
+.mn-switch a[aria-current=true]{background:var(--surface);color:var(--ink)}
+.mn .mn-bridge{display:block;color:inherit;font-weight:400}
+.mn-strip{margin:15px auto}
+.mn-strip>div:last-child{text-align:right}
+.mn-strip h2{margin-top:5px}
+.mn-plan,.mn-plan .mn{margin-bottom:8px}
+.mn .mn-ledger{scroll-margin-top:90px}
+@media(min-width:850px){.mn-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.12fr);gap:24px;align-items:start}.mn-grid>div{min-width:0}.mn .mn-card{margin:18px 0}}
+@media(max-width:650px){.mn>.mn-row:first-child{flex-wrap:wrap}.mn-controls{width:100%;display:grid;grid-template-columns:1fr 1fr}.mn-controls select{width:100%;max-width:none}.mn select,.mn input[type=search]{font-size:16px}.mn-tools{grid-template-columns:1fr}.mn .mn-entry{gap:8px}.mn .mn-card{border-radius:18px}.mn .mn-row{font-size:14px}.mn-switch a{padding:7px;font-size:13px}.mn-hero .mn-row b{font-size:15px}.mn-strip h2{font-size:18px}}
+@media(max-width:380px){.mn-avatar{display:none}.mn .mn-entry{grid-template-columns:minmax(0,1fr) auto}.mn .mn-row{font-size:13px}.mn-hero .mn-row b{font-size:14px}}

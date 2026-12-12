@@ -410,7 +410,9 @@
             return { data: { user }, error: null };
           },
         },
-        from: query,
+        from: name => name === "bank_category_rules" ? {
+          select: () => ({ match: async () => ({ data: [], error: null }) })
+        } : query(name),
         // Storage, like the real buckets' rules: profile pictures only in your own folder; household photos
         // (Phase 8) seen by the household, changed by its owners and editors
         storage: { from(bucket) { return {
@@ -432,6 +434,10 @@
         },
         // Edge Functions: the reminders function's "public key" and "send a test" jobs
         functions: { async invoke(name, opts) {
+          if (name === "bank-hub") {
+            if (opts.body.action === "status") return {data: init.bankStatus || {version:1}};
+            return {data:{accounts:[],rows:init.bankRows || []}};
+          }
           await new Promise(r => setTimeout(r, 30));
           const body = (opts && opts.body) || {};
           fake.fnCalls.push({ name, body: copy(body) });
