@@ -207,7 +207,7 @@ test("each sheet is announced by its own title", { skip }, async () => {
    enough that nothing you can read or tap is left under the + or the tab bar. Phone widths, larger text (130%),
    tablet and desktop. */
 for (const [w, h, big] of [[320, 568, false], [375, 667, false], [390, 844, false], [430, 932, false], [320, 568, true], [390, 844, true], [768, 1024, false], [1280, 900, false]]) {
-  test(`${w}px${big ? ", larger text" : ""}: five even tabs, the + floating above them, and the end of each page clears both`, { skip }, async () => {
+  test(`${w}px${big ? ", larger text" : ""}: five even tabs, the + clear of navigation, and the end of each page clears both`, { skip }, async () => {
     const { page, errors, ctx } = await open(RICH, { ...phone(w, h), hash: "home", waitFor: "#app .home" });
     if (big) await page.evaluate(() => { document.documentElement.style.fontSize = "130%"; dispatchEvent(new Event("resize")); });
     for (const t of TABS) {
@@ -225,16 +225,16 @@ for (const [w, h, big] of [[320, 568, false], [375, 667, false], [390, 844, fals
             .filter(e => { const b = box(e); return b.width > 0 && b.height > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true }) && b.bottom > 0 && b.top < innerHeight; }); // closed <details> content is not on screen
           const tabs = [...document.querySelectorAll("#tabs .tab")].map(box).filter(b => b.width > 0);
           return {
-            fabAbove: fab.bottom <= nav.top - 8 && fab.right <= innerWidth - 8 && fab.left >= 0,
+            fabClear: (matchMedia("(min-width:64rem)").matches ? fab.left >= nav.right + 8 && fab.bottom <= innerHeight - 8 && fab.top >= 0 : fab.bottom <= nav.top - 8) && fab.right <= innerWidth - 8 && fab.left >= 0,
             minTab: Math.min(...tabs.map(b => b.width)), tabCount: tabs.length,
             evenTabs: tabs.length === 5 && Math.max(...tabs.map(b => b.width)) - Math.min(...tabs.map(b => b.width)) < 1 && Math.min(...tabs.map(b => b.width)) >= 44,
             overTab: [...document.querySelectorAll("#tabs .tab")].filter(e => hit(box(e), fab)).map(e => e.textContent.trim()),
-            underFab: els.filter(e => { const b = box(e), seen = { left: b.left, right: b.right, top: b.top, bottom: Math.min(b.bottom, nav.top) }; return seen.bottom > seen.top && hit(seen, fab); }) /* only the part not already behind the tab bar */.map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
+            underFab: els.filter(e => { const b = box(e), seen = { left: b.left, right: b.right, top: b.top, bottom: Math.min(b.bottom, matchMedia("(min-width:64rem)").matches ? innerHeight : nav.top) }; return seen.bottom > seen.top && hit(seen, fab); }) /* only the part not already behind the tab bar */.map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
             underNav: els.filter(e => hit(box(e), nav)).map(e => e.className + ":" + e.textContent.trim().slice(0, 30)),
             sideways: document.documentElement.scrollWidth > innerWidth + 1,
           };
         });
-        assert.ok(r.fabAbove, `${t} (${at}): the + floats above the tab bar, inside the screen`);
+        assert.ok(r.fabClear, `${t} (${at}): the + clears navigation, inside the screen`);
         // with larger text a long label (Expenses) may take a little more room rather than being cut off
         if (!big) assert.ok(r.evenTabs, `${t} (${at}): five even tabs, each at least 44px wide`);
         else assert.ok(r.minTab >= 44 && r.tabCount === 5, `${t} (${at}): five tabs, each at least 44px wide`);

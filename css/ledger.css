@@ -1,16 +1,16 @@
 /* Moni Money • ledger. Semantic surfaces resolve at the user's theme. */
 :root {
-  --bg-grouped:#f2f2f7; --bg-cell:#fff; --label:#17171b; --label-2:#55555f;
+  --bg-grouped:#f2f4fb; --bg-cell:#fff; --label:#17171b; --label-2:#55555f;
   --link-ink:#443bc1; --income:#006747; --rule:#d9d9df;
   --system:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 }
 :root[data-theme=dark] {
-  --bg-grouped:#101012; --bg-cell:#1c1c1e; --label:#fafafa; --label-2:#bcbcc5;
+  --bg-grouped:#101626; --bg-cell:#1c1c1e; --label:#fafafa; --label-2:#bcbcc5;
   --link-ink:#b8b6ff; --income:#78dfb8; --rule:#38383e;
 }
 @media(prefers-color-scheme:dark){
   :root:not([data-theme=light]){
-    --bg-grouped:#101012; --bg-cell:#1c1c1e; --label:#fafafa; --label-2:#bcbcc5;
+    --bg-grouped:#101626; --bg-cell:#1c1c1e; --label:#fafafa; --label-2:#bcbcc5;
     --link-ink:#b8b6ff; --income:#78dfb8; --rule:#38383e;
   }
 }
@@ -19,7 +19,7 @@ html body {
   --bg:var(--bg-grouped); --surface:var(--bg-cell); --surface-2:var(--bg);
   --line:var(--rule); --line-strong:var(--rule);
   --ind-canvas:var(--bg); --ind-surface:var(--surface); --ind-ink:var(--ink);
-  --ind-muted:var(--muted); --ind-line:var(--line); --ind-good:var(--income);
+  --ind-muted:var(--muted); --ind-line:var(--line); --ind-good:var(--link-ink);
   --mx-ink-2:var(--muted); --mx-ink-3:var(--muted); --mx-line:var(--line);
   --body:var(--system); --display:var(--system); --mx-display:var(--system);
   --mx-font:var(--system); --ind-font:var(--system);
@@ -155,3 +155,4 @@ body :is(.su-btn,.btn,.su-input,.wl-t){min-height:44px}
   #app .gl-mosaic{grid-template-columns:minmax(0,1fr)}
   #app .mn-controls,#app .mn-tools{grid-template-columns:minmax(0,1fr)}
 }
+#app .mn-in{color:var(--income)}

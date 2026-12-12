@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { RICH_V3 } from "../fixtures.js";
 import { migrate } from "../../js/model/migrate.js";
 import { toStored } from "../../js/model/schema.js";
-import { setup, skip, open } from "./helpers.js";
+import { setup, skip, open, SHOTS } from "./helpers.js";
 setup();
 const budget=toStored(migrate(RICH_V3));
 const storage={"mb-tours-u-me":JSON.stringify({tabs:{home:"done",budget:"done",spending:"done"}})};
@@ -75,6 +75,7 @@ test("ledger adapts navigation and trend across widths and schemes",{skip},async
         await page.waitForSelector('#tabs[aria-orientation="'+(width>=1024?"vertical":"horizontal")+'"]');
         const bar=page.locator('[data-bin="6"]');
         await bar.click();
+        await page.screenshot({path:SHOTS+"/ledger-"+width+"-"+colorScheme+".png"});
         assert.match(await page.locator(".timeline output").innerText(),/4\.50/);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         assert.ok(await page.evaluate(()=>[...document.querySelectorAll("#tabs button,.mn-trend button")].every(el=>el.offsetWidth>=44 && el.offsetHeight>=44)));
