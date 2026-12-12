@@ -85,7 +85,7 @@ Deno.serve(async req => {
     }
     const accounts = (await read("accounts")).items.filter(a =>
       (!personal || /^ASB\b/i.test(a.connection?.name || "")) && a.status === "ACTIVE" && (a.balance?.currency || a.currency) === "NZD");
-    if (!accounts.length) return reply({ accounts:accounts.map(a=>({id:a._id,name:a.name,bank:a.connection?.name,updated:a.refreshed?.transactions || null})), rows: [], accounts: [] });
+    if (!accounts.length) return reply({ rows: [], accounts: [] });
     const end = Date.now(), rows = new Map();
     for (const a of accounts) {
       const query = new URLSearchParams({ start: new Date(end - 90 * 86400000).toISOString(), end: new Date(end).toISOString() });
@@ -106,7 +106,7 @@ Deno.serve(async req => {
         query.set("cursor", next);
       }
     }
-    return reply({ rows: [...rows.values()].sort((a,b) => Date.parse(b.date) - Date.parse(a.date)) });
+    return reply({ accounts:accounts.map(a=>({id:a._id,name:a.name,bank:a.connection?.name,updated:a.refreshed?.transactions || null})), rows: [...rows.values()].sort((a,b) => Date.parse(b.date) - Date.parse(a.date)) });
   } catch {
     return reply({ error: "Connection unavailable" }, 502);
   }
