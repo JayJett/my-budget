@@ -25,13 +25,21 @@ test("personal credentials stay with the owner, OAuth state is bound to each log
    if(url.endsWith("/token")) return Response.json({success:true,access_token:"other-token"});
    assert.equal(opts.headers.Authorization,actor==="owner"?"Bearer owner-token":"Bearer other-token");
    if(url.endsWith("/me"))return Response.json({item:{_id:"user_abc"}});
+   if(actor==="owner" && url.endsWith("/accounts")) return Response.json({success:true,items:[
+     {_id:"acc_1",name:"Daily",connection:{name:"ASB"},status:"ACTIVE",currency:"NZD"},
+     {_id:"acc_2",name:"Other",connection:{name:"Other"},status:"ACTIVE",currency:"NZD"}
+   ]});
+   if(url.includes("/accounts/acc_1/transactions"))return Response.json({success:true,items:[{_id:"tx_1",_account:"acc_1",date:"2026-11-01",amount:-5.20}]});
    return Response.json({success:true,items:[]});
  };
  runInNewContext(source,{fetch,Response,AbortSignal,URLSearchParams,crypto, Deno:{serve:fn=>{handler=fn;},env:{get:k=>env[k]}}});
  const run=(action,extra={})=>handler(new Request("https://example.test",{method:"POST",headers:{authorization:"Bearer stub"},body:JSON.stringify({action,id:"owner",...extra})}));
  assert.equal((await (await run("feed")).json()).connected,false);
  assert.equal(providerCalls,0);
- actor="owner";await run("feed");assert.equal(providerCalls,1);
+ actor="owner";const feed=await (await run("feed")).json();assert.equal(providerCalls,2);
+ assert.equal(feed.accounts.length,1);
+ assert.equal(feed.accounts[0].id,feed.rows[0].accountId);
+ assert.equal(feed.rows[0].amount,-520);
  env.MONI_AKAHU_CLIENT_ID="full";env.MONI_AKAHU_CLIENT_SECRET="test";
  actor="other";const {state}=await (await run("start")).json();
  const callback={state,code:"test"};
