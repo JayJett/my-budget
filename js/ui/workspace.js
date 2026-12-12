@@ -59,9 +59,9 @@ export function layout(html){
   if(!enabled()) return html;
   const tab=app.tab, C=app.C;
   if(tab==="home") return '<div class="mn" data-private-feed></div>';
-  if(tab==="budget" || tab==="spending") return `<div class="mn mn-plan"><div class="mn-row"><h1>Your budget</h1><a href="#transactions">Transactions ›</a></div>
-    <div class="mn-switch"><a href="#budget" aria-current="${tab==="budget"}">Pay & allocations</a><a href="#expenses" aria-current="${tab==="spending"}">Regular expenses</a></div>
-    <div data-private-feed></div></div>${html}`;
+  if(tab==="plan" || tab==="budget" || tab==="spending") return `<div class="mn mn-plan"><div class="mn-row"><h1>Your budget</h1><a href="#transactions">Transactions ›</a></div>
+    <div class="mn-switch"><a href="#plan" aria-current="${tab==="plan"}">Overview</a><a href="#budget" aria-current="${tab==="budget"}">Allocations</a><a href="#expenses" aria-current="${tab==="spending"}">Expenses</a></div>
+    <div data-private-feed></div></div>${tab==="plan"?"":html}`;
   if(tab==="goals"){
     const goals=[app.state.goals.ef,...app.state.goals.joint,...Object.values(app.state.goals.personal||{}).flat()].filter(g=>g && +g.target>0);
     const saved=goals.reduce((n,g)=>n+(+g.saved||0),0),target=goals.reduce((n,g)=>n+(+g.target||0),0);
@@ -80,6 +80,7 @@ export function redraw(){
 function paint(s){
   const root=slot();
   if(!root || !current(s)) return;
+  if(!s.ready){root.textContent=s.error?"Banking is temporarily unavailable. Refresh to retry.":"Opening your workspace…";return;}
   const tab=app.tab,C=app.C,home=tab==="home",activity=tab==="transactions";
   const plans=plansFor(C.sp).map(p=>({...p,annual:C.sp.find(x=>"p:"+x.id===p.key).annual}));
   const all=(s.items||[]).map(t=>({...t,...classify(t,plans,s.rules)}));
@@ -122,6 +123,25 @@ function paint(s){
   const ledger=`<section class="mn-card mn-ledger"><div class="mn-row"><h2>${home?"Recent activity":"Activity"}</h2>${home?action("all","See all ›"):""}</div>
     <div class="mn-tools" ${home?"hidden":""}><input type="search" aria-label="Search transactions" placeholder="Search merchant or account"><select aria-label="Filter transactions"></select></div>
     <p role="status"></p><div class="mn-list"></div></section>`;
+  if(tab==="plan"){
+    const gap=C.incTotal-C.tot.t;
+    const cards=C.rows.map((a,i)=>`<button type="button" class="mn-cat" data-edit-acc="${esc(a.id)}">
+      <span class="mn-row"><b>${esc(a.name||"Allocation")}</b><span>${amount(a.t/12)} ›</span></span>
+      ${track(a.t,Math.max(C.incTotal,C.tot.t,1),colour[i%colour.length])}</button>`).join("");
+    root.innerHTML=`<div class="mn-grid"><div>
+      <section class="mn-card mn-hero"><span>Monthly take-home pay</span><h2>${amount(C.incTotal/12)}</h2>
+      <div class="mn-row"><span>Allocated<b>${amount(C.tot.t/12)}</b></span><span>${gap<0?"Overallocated":"Unallocated"}<b>${amount(Math.abs(gap)/12)}</b></span></div></section>
+      ${pay}
+      <section class="mn-card"><div class="mn-row"><h2>Monthly expenses</h2><a href="#expenses">Edit ›</a></div>
+      <div class="mn-row"><p>Planned bills</p><b>${amount(C.committed/12)}</b></div>
+      ${track(C.committed,Math.max(1,C.pool.spending,C.committed),C.spBuffer<0?"#c87742":"var(--accent)")}
+      <div class="mn-row"><span>${C.spBuffer<0?"Shortfall":"Room for spending"}</span><b>${amount(Math.abs(C.spBuffer)/12)}</b></div></section>
+      ${ready?progress:""}</div>
+      <div><section class="mn-card"><div class="mn-row"><h2>Monthly allocations</h2><a href="#budget">Manage ›</a></div>
+      ${cards||'<p>Add your pay and choose where it goes.</p>'}
+      <p>Monthly averages use each person’s pay frequency.</p></section></div></div>`;
+    return;
+  }
   if(!home&&!activity){
     root.innerHTML=ready?`<a href="#transactions" class="mn-bridge"><div class="mn-row"><b>${cash(r.out)} spent · ${s.days} days</b><span>${r.review} to review ›</span></div>${compare}</a>`:"";
     return;

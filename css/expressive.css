@@ -371,3 +371,5 @@ body { --mx-good:var(--ind-good); }
 @media(min-width:850px){.mn-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.12fr);gap:24px;align-items:start}.mn-grid>div{min-width:0}.mn .mn-card{margin:18px 0}}
 @media(max-width:650px){.mn>.mn-row:first-child{flex-wrap:wrap}.mn-controls{width:100%;display:grid;grid-template-columns:1fr 1fr}.mn-controls select{width:100%;max-width:none}.mn select,.mn input[type=search]{font-size:16px}.mn-tools{grid-template-columns:1fr}.mn .mn-entry{gap:8px}.mn .mn-card{border-radius:18px}.mn .mn-row{font-size:14px}.mn-switch a{padding:7px;font-size:13px}.mn-hero .mn-row b{font-size:15px}.mn-strip h2{font-size:18px}}
 @media(max-width:380px){.mn-avatar{display:none}.mn .mn-entry{grid-template-columns:minmax(0,1fr) auto}.mn .mn-row{font-size:13px}.mn-hero .mn-row b{font-size:14px}}
+
+.mn-plan .mn-switch{max-width:510px}.mn-plan .mn-switch a{padding-inline:3px}.mn-hero h2+.mn-row{margin-top:20px}.mn-grid>div:has(>.mn-card){min-width:0}

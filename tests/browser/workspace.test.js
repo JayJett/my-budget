@@ -20,7 +20,7 @@ test("private activity, review filter and budget on a phone",{skip},async()=>{
     await page.locator(".mn-entry").click();
     await page.waitForSelector(".bk-edit select");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-    await page.click('#tabs [data-tab="budget"]');
+    await page.click('#tabs [data-tab="plan"]');
     await page.waitForSelector(".mn-switch");
     await page.click('.mn-switch a[href="#expenses"]');
     await page.waitForSelector(".sp-page");

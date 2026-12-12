@@ -23,7 +23,7 @@ for each row execute function moni_private.drop_bank_secret();
 
 create or replace function public.moni_bank_link(member_id uuid, task text, payload text default null, provider_id text default null)
 returns text language plpgsql security definer set search_path = '' as $$
-declare secret uuid; result text;
+declare vault_entry_id uuid; result text;
 begin
   if task = 'start' then
     insert into moni_private.bank_links(member,challenge,expires_at)
@@ -38,12 +38,12 @@ begin
   elsif task = 'save' and payload is not null and provider_id is not null then
     perform 1 from moni_private.bank_links where member=member_id and secret_id is null and challenge is null for update;
     if not found then return null; end if;
-    select vault.create_secret(payload) into secret;
-    update moni_private.bank_links set secret_id=secret,akahu_id=provider_id where member=member_id;
+    select vault.create_secret(payload) into vault_entry_id;
+    update moni_private.bank_links set secret_id=vault_entry_id,akahu_id=provider_id where member=member_id;
     return 'ok';
   elsif task = 'read' then
-    select secret_id into secret from moni_private.bank_links where member=member_id;
-    if secret is not null then select decrypted_secret into result from vault.decrypted_secrets where id=secret; end if;
+    select secret_id into vault_entry_id from moni_private.bank_links where member=member_id;
+    if vault_entry_id is not null then select decrypted_secret into result from vault.decrypted_secrets where id=vault_entry_id; end if;
     return result;
   elsif task = 'clear' then
     delete from moni_private.bank_links where member=member_id;
@@ -52,8 +52,8 @@ begin
   return null;
 end $$;
 revoke all on function public.moni_bank_link(uuid,text,text,text) from public,anon,authenticated;
-do $ begin
+do $$ begin
   if exists(select 1 from pg_roles where rolname='service_role') then
     grant execute on function public.moni_bank_link(uuid,text,text,text) to service_role;
   end if;
-end $;
+end $$;

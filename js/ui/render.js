@@ -21,7 +21,7 @@ import * as progress from "./views/progress.js";
 import { hhAvatarHTML } from "./household-look.js";
 import { householdMenuOpen } from "./household-menu.js";
 
-const VIEWS_BY_TAB = { transactions, home, budget, networth, spending, goals, invest, progress };
+const VIEWS_BY_TAB = { plan:transactions, transactions, home, budget, networth, spending, goals, invest, progress };
 
 const ICONS = {
   home: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.3 7.4 8 2.8l5.7 4.6"/><path d="M3.8 6.4v7.1h8.4V6.4"/><path d="M6.6 13.5v-3.4h2.8v3.4"/></svg>',
@@ -95,9 +95,9 @@ export function render() {
   app.colours = accountColours(app.state);
   // Phase 9A: five places. Wealth is lit for any of its three sections.
   const modern = enabled();
-  const sections = modern ? NAV.map(([k,v])=> k==="spending"?["transactions","Transactions"]:[k,v]) : NAV;
-  const navOn = k => (modern && k==="budget" && app.tab==="spending") || k === app.tab || (k === "wealth" && WEALTH.includes(app.tab));
-  $("#tabs").innerHTML = sections.map(([k, l]) => `<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${navOn(k)}"><span class="ti" aria-hidden="true">${ICONS[k] || ICONS.spending}</span><span class="tl">${esc(l)}</span><span class="ts">${esc(SHORT[k] || "Activity")}</span><span class="mark" data-mark="${k}" aria-hidden="true"></span></button>`).join("");
+  const sections = modern ? NAV.map(([k,v])=> k==="spending"?["transactions","Transactions"]:k==="budget"?["plan","Budget"]:[k,v]) : NAV;
+  const navOn = k => (modern && k==="plan" && ["budget","spending"].includes(app.tab)) || k === app.tab || (k === "wealth" && WEALTH.includes(app.tab));
+  $("#tabs").innerHTML = sections.map(([k, l]) => `<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${navOn(k)}"><span class="ti" aria-hidden="true">${ICONS[k==="plan"?"budget":k] || ICONS.spending}</span><span class="tl">${esc(l)}</span><span class="ts">${esc(SHORT[k] || (k==="plan"?"Budget":"Activity"))}</span><span class="mark" data-mark="${k}" aria-hidden="true"></span></button>`).join("");
   const note = !app.canWrite && app.household ? `<div class="welcome ro-note"><h3>You’re viewing ${esc(app.household.name)}</h3><p>You can look around, but changes are switched off. An owner can make you an editor in Household settings.</p></div>` : "";
   // (Budget and Spending have their own period switch, in their top card.)
   $("#app").innerHTML = note + (app.loaded && !app.hasData && app.canWrite && app.tab === "budget" ? welcomeBox() : "") + (WEALTH.includes(app.tab) ? `<div class="ind-wealth">${wealthNav()}<div id="wealthPanel" role="tabpanel" aria-labelledby="wealth-tab-${app.tab}">${VIEWS_BY_TAB[app.tab].view()}</div></div>` : VIEWS_BY_TAB[app.tab].view());

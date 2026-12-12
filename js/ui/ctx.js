@@ -15,7 +15,7 @@ function loadPrefs() {
    Accounts, Investments and History. Inside the app each screen keeps its old name (networth, invest,
    progress, spending), so tours, reminders and saved choices carry on working; only the web address
    and the labels changed. Old addresses still open the right screen (OLD_HASH). */
-export const TAB_HASH = { transactions:"transactions", home: "home", budget: "budget", spending: "expenses", goals: "goals", networth: "wealth/accounts", invest: "wealth/investments", progress: "wealth/history" };
+export const TAB_HASH = { plan:"plan", transactions:"transactions", home: "home", budget: "budget", spending: "expenses", goals: "goals", networth: "wealth/accounts", invest: "wealth/investments", progress: "wealth/history" };
 export const OLD_HASH = { "net-worth": "networth", "investments": "invest", "progress": "progress", "joint-spending": "spending", "spending": "spending", "wealth": "networth" };
 export const WEALTH = ["networth", "invest", "progress"];
 export const tabFromHash = (hash = location.hash) => { const h = hash.replace(/^#/, ""); return Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h) || OLD_HASH[h] || null; };
