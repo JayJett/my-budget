@@ -436,7 +436,7 @@
         functions: { async invoke(name, opts) {
           if (name === "bank-hub") {
             if (opts.body.action === "status") return {data: init.bankStatus || {version:1}};
-            return {data:{accounts:[],rows:init.bankRows || []}};
+            return {data:{accounts:init.bankAccounts||[],rows:init.bankRows || []}};
           }
           await new Promise(r => setTimeout(r, 30));
           const body = (opts && opts.body) || {};

@@ -37,3 +37,29 @@ test("unlinked user can check a private CSV without a bank",{skip},async()=>{
     assert.deepEqual(errors,[]);
   } finally {await ctx.close();}
 });
+test("choose two private accounts and keep that scope across budget and activity",{skip},async()=>{
+  const bankAccounts=["Everyday","Bills","Business"].map((name,i)=>({id:"acc"+i,name,bank:"Demo"}));
+  const bankRows=bankAccounts.map((a,i)=>({accountId:a.id,account:a.name,transactionId:"t"+i,label:"Shop "+i,category:"Food",amount:-(i+1)*100,date:new Date().toISOString()}));
+  const {page,ctx,errors}=await open(null,{storage,hash:"transactions",width:375,init:{budget,bankAccounts,bankRows,bankStatus:{version:2,connected:true}},waitFor:".mn-review"});
+  try{
+    const filter=page.locator("[data-account]");
+    await filter.selectOption("choose");
+    assert.equal(await page.locator("[data-do=apply]").isDisabled(),true);
+    await page.getByLabel(/Everyday/).check();
+    await page.getByLabel(/Bills/).check();
+    await page.click("[data-do=apply]");
+    assert.equal(await page.locator(".mn-entry").count(),2);
+    assert.match(await page.locator(".mn-hero h2").innerText(),/3\.00/);
+    await page.click('#tabs [data-tab="plan"]');
+    await page.waitForSelector(".mn-compare");
+    assert.match(await page.locator(".mn-compare").innerText(),/2 selected accounts/);
+    await page.click('#tabs [data-tab="transactions"]');
+    await filter.selectOption("choose");
+    await page.click("[data-do=picknone]");
+    await page.click("[data-do=cancel]");
+    assert.equal(await filter.inputValue(),"group");
+    await filter.selectOption("");
+    assert.equal(await page.locator(".mn-entry").count(),3);
+    assert.deepEqual(errors,[]);
+  }finally{await ctx.close();}
+});

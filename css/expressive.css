@@ -373,3 +373,10 @@ body { --mx-good:var(--ind-good); }
 @media(max-width:380px){.mn-avatar{display:none}.mn .mn-entry{grid-template-columns:minmax(0,1fr) auto}.mn .mn-row{font-size:13px}.mn-hero .mn-row b{font-size:14px}}
 
 .mn-plan .mn-switch{max-width:510px}.mn-plan .mn-switch a{padding-inline:3px}.mn-hero h2+.mn-row{margin-top:20px}.mn-grid>div:has(>.mn-card){min-width:0}
+
+.mn-picker{max-width:620px;margin-inline:auto}
+.mn-options{margin:12px 0;max-height:38dvh;overflow:auto;overscroll-behavior:contain}
+.mn-options label{display:flex;align-items:center;padding:10px 6px;gap:12px;cursor:pointer;border-bottom:1px solid var(--line-strong);overflow-wrap:anywhere}
+.mn-options input{accent-color:var(--accent);width:20px;height:20px;flex:none}
+.mn-options small{display:block}
+.mn-picker button:disabled{opacity:.55;cursor:default}
