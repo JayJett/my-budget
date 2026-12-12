@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en-NZ"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect bank · Moni Money</title>
+<style>body{font:16px system-ui;margin:12vh auto;max-width:32rem;padding:20px;color:#25234c}a{color:#5346c4}</style></head>
+<body><h1>Moni Money</h1><p role="status">Finishing your bank connection…</p>
+<a href="./#transactions">Return to transactions</a>
+<script src="./vendor/supabase-js-2.45.4/supabase.js"></script>
+<script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+const params = new URLSearchParams(location.search);
+history.replaceState(null,"",location.pathname);
+try {
+  const pending = JSON.parse(sessionStorage.getItem("moni-link")||"null");
+  if(!pending?.state || pending.state!==params.get("state") || !params.get("code")) throw Error();
+  sessionStorage.removeItem("moni-link");
+  const sb = window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{detectSessionInUrl:false}});
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session?.user?.id || pending.user!==session.user.id)throw Error();
+  const {data,error}=await sb.functions.invoke("bank-hub",{body:{action:"finish",state:pending.state,code:params.get("code")}});
+  if(error || !data?.connected) throw Error();
+  location.replace("./#transactions");
+} catch {
+  document.querySelector("p").textContent="Bank connection incomplete. Return to Transactions and try again from the same login.";
+}
+</script></body></html>

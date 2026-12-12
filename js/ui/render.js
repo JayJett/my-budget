@@ -1,3 +1,4 @@
+import { transactions, enabled, layout, redraw } from "./workspace.js";
 /* Drawing the page. render() rebuilds the current tab; refresh() only updates the calculated
    numbers (so typing in a box never loses focus). */
 import { updateFab } from "./fab.js";
@@ -20,7 +21,7 @@ import * as progress from "./views/progress.js";
 import { hhAvatarHTML } from "./household-look.js";
 import { householdMenuOpen } from "./household-menu.js";
 
-const VIEWS_BY_TAB = { home, budget, networth, spending, goals, invest, progress };
+const VIEWS_BY_TAB = { plan:transactions, transactions, home, budget, networth, spending, goals, invest, progress };
 
 const ICONS = {
   home: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.3 7.4 8 2.8l5.7 4.6"/><path d="M3.8 6.4v7.1h8.4V6.4"/><path d="M6.6 13.5v-3.4h2.8v3.4"/></svg>',
@@ -93,11 +94,14 @@ export function render() {
   app.C = compute(app.state, app.today);
   app.colours = accountColours(app.state);
   // Phase 9A: five places. Wealth is lit for any of its three sections.
-  const navOn = k => k === app.tab || (k === "wealth" && WEALTH.includes(app.tab));
-  $("#tabs").innerHTML = NAV.map(([k, l]) => `<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${navOn(k)}"><span class="ti" aria-hidden="true">${ICONS[k]}</span><span class="tl">${esc(l)}</span><span class="ts">${esc(SHORT[k])}</span><span class="mark" data-mark="${k}" aria-hidden="true"></span></button>`).join("");
+  const modern = enabled();
+  const sections = modern ? NAV.map(([k,v])=> k==="spending"?["transactions","Transactions"]:k==="budget"?["plan","Budget"]:[k,v]) : NAV;
+  const navOn = k => (modern && k==="plan" && ["budget","spending"].includes(app.tab)) || k === app.tab || (k === "wealth" && WEALTH.includes(app.tab));
+  $("#tabs").innerHTML = sections.map(([k, l]) => `<button class="tab" role="tab" type="button" data-tab="${k}" aria-selected="${navOn(k)}"><span class="ti" aria-hidden="true">${ICONS[k==="plan"?"budget":k] || ICONS.spending}</span><span class="tl">${esc(l)}</span><span class="ts">${esc(SHORT[k] || (k==="plan"?"Budget":"Activity"))}</span><span class="mark" data-mark="${k}" aria-hidden="true"></span></button>`).join("");
   const note = !app.canWrite && app.household ? `<div class="welcome ro-note"><h3>You’re viewing ${esc(app.household.name)}</h3><p>You can look around, but changes are switched off. An owner can make you an editor in Household settings.</p></div>` : "";
   // (Budget and Spending have their own period switch, in their top card.)
   $("#app").innerHTML = note + (app.loaded && !app.hasData && app.canWrite && app.tab === "budget" ? welcomeBox() : "") + (WEALTH.includes(app.tab) ? `<div class="ind-wealth">${wealthNav()}<div id="wealthPanel" role="tabpanel" aria-labelledby="wealth-tab-${app.tab}">${VIEWS_BY_TAB[app.tab].view()}</div></div>` : VIEWS_BY_TAB[app.tab].view());
+  if (modern) $("#app").innerHTML = layout($("#app").innerHTML);
   if (app.beforeRefresh) app.beforeRefresh(); // e.g. an open editing sheet redraws itself from the new state
   refresh();
   const ro = readOnly();
@@ -123,6 +127,7 @@ export function refresh() {
     } else el.textContent = v;
   });
   if (mod.draw) mod.draw(C);
+  redraw();
   renderBrand();
   // tab markers and the attention box
   // attention markers: each screen's own, and Wealth's adds up its three sections

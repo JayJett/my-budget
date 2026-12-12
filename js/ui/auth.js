@@ -1,3 +1,4 @@
+import { clearBank } from "./workspace.js";
 /* Signing in, choosing and switching households, roles, and starting the setup guide. */
 import { app } from "./ctx.js";
 import { $, esc, toast, closePop, openPop } from "./dom.js";
@@ -591,6 +592,7 @@ async function enterApp() {
     belonging to nobody", found none, and showed the same screen again (and a second tap made a
     second household). Only signing out forgets who you are now. */
 function closeHousehold() {
+  clearBank();
   householdOpen++;
   stopStore();
   clearHouseholdView();
@@ -874,6 +876,7 @@ export function initAuth(sb) {
     const next = s?.user.id || null;
     const sessionId = s && sessionIdentity(s);
     if (event === "SIGNED_OUT" || (s && (next !== observedUser || (sessionId && sessionId !== observedSession)))) {
+      clearBank();
       observedUser = next;
       observedSession = sessionId;
       authEpoch++;
